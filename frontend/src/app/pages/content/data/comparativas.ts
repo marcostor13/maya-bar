@@ -1,12 +1,12 @@
 import { ContentPage } from '../content.model';
-import { EXTRA_USER_USD, PLAN_FACTS } from '../facts';
+import { COMPETITORS_REVIEWED, EXTRA_USER_USD, PLAN_FACTS } from '../facts';
 
 /**
  * HU82: comparativas. Los datos de la competencia salen de sus páginas
  * oficiales revisadas en `REVIEWED`; lo que no se pudo verificar se dice así.
  * Revisar cada trimestre: los precios cambian.
  */
-const REVIEWED = '2026-11-25';
+const REVIEWED = COMPETITORS_REVIEWED;
 const [inicia, crece, escala] = PLAN_FACTS;
 const maya = (p: typeof inicia) => `US$ ${p.usd} al mes con ${p.users} usuarios`;
 const NV = 'No verificado';
@@ -28,7 +28,7 @@ export const COMPARISON_PAGES: ContentPage[] = [
           head: ['', 'Maya CRM', 'HubSpot (Starter)'],
           rows: [
             ['Modelo de precio', `Por equipo: desde ${maya(inicia)}`, 'Por asiento: lista US$ 20 por asiento al mes en Starter Customer Platform (con promociones temporales)'],
-            ['WhatsApp', 'Incluido en todos los planes (API oficial o número propio por QR)', 'No incluido en Starter; disponible desde Marketing Hub o Service Hub Professional'],
+            ['WhatsApp', 'Incluido en todos los planes, por la API oficial de Meta', 'No incluido en Starter; disponible desde Marketing Hub o Service Hub Professional'],
             ['Campañas de WhatsApp', `Desde Crece (${maya(crece)})`, 'Desde planes Professional'],
             ['Agente de IA que responde', 'Incluido: 1 a ilimitados según plan, con tus documentos', 'Herramientas de IA (Breeze); agente de clientes en Starter: no verificado'],
             ['Email marketing', 'Incluido en todos los planes', 'Incluido en Starter'],
@@ -51,7 +51,7 @@ export const COMPARISON_PAGES: ContentPage[] = [
       { q: '¿Maya CRM cobra por usuario?', a: `No. Cobra por equipo: Inicia incluye ${inicia.users} usuarios, Crece ${crece.users} y Escala ${escala.users}.` },
       { q: '¿Puedo pasar mis contactos de HubSpot a Maya CRM?', a: 'Sí. Exportas tus contactos a Excel o CSV y los importas en Maya CRM, que detecta las columnas y controla los duplicados.' },
     ],
-    related: ['crm-whatsapp', 'comparar/kommo', 'agentes-ia-whatsapp', 'campanas-whatsapp'],
+    related: ['crm-whatsapp', 'comparar/kommo', 'agentes-ia-whatsapp', 'campanas-whatsapp', 'guias/mejores-crm-whatsapp-peru'],
     sources: [
       { label: 'HubSpot: Starter Customer Platform', url: 'https://www.hubspot.com/products/crm/starter' },
       { label: 'HubSpot: conectar WhatsApp a la bandeja', url: 'https://knowledge.hubspot.com/inbox/connect-whatsapp-to-the-conversations-inbox' },
@@ -73,7 +73,7 @@ export const COMPARISON_PAGES: ContentPage[] = [
           rows: [
             ['Modelo de precio', `Por equipo: ${maya(inicia)}, ${maya(crece)}, ${maya(escala)}`, 'Por usuario: Base US$ 25, Advanced US$ 35, Pro US$ 45 al mes'],
             ['Periodo mínimo', 'Mensual, sin permanencia', 'Desde 6 meses (no hay pago mes a mes)'],
-            ['WhatsApp', 'API oficial o número propio por QR', 'API oficial'],
+            ['WhatsApp', 'API oficial', 'API oficial'],
             ['Instagram y Messenger', 'Sí', 'Sí (también TikTok)'],
             ['IA', 'Agentes con tus documentos; créditos según plan', 'Créditos de IA por usuario; agentes desde Advanced'],
             ['Campañas de WhatsApp', 'Desde Crece', 'Desde Advanced'],
@@ -97,7 +97,7 @@ export const COMPARISON_PAGES: ContentPage[] = [
       { q: '¿Cuál tiene eventos con registro?', a: 'Maya CRM incluye páginas de eventos con registro, ticket único y check-in. En Kommo no lo pudimos verificar.' },
       { q: '¿Puedo migrar de Kommo a Maya CRM?', a: 'Sí. Exportas tus contactos a Excel o CSV y los importas en Maya CRM.' },
     ],
-    related: ['crm-whatsapp', 'comparar/leadsales', 'comparar/wati', 'bandeja-unificada'],
+    related: ['crm-whatsapp', 'comparar/leadsales', 'comparar/wati', 'bandeja-unificada', 'guias/mejores-crm-whatsapp-peru'],
     sources: [{ label: 'Kommo: precios', url: 'https://www.kommo.com/pricing/' }],
   },
   {
@@ -106,7 +106,7 @@ export const COMPARISON_PAGES: ContentPage[] = [
     title: 'Maya CRM vs Leadsales: comparación de precios y WhatsApp',
     description: 'Maya CRM y Leadsales comparados: precio por cuenta, API oficial de WhatsApp, IA, campañas masivas y cómo empezar.',
     h1: 'Maya CRM vs Leadsales: qué incluye cada uno',
-    answer: `Leadsales cobra por cuenta desde US$ 97 al mes (plan Básico, 3 usuarios), y su plan Básico conecta WhatsApp por la vía web, no por la API oficial; su agente de IA se paga aparte. Maya CRM empieza en ${maya(inicia)} con la API oficial o el número propio por QR, e incluye agentes de IA en todos los planes. Las campañas masivas de WhatsApp están en Leadsales desde el plan Profesional y en Maya desde Crece (US$ ${crece.usd}).`,
+    answer: `Leadsales cobra por cuenta desde US$ 97 al mes (plan Básico, 3 usuarios), y su plan Básico conecta WhatsApp por la vía web, no por la API oficial; su agente de IA se paga aparte. Maya CRM empieza en ${maya(inicia)} con la API oficial de WhatsApp, e incluye agentes de IA en todos los planes. Las campañas masivas de WhatsApp están en Leadsales desde el plan Profesional y en Maya desde Crece (US$ ${crece.usd}).`,
     updated: REVIEWED,
     sections: [
       {
@@ -116,7 +116,7 @@ export const COMPARISON_PAGES: ContentPage[] = [
           rows: [
             ['Precio de entrada', maya(inicia), 'Básico: US$ 97 al mes (3 usuarios)'],
             ['Plan intermedio', maya(crece), 'Profesional: US$ 133 al mes (4 usuarios)'],
-            ['WhatsApp', 'API oficial o número propio por QR en todos los planes', 'Básico: vía web; Profesional y Avanzado: API oficial'],
+            ['WhatsApp', 'API oficial en todos los planes', 'Básico: vía web; Profesional y Avanzado: API oficial'],
             ['Mensajes de WhatsApp', 'Los cobra Meta directo, sin recargo de Maya', 'Saldo prepagado; incluye US$ 10–20 al mes según plan'],
             ['Agente de IA', 'Incluido en todos los planes', 'Extra: desde US$ 87 al mes'],
             ['Campañas masivas de WhatsApp', 'Desde Crece', 'Desde Profesional'],
@@ -132,7 +132,7 @@ export const COMPARISON_PAGES: ContentPage[] = [
       { q: '¿El agente de IA tiene costo extra en Maya CRM?', a: 'No. Todos los planes incluyen agentes de IA y créditos mensuales; si se acaban, se compran recargas.' },
       { q: '¿Cuál es más barato para 3 usuarios?', a: `Con los precios de lista revisados, Leadsales Básico cuesta US$ 97 al mes. En Maya CRM, Inicia (${inicia.users} usuarios) más un usuario adicional cuesta US$ ${inicia.usd + EXTRA_USER_USD}, y Crece (${crece.users} usuarios) US$ ${crece.usd}.` },
     ],
-    related: ['crm-whatsapp', 'agentes-ia-whatsapp', 'comparar/kommo', 'comparar/wati'],
+    related: ['crm-whatsapp', 'agentes-ia-whatsapp', 'comparar/kommo', 'comparar/wati', 'guias/mejores-crm-whatsapp-peru'],
     sources: [{ label: 'Leadsales: precios', url: 'https://leadsales.io/precios/' }],
   },
   {
@@ -167,7 +167,7 @@ export const COMPARISON_PAGES: ContentPage[] = [
       { q: '¿Maya CRM sirve si solo quiero WhatsApp?', a: 'Sí. Puedes empezar solo con la bandeja de WhatsApp y sumar formularios, eventos o campañas cuando quieras.' },
       { q: '¿Puedo verlo antes de pagar?', a: 'Maya CRM te muestra una demo en vivo por WhatsApp antes de contratar; Wati ofrece una prueba de 7 días.' },
     ],
-    related: ['crm-whatsapp', 'campanas-whatsapp', 'comparar/leadsales', 'bandeja-unificada'],
+    related: ['crm-whatsapp', 'campanas-whatsapp', 'comparar/leadsales', 'bandeja-unificada', 'guias/mejores-crm-whatsapp-peru'],
     sources: [{ label: 'Wati: precios', url: 'https://www.wati.io/es/pricing/' }],
   },
 ];

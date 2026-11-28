@@ -16,6 +16,8 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'eliminacion-datos', renderMode: RenderMode.Prerender },
   // Contenido indexable (HU79): buscadores e IA lo leen sin JavaScript.
   { path: 'recursos', renderMode: RenderMode.Prerender },
+  { path: 'blog', renderMode: RenderMode.Prerender },
+  { path: 'herramientas/calculadora-costo-whatsapp', renderMode: RenderMode.Prerender },
   ...CONTENT_SLUGS.map((path) => ({ path, renderMode: RenderMode.Prerender as const })),
   { path: '**', renderMode: RenderMode.Client },
 ];

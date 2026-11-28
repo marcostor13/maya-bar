@@ -15,6 +15,19 @@ import { ContentShellComponent } from './content-shell';
     <app-content-shell>
       <h1 class="animate-fade-in">Recursos de Maya CRM</h1>
       <p class="lead">Funciones, casos por industria, comparativas y guías para vender mejor por WhatsApp.</p>
+      <section class="group">
+        <h2>Herramientas gratis</h2>
+        <div class="grid">
+          <a class="card item" routerLink="/herramientas/calculadora-costo-whatsapp">
+            <strong>Calculadora del costo de WhatsApp Business API</strong>
+            <span>Cuánto cuesta enviar mensajes por la API de WhatsApp en tu país, con las tarifas de Meta.</span>
+          </a>
+          <a class="card item" routerLink="/blog">
+            <strong>Blog de Maya CRM</strong>
+            <span>Guías con datos y fuentes para vender por WhatsApp.</span>
+          </a>
+        </div>
+      </section>
       @for (g of groups; track g.kind) {
         <section class="group">
           <h2>{{ g.label }}</h2>

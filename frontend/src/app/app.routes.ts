@@ -115,6 +115,14 @@ export const routes: Routes = [
   })),
   // Contenido indexable (HU79–HU83): funciones, industrias, comparativas y guías.
   {
+    path: 'herramientas/calculadora-costo-whatsapp',
+    loadComponent: () => import('./pages/content/calculator').then(m => m.WaCalculatorComponent),
+  },
+  {
+    path: 'blog',
+    loadComponent: () => import('./pages/content/blog').then(m => m.BlogComponent),
+  },
+  {
     path: 'recursos',
     loadComponent: () => import('./pages/content/resources').then(m => m.ResourcesComponent),
   },

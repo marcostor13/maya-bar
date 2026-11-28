@@ -58,6 +58,8 @@ export class SeoService {
     }
 
     this.setCanonical(url);
+    // El feed del blog solo se anuncia en el blog y sus guías (HU91): lo vuelven a poner ellas.
+    this.doc.head.querySelector("link[rel='alternate'][type='application/rss+xml']")?.remove();
   }
 
   private setCanonical(url: string): void {
@@ -69,6 +71,20 @@ export class SeoService {
       head.appendChild(link);
     }
     link.setAttribute('href', url);
+  }
+
+  /** Anuncia el feed RSS del blog (HU91) con `<link rel="alternate">`. */
+  setRssFeed(href: string, title: string): void {
+    const head = this.doc.head;
+    let link = head.querySelector<HTMLLinkElement>("link[rel='alternate'][type='application/rss+xml']");
+    if (!link) {
+      link = this.doc.createElement('link');
+      link.setAttribute('rel', 'alternate');
+      link.setAttribute('type', 'application/rss+xml');
+      head.appendChild(link);
+    }
+    link.setAttribute('title', title);
+    link.setAttribute('href', href);
   }
 
   /**

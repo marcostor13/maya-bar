@@ -554,7 +554,7 @@ export const SETUP_PACKAGES: SetupPackage[] = [
     note: 'Lo configuras tú',
     items: [
       'Guías paso a paso y videos',
-      'Conexión de WhatsApp por QR o por Meta en minutos',
+      'Conexión de WhatsApp con la API oficial de Meta en minutos',
       'Soporte por chat',
     ],
   },
@@ -639,7 +639,7 @@ export const FAQS: Faq[] = [
   },
   {
     q: '¿Los mensajes de WhatsApp están incluidos en el plan?',
-    a: 'No. Los mensajes de la API oficial de WhatsApp los cobra Meta directamente a tu cuenta, según el país y el tipo de mensaje, y Maya CRM no les pone ningún recargo. Si conectas tu número por código QR no hay costo por mensaje, aunque sí un límite diario de envíos para proteger tu número.',
+    a: 'No. Los mensajes de la API oficial de WhatsApp los cobra Meta directamente a tu cuenta, según el país y el tipo de mensaje, y Maya CRM no les pone ningún recargo.',
   },
   {
     q: '¿Qué es un crédito de IA?',

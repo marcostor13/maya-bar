@@ -15,6 +15,7 @@ import { environment } from '../../../environments/environment';
           <img src="/logo.png?v=2" alt="Maya CRM" width="132" height="36" />
         </a>
         <nav class="cs-nav" aria-label="Principal">
+          <a routerLink="/blog" class="hide-sm">Blog</a>
           <a routerLink="/recursos" class="hide-sm">Recursos</a>
           <a routerLink="/" fragment="precios" class="hide-sm">Precios</a>
           <a routerLink="/login" class="hide-sm">Ingresar</a>
@@ -37,6 +38,8 @@ import { environment } from '../../../environments/environment';
         </nav>
         <nav aria-label="Maya CRM">
           <h3>Maya CRM</h3>
+          <a routerLink="/blog">Blog</a>
+          <a routerLink="/herramientas/calculadora-costo-whatsapp">Calculadora de costo de WhatsApp</a>
           <a routerLink="/recursos">Recursos y guías</a>
           <a routerLink="/" fragment="precios">Precios</a>
           <a routerLink="/checkout">Contratar un plan</a>

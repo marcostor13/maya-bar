@@ -11,7 +11,7 @@ import { isPlatformHost } from './app/shared/custom-domain';
 import { eventMeta, injectMeta, type EventMeta } from './app/shared/event-meta';
 import { CONTENT_PAGES } from './app/pages/content/content.data';
 import { CONTENT_SLUGS } from './app/pages/content/content.slugs';
-import { buildLlms, buildLlmsFull, buildSitemap } from './app/pages/content/seo-files';
+import { buildLlms, buildLlmsFull, buildRss, buildSitemap } from './app/pages/content/seo-files';
 import { environment } from './environments/environment';
 
 /**
@@ -202,7 +202,7 @@ app.get('/', (_req, res, next) => {
  */
 const SEO_FILES_CACHE = 'public, max-age=3600';
 /** En el dominio propio de un cliente estos archivos no existen: son de mayacrm.site. */
-app.use(['/sitemap.xml', '/llms.txt', '/llms-full.txt'], (req, res, next) => {
+app.use(['/sitemap.xml', '/llms.txt', '/llms-full.txt', '/blog/rss.xml'], (req, res, next) => {
   const host = String(req.headers['x-forwarded-host'] ?? '').split(',')[0].trim() || req.headers.host || '';
   if (isPlatformHost(host, extraAllowedHosts)) next();
   else res.status(404).end();
@@ -217,6 +217,10 @@ app.get('/llms.txt', (_req, res) => {
   res.setHeader('Cache-Control', SEO_FILES_CACHE);
   res.type('text/plain').send(buildLlms(llmsBase, environment.siteUrl, CONTENT_PAGES));
 });
+app.get('/blog/rss.xml', (_req, res) => {
+  res.setHeader('Cache-Control', SEO_FILES_CACHE);
+  res.type('application/rss+xml').send(buildRss(environment.siteUrl, CONTENT_PAGES));
+});
 app.get('/llms-full.txt', (_req, res) => {
   res.setHeader('Cache-Control', SEO_FILES_CACHE);
   res.type('text/plain').send(buildLlmsFull(environment.siteUrl, CONTENT_PAGES));
@@ -224,7 +228,7 @@ app.get('/llms-full.txt', (_req, res) => {
 
 // Páginas prerenderizadas (`app.routes.server.ts`): `express.static` con
 // `index: false` no abre `privacidad/index.html`, así que se sirven a mano.
-const PRERENDERED = ['/privacidad', '/terminos', '/eliminacion-datos', '/recursos', ...CONTENT_SLUGS.map((s) => `/${s}`)];
+const PRERENDERED = ['/privacidad', '/terminos', '/eliminacion-datos', '/recursos', '/blog', '/herramientas/calculadora-costo-whatsapp', ...CONTENT_SLUGS.map((s) => `/${s}`)];
 app.get(PRERENDERED, (req, res, next) => {
   res.setHeader('Cache-Control', 'no-cache, max-age=0, must-revalidate');
   res.sendFile(join(req.path.slice(1), 'index.html'), { root: browserDistFolder }, (err) =>

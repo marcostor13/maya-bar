@@ -3,7 +3,11 @@ import { provideRouter, ActivatedRoute } from '@angular/router';
 import { CONTENT_PAGES, pageBySlug } from './content.data';
 import { CONTENT_SLUGS } from './content.slugs';
 import { FUNCTION_LINKS } from './content.links';
-import { buildLlms, buildLlmsFull, buildSitemap } from './seo-files';
+import { buildLlms, buildLlmsFull, buildRss, buildSitemap } from './seo-files';
+import { blogPosts, publishedOf } from './content.model';
+import { BlogComponent } from './blog';
+import { COMPETITORS, COMPETITORS_REVIEWED } from './facts';
+import { LATEST_GUIDES } from './content.latest';
 import { PLAN_FACTS, fmtUsd } from './facts';
 import { ContentPageComponent, longDate } from './content-page';
 import CATALOG from '../../shared/catalog.generated.json';
@@ -65,7 +69,8 @@ describe('Páginas de contenido (HU79–HU83)', () => {
     expect(xml).toContain('<loc>https://mayacrm.site/recursos</loc>');
     expect(xml).toContain('<loc>https://mayacrm.site/privacidad</loc>');
     for (const s of CONTENT_SLUGS) expect(xml).toContain(`<loc>https://mayacrm.site/${s}</loc>`);
-    expect(xml.match(/<url>/g)).toHaveLength(5 + CONTENT_SLUGS.length);
+    expect(xml).toContain('<loc>https://mayacrm.site/blog</loc>');
+    expect(xml.match(/<url>/g)).toHaveLength(7 + CONTENT_SLUGS.length);
   });
 
   it('llms.txt conserva la base y añade precios y el índice; llms-full trae el texto', () => {
@@ -104,5 +109,129 @@ describe('Páginas de contenido (HU79–HU83)', () => {
     expect(ld).toEqual(expect.arrayContaining(['Article', 'BreadcrumbList', 'FAQPage']));
     expect(document.head.querySelector("link[rel='canonical']")?.getAttribute('href')).toContain('/comparar/kommo');
     expect(document.title).toBe(p.title);
+  });
+
+  describe('HU91: blog', () => {
+    const NEW = [
+      'guias/mejores-crm-whatsapp-peru',
+      'guias/plantillas-whatsapp-aprobadas',
+      'guias/ventana-24-horas-whatsapp',
+      'guias/limites-envio-whatsapp-api',
+      'guias/responder-leads-rapido',
+      'guias/agente-ia-whatsapp-ventas',
+    ];
+
+    it('C2: las 6 guías nuevas existen, con ≥ 4 preguntas y fuentes https para los datos de terceros', () => {
+      for (const s of NEW) {
+        const p = pageBySlug(s);
+        expect(p?.kind, s).toBe('guia');
+        expect(p!.faqs.length, s).toBeGreaterThanOrEqual(4);
+        expect(p!.published, s).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      }
+      for (const s of NEW.filter((x) => x !== 'guias/agente-ia-whatsapp-ventas')) expect(pageBySlug(s)!.sources?.length, s).toBeGreaterThan(0);
+    });
+
+    it('C3: el listado de CRM usa el catálogo y la revisión fechada de la competencia', () => {
+      const p = pageBySlug('guias/mejores-crm-whatsapp-peru')!;
+      const t = p.sections[0].table!;
+      expect(t.rows.map((r) => r[0])).toEqual(['Maya CRM', 'Kommo', 'HubSpot', 'Leadsales', 'Wati']);
+      expect(t.rows[0][1]).toContain(`US$ ${PLAN_FACTS[0].usd}`);
+      expect(t.rows[1][1]).toBe(COMPETITORS.kommo.price);
+      expect(COMPETITORS_REVIEWED).toBe('2026-11-25');
+      expect(t.note).toContain('25 de noviembre de 2026');
+    });
+
+    it('C3: las comparativas y el listado citan los mismos precios de la competencia', () => {
+      const KEY = { hubspot: 'US$ 20', kommo: 'US$ 25', leadsales: 'US$ 97', wati: 'US$ 59' } as const;
+      for (const [id, price] of Object.entries(KEY) as [keyof typeof COMPETITORS, string][]) {
+        expect(COMPETITORS[id].price, id).toContain(price);
+        expect(JSON.stringify(pageBySlug(`comparar/${id}`)), id).toContain(price);
+      }
+    });
+
+    it('C8: reglas de cobro de Meta vigentes desde el 1-oct-2026 (ventana de anuncios de hasta 7 días, 1.000 de servicio gratis)', () => {
+      const full = buildLlmsFull(SITE, CONTENT_PAGES);
+      expect(full).not.toMatch(/72 horas|72 hb/);
+      expect(pageBySlug('guias/costo-mensajes-whatsapp-peru')!.sections[1].items!.join(' ')).toContain('hasta 7 días');
+      expect(pageBySlug('guias/ventana-24-horas-whatsapp')!.answer).toContain('hasta 7 días');
+      expect(pageBySlug('guias/ventana-24-horas-whatsapp')!.sections[0].table!.rows[0][2]).toContain('1.000');
+    });
+
+    it('R8: no se ofrece la conexión por QR (se quitó en ce12291) en ninguna página', () => {
+      const full = buildLlmsFull(SITE, CONTENT_PAGES);
+      expect(full).not.toMatch(/n[uú]mero propio|por QRb.*(Maya|conect)|conectarlo por QR/i);
+      expect(pageBySlug('guias/responder-leads-rapido')!.faqs.map((f) => f.a).join(' ')).not.toMatch(/Instagram o Messenger: la conversación llega a la bandeja y queda registrada/);
+    });
+
+    it('C1: el blog lista solo las guías, de la más nueva a la más antigua', () => {
+      const posts = blogPosts(CONTENT_PAGES);
+      expect(posts.length).toBe(CONTENT_PAGES.filter((p) => p.kind === 'guia').length);
+      for (let i = 1; i < posts.length; i++) expect(publishedOf(posts[i - 1]) >= publishedOf(posts[i])).toBe(true);
+    });
+
+    it('C4: RSS 2.0 con un item por guía y fechas RFC 822', () => {
+      const rss = buildRss(SITE, CONTENT_PAGES);
+      expect(rss.startsWith('<?xml')).toBe(true);
+      expect(rss).toContain('<rss version="2.0"');
+      expect(rss.match(/<item>/g)).toHaveLength(blogPosts(CONTENT_PAGES).length);
+      expect(rss).toContain('<link>https://mayacrm.site/guias/mejores-crm-whatsapp-peru</link>');
+      expect(rss).toContain('<pubDate>Sat, 28 Nov 2026 12:00:00 GMT</pubDate>');
+      expect(rss).not.toMatch(/&(?!amp;|lt;|gt;|quot;)/);
+      expect(buildLlms('# Maya CRM', SITE, CONTENT_PAGES)).toContain('https://mayacrm.site/blog/rss.xml');
+    });
+
+    it('C1/C6/C7: /blog pinta cada guía y deja JSON-LD Blog y el enlace RSS', async () => {
+      await TestBed.configureTestingModule({ imports: [BlogComponent], providers: [provideRouter([])] }).compileComponents();
+      const f = TestBed.createComponent(BlogComponent);
+      f.detectChanges();
+      const el = f.nativeElement as HTMLElement;
+      const posts = blogPosts(CONTENT_PAGES);
+      expect(el.querySelectorAll('article.post').length).toBe(posts.length);
+      expect(el.querySelector('article.post h2')?.textContent).toContain(posts[0].h1);
+      const ld = [...document.head.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent!));
+      const blog = ld.find((x) => x['@type'] === 'Blog');
+      expect(blog.blogPost).toHaveLength(posts.length);
+      expect(document.head.querySelector("link[type='application/rss+xml']")?.getAttribute('href')).toMatch(/\/blog\/rss\.xml$/);
+      expect(el.querySelector('a[href="/blog"]')).toBeTruthy();
+    });
+
+    it('C5/C6: la guía enlaza a la demo y su JSON-LD trae datePublished', async () => {
+      await TestBed.configureTestingModule({
+        imports: [ContentPageComponent],
+        providers: [provideRouter([]), { provide: ActivatedRoute, useValue: { snapshot: { data: { slug: 'guias/ventana-24-horas-whatsapp' } } } }],
+      }).compileComponents();
+      const f = TestBed.createComponent(ContentPageComponent);
+      f.detectChanges();
+      const el = f.nativeElement as HTMLElement;
+      expect(el.querySelector('a[href="/demo"]')).toBeTruthy();
+      const art = [...document.head.querySelectorAll('script[type="application/ld+json"]')]
+        .map((s) => JSON.parse(s.textContent!))
+        .find((x) => x['@type'] === 'TechArticle');
+      expect(art.datePublished).toBe('2026-11-28');
+      expect(art.dateModified).toBe('2026-11-28');
+    });
+  });
+
+  it('HU92 C7: la calculadora está en el sitemap y en llms.txt', () => {
+    expect(buildSitemap(SITE, CONTENT_PAGES)).toContain('<loc>https://mayacrm.site/herramientas/calculadora-costo-whatsapp</loc>');
+    expect(buildLlms('# Maya CRM', SITE, CONTENT_PAGES)).toContain('https://mayacrm.site/herramientas/calculadora-costo-whatsapp');
+  });
+
+  it('HU93 C4: la landing enlaza las 3 guías más recientes del blog', () => {
+    const latest = blogPosts(CONTENT_PAGES).slice(0, 3);
+    expect(LATEST_GUIDES.map((g) => g.slug)).toEqual(latest.map((p) => p.slug));
+    expect(LATEST_GUIDES.map((g) => g.title)).toEqual(latest.map((p) => p.h1));
+  });
+
+  it('HU94 C1/C3: tiendas online y agencias, sin prometer lo que no hay', () => {
+    const shop = pageBySlug('industrias/tiendas-online')!;
+    const agency = pageBySlug('industrias/agencias')!;
+    expect(shop.kind).toBe('industria');
+    expect(agency.kind).toBe('industria');
+    expect(shop.faqs.find((f) => /Shopify/.test(f.q))!.a).toMatch(/WooCommerce/);
+    expect(agency.faqs.find((f) => /cuesta/.test(f.q))!.a).toMatch(/a medida/);
+    const xml = buildSitemap(SITE, CONTENT_PAGES);
+    expect(xml).toContain('<loc>https://mayacrm.site/industrias/tiendas-online</loc>');
+    expect(xml).toContain('<loc>https://mayacrm.site/industrias/agencias</loc>');
   });
 });

@@ -27,10 +27,12 @@ import {
   Users,
   X,
   Eye,
+  ArrowRight,
 } from 'lucide-angular';
 import { environment } from '../../../environments/environment';
 import { SeoService } from '../../shared/seo';
 import { FUNCTION_LINKS } from '../content/content.links';
+import { LATEST_GUIDES } from '../content/content.latest';
 import {
   ArtCampaignComponent,
   ArtFunnelComponent,
@@ -468,7 +470,7 @@ const SAME_AS = [
             <p>
               <strong>Mensajes de WhatsApp sin recargo.</strong> Los envíos por la API oficial los
               cobra Meta directo a tu cuenta, según el país y el tipo de mensaje. Nosotros no les
-              sumamos nada. Si conectas tu número por QR, no pagas por mensaje.
+              sumamos nada.
             </p>
           </div>
 
@@ -549,6 +551,23 @@ const SAME_AS = [
         </div>
       </section>
 
+      <!-- GUÍAS DEL BLOG (HU93) -->
+      <section class="band" aria-labelledby="guias-t">
+        <div class="lp-wrap">
+          <p class="eyebrow center" appReveal>Blog</p>
+          <h2 id="guias-t" class="section-title center" appReveal>Guías para vender por WhatsApp</h2>
+          <div class="guides-grid">
+            @for (g of latestGuides; track g.slug; let i = $index) {
+              <a class="guide-card" [routerLink]="'/' + g.slug" [appReveal]="i * 80">
+                <h3>{{ g.title }}</h3>
+                <span class="guide-more">Leer la guía <lucide-icon [img]="ArrowRight" [size]="16" aria-hidden="true" /></span>
+              </a>
+            }
+          </div>
+          <p class="guides-all"><a routerLink="/blog">Ver todas las guías</a> · <a routerLink="/herramientas/calculadora-costo-whatsapp">Calcula el costo de WhatsApp</a></p>
+        </div>
+      </section>
+
       <!-- FAQ -->
       <section class="band alt" id="preguntas" aria-labelledby="faq">
         <div class="lp-wrap narrow">
@@ -614,6 +633,8 @@ const SAME_AS = [
           @for (l of functionLinks; track l.slug) {
             <a [routerLink]="'/' + l.slug">{{ l.label }}</a>
           }
+          <a routerLink="/blog">Blog</a>
+          <a routerLink="/herramientas/calculadora-costo-whatsapp">Calculadora de costo de WhatsApp</a>
           <a routerLink="/recursos">Comparativas y guías</a>
         </nav>
         <nav class="footer-links" aria-label="Cuenta">
@@ -857,6 +878,14 @@ const SAME_AS = [
 
       /* ---------- Bandas ---------- */
       .band { padding: 76px 0; }
+      .guides-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 32px; }
+      .guide-card { display: grid; gap: 12px; align-content: space-between; padding: 24px; background: var(--color-white); border: 1px solid var(--color-border); border-radius: var(--radius-lg); text-decoration: none; transition: box-shadow 0.2s; }
+      .guide-card:hover { box-shadow: var(--shadow-lg); }
+      .guide-card:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+      .guide-card h3 { margin: 0; font-family: var(--font-heading); font-size: 17px; line-height: 1.4; color: var(--color-text-main); }
+      .guide-more { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--color-brand); }
+      .guides-all { text-align: center; margin-top: 24px; font-size: 15px; }
+      .guides-all a { color: var(--color-brand); }
       .band.alt { background: var(--color-bg-light); }
       .section-title {
         font-size: clamp(26px, 3.2vw, 36px);
@@ -1338,6 +1367,7 @@ export class LandingComponent implements OnInit {
   readonly guarantees = GUARANTEES;
   readonly faqs = FAQS;
   readonly functionLinks = FUNCTION_LINKS;
+  readonly latestGuides = LATEST_GUIDES;
   readonly plans = PLANS;
   readonly addons = ADDONS;
   readonly setupPackages = SETUP_PACKAGES;
@@ -1431,6 +1461,7 @@ export class LandingComponent implements OnInit {
   readonly MessageCircle = MessageCircle;
   readonly Eye = Eye;
   readonly ShieldCheck = ShieldCheck;
+  readonly ArrowRight = ArrowRight;
   readonly Sparkles = Sparkles;
   readonly X = X;
 

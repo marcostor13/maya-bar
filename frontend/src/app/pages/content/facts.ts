@@ -65,15 +65,18 @@ export const PRICING_NOTE =
 
 /**
  * Tarifas de lista de Meta para WhatsApp Business Platform en Perú (USD por
- * mensaje entregado), vigentes desde el 1-oct-2026. Mismas cifras que
- * `backend/src/dashboard/message-pricing.ts`.
+ * mensaje entregado). Salen de `backend/src/dashboard/message-pricing.ts` por el
+ * catálogo generado (HU92).
  */
+const PERU = CATALOG.waRates.rates['Perú'];
 export const WA_PERU = {
-  effective: '1 de octubre de 2026',
-  marketing: 0.0703,
-  utility: 0.03,
-  authentication: 0.03,
-  source: 'https://developers.facebook.com/docs/whatsapp/pricing',
+  effective: new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+    new Date(`${CATALOG.waRates.effective}T00:00:00Z`),
+  ),
+  marketing: PERU[0] as number,
+  utility: PERU[1] as number,
+  authentication: PERU[2] as number,
+  source: 'https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing',
 };
 
 /** Tabla de planes reutilizable en las páginas. */
@@ -94,3 +97,37 @@ export function plansTable(): { head: string[]; rows: string[][]; note: string }
     note: PRICING_NOTE,
   };
 }
+
+/**
+ * Datos de la competencia revisados en sus páginas oficiales (HU82, HU91). Los
+ * comparten la fecha de revisión las comparativas y el listado "mejores CRM"
+ * (que toma también los precios de aquí). Revisar cada trimestre y actualizar
+ * los textos de `data/comparativas.ts` a la vez.
+ */
+export const COMPETITORS_REVIEWED = '2026-11-25';
+export const COMPETITORS = {
+  hubspot: {
+    name: 'HubSpot',
+    price: 'US$ 20 por asiento al mes (Starter, precio de lista)',
+    whatsapp: 'Desde Marketing Hub o Service Hub Professional',
+    url: 'https://www.hubspot.com/products/crm/starter',
+  },
+  kommo: {
+    name: 'Kommo',
+    price: 'Desde US$ 25 por usuario al mes (Base), periodo mínimo de 6 meses',
+    whatsapp: 'API oficial, incluida',
+    url: 'https://www.kommo.com/pricing/',
+  },
+  leadsales: {
+    name: 'Leadsales',
+    price: 'Desde US$ 97 al mes por cuenta (Básico, 3 usuarios)',
+    whatsapp: 'Vía web en el plan Básico; API oficial en planes superiores',
+    url: 'https://leadsales.io/precios/',
+  },
+  wati: {
+    name: 'Wati',
+    price: 'Growth desde US$ 59 al mes, más cargos por mensaje',
+    whatsapp: 'API oficial, es su núcleo',
+    url: 'https://www.wati.io/es/pricing/',
+  },
+} as const;

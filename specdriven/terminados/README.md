@@ -5,6 +5,10 @@ La más reciente arriba. Cada carpeta contiene `hu.md`, `spec.md`, `plan.md`,
 
 | Fecha | Historia | Estado | Verificación |
 |---|---|---|---|
+| 2026-11-28 | [HU94 — Tiendas online y agencias](2026-11-28-hu94-industrias-tiendas-agencias/cierre.md) | Terminada | 3 CUMPLE · C2 corregido tras verificar |
+| 2026-11-28 | [HU93 — IndexNow y enlaces al blog](2026-11-28-hu93-indexnow-enlaces/cierre.md) | Terminada (envío real del usuario) | 4 CUMPLE · 1 [usuario] |
+| 2026-11-28 | [HU92 — Calculadora del costo de WhatsApp](2026-11-28-hu92-calculadora-whatsapp/cierre.md) | Terminada | 7 CUMPLE |
+| 2026-11-28 | [HU91 — Blog con guías](2026-11-28-hu91-blog-guias/cierre.md) | Terminada (medición del usuario) | 2.ª vuelta: 6 CUMPLE · C2 y C8 corregidos después |
 | 2026-11-27 | [HU90 — Demo sin contraseña](2026-11-27-hu90-demo-sin-contrasena/cierre.md) | Terminada | C1–C6 CUMPLE |
 | 2026-11-26 | [HU89 — La demo muestra todas las funcionalidades](2026-11-26-hu89-demo-completa/cierre.md) | Terminada | C1–C5 CUMPLE |
 | 2026-11-26 | [HU88 — Cuenta demo de solo lectura](2026-11-26-hu88-demo-solo-lectura/cierre.md) | Terminada | C1–C8 CUMPLE |

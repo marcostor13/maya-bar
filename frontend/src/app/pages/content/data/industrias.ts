@@ -38,7 +38,7 @@ export const INDUSTRY_PAGES: ContentPage[] = [
       { q: '¿El agente de IA puede responder sobre mis proyectos?', a: 'Sí. Le subes las fichas de tus proyectos en PDF y responde con esa información; el asesor puede intervenir en cualquier momento.' },
       { q: '¿Sirve para ferias inmobiliarias?', a: 'Sí. Creas un evento con página y registro, y cada visitante queda como contacto con la feria como origen.' },
     ],
-    related: ['formularios', 'agentes-ia-whatsapp', 'eventos', 'crm-whatsapp'],
+    related: ['formularios', 'agentes-ia-whatsapp', 'eventos', 'crm-whatsapp', 'guias/responder-leads-rapido'],
   },
   {
     slug: 'industrias/academias',
@@ -73,7 +73,7 @@ export const INDUSTRY_PAGES: ContentPage[] = [
       { q: '¿Puedo avisar a los interesados de la próxima convocatoria?', a: 'Sí. Segmentas por etiqueta o lista y envías una campaña de WhatsApp o email.' },
       { q: '¿Sirve para charlas informativas?', a: 'Sí. Cada charla tiene su página con registro, ticket y control de cupos.' },
     ],
-    related: ['agentes-ia-whatsapp', 'eventos', 'campanas-whatsapp', 'formularios'],
+    related: ['agentes-ia-whatsapp', 'eventos', 'campanas-whatsapp', 'formularios', 'guias/agente-ia-whatsapp-ventas'],
   },
   {
     slug: 'industrias/clinicas',
@@ -105,7 +105,7 @@ export const INDUSTRY_PAGES: ContentPage[] = [
       { q: '¿Puedo enviar recordatorios masivos?', a: 'Sí, con campañas de WhatsApp (desde el plan Crece) o de email a una lista o etiqueta.' },
       { q: '¿Varias recepcionistas pueden atender el mismo WhatsApp?', a: 'Sí. La bandeja es compartida y cada conversación se asigna a quien la atiende.' },
     ],
-    related: ['bandeja-unificada', 'agentes-ia-whatsapp', 'campanas-whatsapp', 'crm-whatsapp'],
+    related: ['bandeja-unificada', 'agentes-ia-whatsapp', 'campanas-whatsapp', 'crm-whatsapp', 'guias/agente-ia-whatsapp-ventas'],
   },
   {
     slug: 'industrias/eventos',
@@ -140,6 +140,6 @@ export const INDUSTRY_PAGES: ContentPage[] = [
       { q: '¿Cada asistente queda como contacto?', a: 'Sí, con el evento como origen, para volver a escribirle.' },
       { q: '¿Puedo usar mi propio dominio para la página del evento?', a: 'Sí. La página del evento se puede publicar en un dominio propio.' },
     ],
-    related: ['eventos', 'campanas-whatsapp', 'formularios', 'crm-whatsapp'],
+    related: ['eventos', 'campanas-whatsapp', 'formularios', 'crm-whatsapp', 'guias/plantillas-whatsapp-aprobadas'],
   },
 ];

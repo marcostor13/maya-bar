@@ -29,28 +29,28 @@ export const FUNCTION_PAGES: ContentPage[] = [
       {
         h2: 'Cómo funciona en Maya CRM',
         steps: [
-          'Conectas tu número de WhatsApp: por la API oficial de Meta (Cloud API) o, si lo prefieres, tu número propio escaneando un código QR.',
+          'Conectas tu número de WhatsApp por la API oficial de Meta (Cloud API), con el registro guiado de Meta desde el panel.',
           'Los mensajes llegan a la bandeja unificada junto con Instagram, Messenger y correo, con la ficha del contacto al lado.',
           'El agente de IA contesta las preguntas frecuentes; un vendedor entra a la conversación cuando quiere.',
           'Los interesados quedan como contactos con etiquetas y listas, listos para el seguimiento o para una campaña.',
         ],
       },
       {
-        h2: 'API oficial o número propio por QR',
+        h2: 'Por qué la API oficial',
         paragraphs: [
           'Con la API oficial de WhatsApp Business puedes usar plantillas aprobadas por Meta para escribir primero y enviar campañas masivas. Meta cobra cada mensaje directamente a tu cuenta según el país y la categoría; Maya CRM no les suma ningún recargo.',
-          'Si conectas tu número propio por QR no pagas por mensaje, pero no tienes plantillas de Meta. Para volumen y campañas conviene la API oficial.',
+          'Es la conexión que Meta autoriza para empresas: varios vendedores atienden el mismo número sin riesgo de bloqueo por usar herramientas no oficiales.',
         ],
       },
       { h2: 'Precios y límites por plan', table: plansTable() },
     ],
     faqs: [
-      { q: '¿Necesito la API oficial de WhatsApp para usar Maya CRM?', a: 'No. Puedes conectar tu número propio por QR o la API oficial de WhatsApp Business. La API oficial es la que permite plantillas aprobadas por Meta y campañas masivas.' },
+      { q: '¿Necesito la API oficial de WhatsApp para usar Maya CRM?', a: 'Sí. Maya CRM se conecta por la API oficial de WhatsApp Business (Cloud API), que es la que permite varios vendedores en un número, plantillas aprobadas por Meta y campañas masivas. Si no tienes la cuenta, te ayudamos a crearla.' },
       { q: '¿Varios vendedores pueden atender el mismo número?', a: `Sí. Todas las conversaciones llegan a una bandeja compartida y se asignan a cada vendedor. El plan Crece incluye ${crece.users} usuarios y ${crece.whatsappNumbers} números de WhatsApp.` },
-      { q: '¿Maya CRM cobra por cada mensaje de WhatsApp?', a: 'No. Los mensajes por la API oficial los cobra Meta directamente según su tarifa de lista; Maya CRM no les suma recargo. Con el número propio por QR no hay costo por mensaje.' },
+      { q: '¿Maya CRM cobra por cada mensaje de WhatsApp?', a: 'No. Los mensajes por la API oficial los cobra Meta directamente según su tarifa de lista; Maya CRM no les suma recargo.' },
       { q: '¿Funciona también con Instagram y Messenger?', a: 'Sí. Todos los planes incluyen la bandeja unificada de WhatsApp, Instagram y Messenger, además de buzones de correo.' },
     ],
-    related: ['agentes-ia-whatsapp', 'campanas-whatsapp', 'bandeja-unificada', 'guias/costo-mensajes-whatsapp-peru'],
+    related: ['agentes-ia-whatsapp', 'campanas-whatsapp', 'bandeja-unificada', 'guias/costo-mensajes-whatsapp-peru', 'guias/mejores-crm-whatsapp-peru'],
     sources: [META_PRICING],
   },
   {
@@ -103,7 +103,7 @@ export const FUNCTION_PAGES: ContentPage[] = [
       { q: '¿Puedo tener varios agentes?', a: `Sí, según el plan: ${PLAN_FACTS.map((p) => `${p.name}, ${p.aiAgents}`).join('; ')}. Por ejemplo, uno para ventas y otro para atención.` },
       { q: '¿Funciona en Instagram además de WhatsApp?', a: 'Sí. El agente responde en WhatsApp e Instagram desde la misma bandeja.' },
     ],
-    related: ['crm-whatsapp', 'bandeja-unificada', 'industrias/academias', 'industrias/clinicas'],
+    related: ['crm-whatsapp', 'bandeja-unificada', 'industrias/academias', 'industrias/clinicas', 'guias/agente-ia-whatsapp-ventas'],
   },
   {
     slug: 'campanas-whatsapp',
@@ -147,7 +147,7 @@ export const FUNCTION_PAGES: ContentPage[] = [
       { q: '¿Puedo adjuntar imágenes o documentos?', a: 'Sí. Las plantillas admiten cabecera con imagen, video o documento.' },
       { q: '¿Qué pasa con quien pidió no recibir mensajes?', a: 'Los contactos en la lista de no contactar se excluyen de los envíos.' },
     ],
-    related: ['crm-whatsapp', 'guias/costo-mensajes-whatsapp-peru', 'guias/whatsapp-business-a-api-oficial', 'formularios'],
+    related: ['crm-whatsapp', 'guias/costo-mensajes-whatsapp-peru', 'guias/whatsapp-business-a-api-oficial', 'formularios', 'guias/plantillas-whatsapp-aprobadas', 'guias/limites-envio-whatsapp-api'],
     sources: [META_PRICING],
   },
   {
@@ -184,7 +184,7 @@ export const FUNCTION_PAGES: ContentPage[] = [
       { q: '¿Qué pasa si una persona se registra dos veces?', a: 'Maya CRM controla los duplicados y actualiza la ficha del contacto existente.' },
       { q: '¿Puedo responder automáticamente por WhatsApp?', a: 'Sí. Cada formulario puede enviar una respuesta automática por WhatsApp y por email al registrarse.' },
     ],
-    related: ['eventos', 'campanas-whatsapp', 'crm-whatsapp', 'industrias/inmobiliarias'],
+    related: ['eventos', 'campanas-whatsapp', 'crm-whatsapp', 'industrias/inmobiliarias', 'guias/responder-leads-rapido'],
   },
   {
     slug: 'eventos',
@@ -231,7 +231,7 @@ export const FUNCTION_PAGES: ContentPage[] = [
       { q: '¿Los inscritos quedan en mi base de datos?', a: 'Sí. Cada inscrito se guarda como contacto con el evento como origen, listo para una campaña.' },
       { q: '¿Se ve bien el enlace al compartirlo por WhatsApp?', a: 'Sí. El enlace del evento muestra su título, fecha, imagen y marca en la vista previa.' },
     ],
-    related: ['industrias/eventos', 'formularios', 'campanas-whatsapp', 'industrias/academias'],
+    related: ['industrias/eventos', 'formularios', 'campanas-whatsapp', 'industrias/academias', 'guias/responder-leads-rapido'],
   },
   {
     slug: 'bandeja-unificada',
@@ -261,10 +261,10 @@ export const FUNCTION_PAGES: ContentPage[] = [
       },
     ],
     faqs: [
-      { q: '¿Qué canales puedo conectar?', a: 'WhatsApp (API oficial o número propio por QR), Instagram, Messenger y buzones de correo de Gmail, Outlook o IMAP.' },
+      { q: '¿Qué canales puedo conectar?', a: 'WhatsApp (API oficial), Instagram, Messenger y buzones de correo de Gmail, Outlook o IMAP.' },
       { q: '¿Hay app para el celular?', a: 'Sí. La app móvil de Maya CRM envía notificaciones cuando llega un mensaje nuevo.' },
       { q: '¿Quién ve las conversaciones?', a: 'Quien tiene acceso a la bandeja ve las conversaciones del equipo, y cada conversación se asigna a quien la atiende. Los permisos se configuran por módulo y acción; los roles a medida están en el plan Escala.' },
     ],
-    related: ['crm-whatsapp', 'agentes-ia-whatsapp', 'comparar/kommo', 'comparar/wati'],
+    related: ['crm-whatsapp', 'agentes-ia-whatsapp', 'comparar/kommo', 'comparar/wati', 'guias/ventana-24-horas-whatsapp', 'guias/glosario-whatsapp-business'],
   },
 ];

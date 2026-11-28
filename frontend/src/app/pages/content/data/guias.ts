@@ -11,7 +11,8 @@ export const GUIDE_PAGES: ContentPage[] = [
     description: `Tarifas de Meta para WhatsApp Business API en Perú desde el ${WA_PERU.effective}: marketing, utilidad, autenticación y servicio, con ejemplos de cálculo.`,
     h1: 'Cuánto cuesta enviar mensajes de WhatsApp en Perú en 2026',
     answer: `Desde el ${WA_PERU.effective}, Meta cobra en Perú ${usd(WA_PERU.marketing)} por cada mensaje de marketing entregado y ${usd(WA_PERU.utility)} por cada mensaje de utilidad o de autenticación, según su tarifa de lista para WhatsApp Business Platform. Lo que escribe el cliente no se cobra, y los primeros 1.000 mensajes de servicio al mes por número son gratis. Con WhatsApp Business en el celular no se paga por mensaje, pero no hay plantillas ni envíos masivos oficiales.`,
-    updated: '2026-11-25',
+    updated: '2026-11-28',
+    published: '2026-11-25',
     sections: [
       {
         h2: 'Tarifas de Meta para Perú',
@@ -31,7 +32,7 @@ export const GUIDE_PAGES: ContentPage[] = [
         items: [
           'Los mensajes que te envía el cliente.',
           'Los primeros 1.000 mensajes de servicio al mes por cada número.',
-          'Las conversaciones que empiezan desde un anuncio de clic a WhatsApp: ventana gratuita de hasta 7 días.',
+          'Las conversaciones que empiezan desde un anuncio de clic a WhatsApp: si respondes dentro de las 24 horas, se abre una ventana gratuita de hasta 7 días.',
         ],
       },
       {
@@ -43,6 +44,7 @@ export const GUIDE_PAGES: ContentPage[] = [
         ],
         paragraphs: [
           'El precio depende del país del destinatario (por su prefijo), no del tuyo: un mensaje a un número de México se cobra con la tarifa de México.',
+          'Para hacer tu propio cálculo con las tarifas de cada país, usa la calculadora del costo de WhatsApp de Maya CRM (mayacrm.site/herramientas/calculadora-costo-whatsapp).',
         ],
       },
       {
@@ -106,7 +108,7 @@ export const GUIDE_PAGES: ContentPage[] = [
       {
         h2: 'Si no quieres hacerlo solo',
         paragraphs: [
-          'La Implementación Pro de Maya CRM, de pago único, incluye conectar la API oficial, verificar tu negocio en Meta y entrenar al agente de IA. Mientras tanto, también puedes conectar tu número propio por QR para empezar a usar la bandeja.',
+          'La Implementación Pro de Maya CRM, de pago único, incluye conectar la API oficial, verificar tu negocio en Meta y entrenar al agente de IA.',
         ],
       },
     ],

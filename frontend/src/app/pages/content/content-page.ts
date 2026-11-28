@@ -4,7 +4,7 @@ import { LucideAngularModule, ArrowRight, CheckCircle2, ChevronRight } from 'luc
 import { SeoService } from '../../shared/seo';
 import { environment } from '../../../environments/environment';
 import { pageBySlug } from './content.data';
-import { ContentPage, KIND_LABEL } from './content.model';
+import { ContentPage, KIND_LABEL, publishedOf } from './content.model';
 import { ContentShellComponent } from './content-shell';
 
 /** "2026-11-25" → "25 de noviembre de 2026" (sin depender de la zona horaria). */
@@ -106,10 +106,11 @@ export function longDate(iso: string): string {
 
         <section class="card cta">
           <h2>Míralo funcionando antes de contratar</h2>
-          <p>Te mostramos una demo en vivo por WhatsApp. Sin permanencia y, si prefieres, lo dejamos funcionando por ti.</p>
+          <p>Entra a la demo con datos de ejemplo, sin registrarte, o pide una demo en vivo por WhatsApp. Sin permanencia y, si prefieres, lo dejamos funcionando por ti.</p>
           <div class="cta-actions">
             <a class="btn btn-primary btn-lg" href="https://wa.me/{{ waNumber }}?text=Hola%2C%20quiero%20ver%20una%20demo%20de%20Maya%20CRM" target="_blank" rel="noopener">Pide tu demo <lucide-icon [img]="ArrowRight" [size]="18" /></a>
-            <a class="btn btn-secondary btn-lg" routerLink="/" fragment="precios">Ver precios</a>
+            <a class="btn btn-secondary btn-lg" routerLink="/demo">Explora la demo sin registrarte</a>
+            <a class="btn btn-ghost btn-lg" routerLink="/" fragment="precios">Ver precios</a>
           </div>
         </section>
 
@@ -214,12 +215,14 @@ export class ContentPageComponent {
       headline: p.h1,
       description: p.description,
       inLanguage: 'es',
+      datePublished: publishedOf(p),
       dateModified: p.updated,
       mainEntityOfPage: url,
       image: `${site}/og-image.png`,
       author: { '@type': 'Organization', name: 'Maya CRM', url: site },
       publisher: { '@type': 'Organization', name: 'Maya CRM', logo: { '@type': 'ImageObject', url: `${site}/logo.png?v=2` } },
     });
+    if (p.kind === 'guia') this.seo.setRssFeed(`${site}/blog/rss.xml`, 'Blog de Maya CRM');
     this.seo.setJsonLd('breadcrumb', {
       '@context': 'https://schema.org',
       '@type': 'BreadcrumbList',

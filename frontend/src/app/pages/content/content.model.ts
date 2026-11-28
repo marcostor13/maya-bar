@@ -45,6 +45,8 @@ export interface ContentPage {
   answer: string;
   /** Fecha de la última revisión (AAAA-MM-DD). */
   updated: string;
+  /** Fecha de publicación (AAAA-MM-DD); si falta, vale `updated` (HU91). */
+  published?: string;
   sections: ContentSection[];
   faqs: ContentFaq[];
   /** Slugs de páginas relacionadas. */
@@ -58,3 +60,13 @@ export const KIND_LABEL: Record<ContentKind, string> = {
   comparativa: 'Comparativas',
   guia: 'Guías',
 };
+
+/** Fecha de publicación de una página (HU91): `published` o, si falta, `updated`. */
+export const publishedOf = (p: ContentPage) => p.published ?? p.updated;
+
+/** Artículos del blog (HU91): las guías, de la más nueva a la más antigua. */
+export function blogPosts(pages: ContentPage[]): ContentPage[] {
+  return pages
+    .filter((p) => p.kind === 'guia')
+    .sort((a, b) => publishedOf(b).localeCompare(publishedOf(a)) || b.updated.localeCompare(a.updated));
+}

@@ -57,6 +57,16 @@ Perplexity, Claude y los resúmenes con IA de Google.
 - LinkedIn creado (linkedin.com/company/mayacrm) con descripción y sede; `sameAs` del JSON-LD con LinkedIn, Facebook e Instagram.
 - Meta descripción de la portada acortada a 141 caracteres (Bing la marcaba fuera de rango).
 
+## Estado (2026-11-28) — ronda de contenido HU91–HU94
+- **Blog** `/blog` (HU91): 8 guías, RSS en `/blog/rss.xml`, JSON-LD `Blog` y `datePublished`. Guías nuevas: mejores CRM con WhatsApp en Perú (listado honesto con Kommo, HubSpot, Leadsales y Wati), plantillas aprobadas, ventana de 24 horas, límites de envío, responder leads rápido y agente de IA para vender.
+- Cada página de contenido invita a la demo sin registro (`/demo`) además de WhatsApp.
+- **Calculadora gratuita** del costo de WhatsApp por país (HU92): `/herramientas/calculadora-costo-whatsapp`, con las tarifas del backend.
+- **IndexNow** (HU93): clave en `public/`, script `frontend/scripts/indexnow.mjs` (ver `docs/indexnow.md`); guías recientes enlazadas desde la landing.
+- **Industrias** (HU94): tiendas online (WooCommerce) y agencias (marca blanca).
+- Corregido: se ofrecía la conexión por QR (eliminada en `ce12291`) en la landing, funciones, comparativas y guías.
+- Ronda 2: glosario `/guias/glosario-whatsapp-business` (definiciones citables) y enlaces internos desde funciones, industrias y comparativas hacia las guías nuevas.
+- Siguiente: tras el deploy, IndexNow + "Solicitar indexación" en Search Console de `/blog`, la calculadora y el listado de CRM; medir en 4 semanas.
+
 ### Panel GEO — primera medición (2026-11-27)
 | Pregunta | Asistente | ¿Menciona Maya? | Quién aparece |
 |---|---|---|---|

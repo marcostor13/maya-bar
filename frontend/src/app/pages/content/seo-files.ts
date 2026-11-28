@@ -1,4 +1,4 @@
-import { ContentPage, KIND_LABEL, ContentKind } from './content.model';
+import { ContentPage, KIND_LABEL, ContentKind, blogPosts, publishedOf } from './content.model';
 import { PLAN_FACTS, PRICING_NOTE } from './facts';
 
 /**
@@ -10,6 +10,8 @@ import { PLAN_FACTS, PRICING_NOTE } from './facts';
 const STATIC_PAGES: { path: string; lastmod: string; priority: string; changefreq: string }[] = [
   { path: '/', lastmod: '2026-11-25', priority: '1.0', changefreq: 'weekly' },
   { path: '/recursos', lastmod: '2026-11-25', priority: '0.6', changefreq: 'weekly' },
+  { path: '/blog', lastmod: '2026-11-28', priority: '0.7', changefreq: 'weekly' },
+  { path: '/herramientas/calculadora-costo-whatsapp', lastmod: '2026-11-28', priority: '0.8', changefreq: 'monthly' },
   { path: '/privacidad', lastmod: '2026-11-05', priority: '0.2', changefreq: 'yearly' },
   { path: '/terminos', lastmod: '2026-11-05', priority: '0.2', changefreq: 'yearly' },
   { path: '/eliminacion-datos', lastmod: '2026-11-05', priority: '0.2', changefreq: 'yearly' },
@@ -78,6 +80,8 @@ export function buildLlms(base: string, siteUrl: string, pages: ContentPage[]): 
     '## Páginas',
     '',
     ...byKind.flatMap((b) => [b, '']),
+    `Blog con todas las guías: ${url}/blog (RSS: ${url}/blog/rss.xml)`,
+    `Calculadora gratuita del costo de WhatsApp Business API por país, con las tarifas de Meta: ${url}/herramientas/calculadora-costo-whatsapp`,
     `Texto completo de todas las páginas: ${url}/llms-full.txt`,
     '',
   ].join('\n');
@@ -107,4 +111,39 @@ export function buildLlmsFull(siteUrl: string, pages: ContentPage[]): string {
     if (p.sources?.length) out.push('Fuentes: ' + p.sources.map((s) => `${s.label} (${s.url})`).join('; '), '');
   }
   return out.join('\n');
+}
+
+/** "2026-11-28" → "Sat, 28 Nov 2026 12:00:00 GMT" (RFC 822, el formato de RSS). */
+const rfc822 = (iso: string) => new Date(`${iso}T12:00:00Z`).toUTCString();
+
+/** `/blog/rss.xml` (HU91): RSS 2.0 con las guías del blog, la más nueva primero. */
+export function buildRss(siteUrl: string, pages: ContentPage[]): string {
+  const base = siteUrl.replace(/\/$/, '');
+  const posts = blogPosts(pages);
+  const last = posts.reduce((m, p) => (p.updated > m ? p.updated : m), posts[0]?.updated ?? '2026-11-28');
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
+    '  <channel>',
+    '    <title>Blog de Maya CRM</title>',
+    `    <link>${base}/blog</link>`,
+    `    <atom:link href="${base}/blog/rss.xml" rel="self" type="application/rss+xml" />`,
+    '    <description>Guías para vender por WhatsApp con un CRM e IA: costos, plantillas, campañas y comparativas.</description>',
+    '    <language>es</language>',
+    `    <lastBuildDate>${rfc822(last)}</lastBuildDate>`,
+    ...posts.map((p) =>
+      [
+        '    <item>',
+        `      <title>${xml(p.h1)}</title>`,
+        `      <link>${base}/${p.slug}</link>`,
+        `      <guid isPermaLink="true">${base}/${p.slug}</guid>`,
+        `      <pubDate>${rfc822(publishedOf(p))}</pubDate>`,
+        `      <description>${xml(p.answer)}</description>`,
+        '    </item>',
+      ].join('\n'),
+    ),
+    '  </channel>',
+    '</rss>',
+    '',
+  ].join('\n');
 }
