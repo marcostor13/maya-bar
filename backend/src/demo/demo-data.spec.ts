@@ -63,6 +63,17 @@ describe('Datos de la demo (HU86 C4)', () => {
     expect(d.tenant.subscription).toBeUndefined();
   });
 
+  it('en cada conversación las horas siguen el orden del guion', () => {
+    const byConv = new Map<string, number[]>();
+    for (const m of d.messages) {
+      const k = String(m.conversationId);
+      byConv.set(k, [...(byConv.get(k) ?? []), (m.at as Date).getTime()]);
+    }
+    for (const times of byConv.values())
+      for (let k = 1; k < times.length; k++)
+        expect(times[k]).toBeGreaterThan(times[k - 1]);
+  });
+
   it('referencias coherentes: todo cuelga de la empresa y los mensajes de sus conversaciones', () => {
     const tid = d.tenant._id;
     const convIds = new Set(d.conversations.map((c) => String(c._id)));

@@ -336,8 +336,13 @@ export function buildDemoData(now = new Date(), seed = 86): DemoData {
     const convId = new Types.ObjectId();
     const n = script.turns.length;
     let lastAt = new Date(end);
+    // Separaciones acumuladas desde el último mensaje: las horas quedan en el
+    // mismo orden que el guion.
+    const offsets: number[] = [0];
+    for (let k = 1; k < n; k++)
+      offsets.push(offsets[k - 1] + (2 + Math.floor(r() * 6)) * MIN);
     script.turns.forEach(([who, text], k) => {
-      const at = new Date(end - (n - 1 - k) * (2 + Math.floor(r() * 6)) * MIN);
+      const at = new Date(end - offsets[n - 1 - k]);
       lastAt = at;
       messages.push({
         _id: new Types.ObjectId(),
