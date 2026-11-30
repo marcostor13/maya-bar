@@ -25,9 +25,71 @@ const HBR = {
 const REVIEWED_LONG = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
   new Date(`${COMPETITORS_REVIEWED}T00:00:00Z`),
 );
+/** Precio por usuario de Kommo, leído del texto revisado en `COMPETITORS`. */
+const KOMMO_USER_USD = Number(/US\$ (\d+)/.exec(C.kommo.price)?.[1] ?? 0);
 const REVIEW_NOTE = `Datos de la competencia tomados de sus páginas oficiales el ${REVIEWED_LONG}. Los precios cambian; confírmalos en su web antes de decidir.`;
 
 export const SALES_GUIDE_PAGES: ContentPage[] = [
+  {
+    slug: 'guias/alternativas-kommo',
+    kind: 'guia',
+    title: 'Alternativas a Kommo para vender por WhatsApp (2026)',
+    description: 'Si Kommo te sale caro por usuario o no quieres pagar 6 meses por adelantado: Maya CRM, Leadsales, Wati y HubSpot comparados, con precios y fuentes.',
+    h1: 'Alternativas a Kommo: qué CRM usar si vendes por WhatsApp',
+    answer: `Las alternativas a Kommo más usadas en Latinoamérica son Maya CRM, Leadsales, Wati y HubSpot. Kommo cobra por usuario (${C.kommo.price}); con 5 vendedores son US$ ${5 * KOMMO_USER_USD} al mes. Maya CRM cobra por equipo: el plan ${crece.name} cuesta ${maya(crece)}, sin permanencia, e incluye la API oficial de WhatsApp y agentes de IA. Leadsales cobra por cuenta, Wati se centra en envíos por la API y HubSpot conviene si vendes sobre todo por email.`,
+    updated: PUBLISHED,
+    published: PUBLISHED,
+    sections: [
+      {
+        h2: 'Por qué la gente busca una alternativa a Kommo',
+        items: [
+          'El precio sube con cada vendedor, porque Kommo cobra por usuario.',
+          'Kommo pide un periodo mínimo de 6 meses en su página de precios.',
+          'Algunos equipos necesitan en el mismo lugar formularios, eventos con registro o campañas de email, además del chat.',
+        ],
+      },
+      {
+        h2: 'Las alternativas, una por una',
+        table: {
+          head: ['CRM', 'Cómo cobra', 'WhatsApp', 'Conviene si…'],
+          rows: [
+            ['Maya CRM', `Por equipo: ${maya(inicia)}; ${maya(crece)}; ${maya(escala)}`, 'API oficial, en todos los planes', 'Quieres un precio fijo para el equipo, sin permanencia, con IA, formularios, eventos y campañas'],
+            [C.leadsales.name, C.leadsales.price, C.leadsales.whatsapp, 'Buscas un CRM de WhatsApp por cuenta y no necesitas IA'],
+            [C.wati.name, C.wati.price, C.wati.whatsapp, 'Lo principal son los envíos masivos por la API'],
+            [C.hubspot.name, C.hubspot.price, C.hubspot.whatsapp, 'Tu venta es por email y web y usas sus integraciones'],
+          ],
+          note: REVIEW_NOTE,
+        },
+      },
+      {
+        h2: 'Cuánto pagarías con 5 vendedores',
+        table: {
+          head: ['', 'Al mes', 'Compromiso'],
+          rows: [
+            [`${C.kommo.name} (Base)`, `US$ ${5 * KOMMO_USER_USD}`, '6 meses mínimo'],
+            [`Maya CRM ${crece.name}`, `US$ ${crece.usd}`, 'Mes a mes'],
+          ],
+          note: `${REVIEW_NOTE} En los dos casos, Meta cobra aparte los mensajes de WhatsApp que envías.`,
+        },
+      },
+      {
+        h2: 'Cómo cambiarte sin perder clientes',
+        steps: [
+          'Exporta tus contactos de Kommo a un archivo CSV.',
+          'Crea tu cuenta, importa el CSV y arma las etapas de tu embudo.',
+          'Conecta tu número a la API oficial desde Maya CRM. Si ese número ya está en la API con Kommo, primero desconéctalo de allí.',
+          'Prueba la demo sin registrarte para ver la bandeja y los agentes de IA antes de mover el número.',
+        ],
+      },
+    ],
+    faqs: [
+      { q: '¿Cuál es la alternativa más barata a Kommo?', a: `Para un equipo pequeño, Maya CRM: ${maya(inicia)}, por equipo y sin permanencia.` },
+      { q: '¿Puedo usar el mismo número de WhatsApp?', a: 'Sí. Un número solo puede estar conectado a la API oficial desde una plataforma a la vez, así que primero lo desconectas de Kommo y luego lo conectas en Maya CRM.' },
+      { q: '¿Pierdo mis contactos al cambiarme?', a: 'No, si los exportas de Kommo a CSV y los importas en el nuevo CRM. El historial de chats anterior se queda en Kommo.' },
+    ],
+    related: ['comparar/kommo', 'guias/mejores-crm-whatsapp-peru', 'crm-whatsapp', 'agentes-ia-whatsapp'],
+    sources: [{ label: 'Kommo: precios', url: C.kommo.url }, { label: 'Leadsales: precios', url: C.leadsales.url }, { label: 'Wati: precios', url: C.wati.url }, { label: 'HubSpot: CRM Starter', url: C.hubspot.url }],
+  },
   {
     slug: 'guias/mejores-crm-whatsapp-peru',
     kind: 'guia',
