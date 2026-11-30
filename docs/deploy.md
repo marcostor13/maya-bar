@@ -1,12 +1,12 @@
 # Despliegue — Coolify + Cloudflare + GitHub Actions
 
 Monorepo con dos aplicaciones desplegadas en la misma instancia de Coolify
-(`52.1.145.159`), cada una desde su propio `Dockerfile`:
+(`98.87.37.45`, `https://coolify.marcostorresalarcon.com`), cada una desde su propio `Dockerfile`:
 
 | App        | Ruta        | Dominio                | Puerto | UUID en Coolify            |
 | ---------- | ----------- | ---------------------- | ------ | -------------------------- |
-| Backend    | `backend/`  | `api.mayacrm.site`     | 3080   | `kagzavwdhejydx3rvqkaxbxz` |
-| Frontend   | `frontend/` | `mayacrm.site` (+`www`)| 4000   | `szjvobvulcvabtmqw1vn2jyc` |
+| Backend    | `backend/`  | `api.mayacrm.site`     | 3080   | `rnpftccijri2129swfvt5y0l` |
+| Frontend   | `frontend/` | `mayacrm.site` (+`www`)| 4000   | `lt1sd98ttf38pbd9oi3jmagm` |
 
 El frontend es Angular con SSR: la imagen final ejecuta el servidor Express que
 genera `@angular/build` (`dist/frontend/server/server.mjs`), no un nginx
@@ -42,9 +42,22 @@ los dominios (`PORT`, `NODE_ENV`, `FRONTEND_URL`, `PUBLIC_API_URL`,
 en su panel se pierde si se pierde la instancia.
 
 Si `COOLIFY_GITHUB_APP_UUID` está vacío, las apps se crean clonando el
-repositorio como público (HTTPS sin credenciales). Es el caso de la instancia
-actual; si el repo pasa a privado hay que instalar una GitHub App en Coolify y
-recrear el origen de las apps.
+repositorio como público (HTTPS sin credenciales). En la instancia actual las
+dos apps ya existían y clonan con la GitHub App de Coolify, así que funcionan
+aunque el repo sea privado.
+
+### Historial de instancias
+
+- Hasta 2026-10-06 y desde 2026-11-30: `coolify.marcostorresalarcon.com`
+  (`98.87.37.45`).
+- 2026-10-06 → 2026-11-30: `coolify.ignia.site` (`52.1.145.159`). El
+  2026-11-30 el servidor dejó de responder y producción volvió a la instancia
+  anterior. Sus valores quedan en el `.env` raíz como `*_IGNIA`.
+- El panel viejo tenía `EMAIL_ENCRYPTION_KEY`, pero en ignia no estaba y todo lo
+  cifrado desde octubre usa `JWT_SECRET`. Se quitó del panel; el valor antiguo
+  está en el `.env` raíz (`EMAIL_ENCRYPTION_KEY_OLD_PANEL`) por si algún dato de
+  antes de octubre no se puede descifrar. No volver a ponerla sin migrar esos
+  datos.
 
 ### Dominios cortos (links con seguimiento)
 
@@ -176,18 +189,18 @@ Repo → Settings → Secrets and variables → Actions:
 
 | Secret                   | Valor                                          |
 | ------------------------ | ---------------------------------------------- |
-| `COOLIFY_URL`            | `https://coolify.ignia.site`      |
+| `COOLIFY_URL`            | `https://coolify.marcostorresalarcon.com`|
 | `COOLIFY_TOKEN`          | API token de Coolify (`<id>|<secreto>`)        |
-| `COOLIFY_BACKEND_UUID`   | `kagzavwdhejydx3rvqkaxbxz`                     |
-| `COOLIFY_FRONTEND_UUID`  | `szjvobvulcvabtmqw1vn2jyc`                     |
+| `COOLIFY_BACKEND_UUID`   | `rnpftccijri2129swfvt5y0l`                     |
+| `COOLIFY_FRONTEND_UUID`  | `lt1sd98ttf38pbd9oi3jmagm`                     |
 
 Con el CLI de GitHub:
 
 ```bash
-gh secret set COOLIFY_URL --body "https://coolify.ignia.site"
+gh secret set COOLIFY_URL --body "https://coolify.marcostorresalarcon.com"
 gh secret set COOLIFY_TOKEN --body "<token>"
-gh secret set COOLIFY_BACKEND_UUID --body "kagzavwdhejydx3rvqkaxbxz"
-gh secret set COOLIFY_FRONTEND_UUID --body "szjvobvulcvabtmqw1vn2jyc"
+gh secret set COOLIFY_BACKEND_UUID --body "rnpftccijri2129swfvt5y0l"
+gh secret set COOLIFY_FRONTEND_UUID --body "lt1sd98ttf38pbd9oi3jmagm"
 ```
 
 Los jobs usan el environment `production`; si tiene reglas de aprobación, el
