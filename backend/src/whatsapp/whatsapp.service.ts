@@ -29,6 +29,13 @@ interface CloudBlockResult {
 }
 
 /** Respuesta de /{phoneNumberId}/messages de la Cloud API. */
+/** Largo máximo del cuerpo de un mensaje interactivo de la Cloud API. */
+const INTERACTIVE_BODY_MAX = 1024;
+
+/** Recorta al largo que admite Meta, con puntos suspensivos. */
+const cut = (s: string, max: number) =>
+  s.length <= max ? s : `${s.slice(0, max - 1).trimEnd()}…`;
+
 interface CloudSendResult {
   messages?: { id?: string }[];
 }
@@ -246,6 +253,66 @@ export class WhatsAppService {
     } catch (err) {
       return { success: false, message: this.errorMessage(err) };
     }
+  }
+
+  /**
+   * Texto con opciones nativas: hasta 3 cortas van como botones de respuesta;
+   * más (hasta 10) o más largas, como lista. El cuerpo de un interactivo admite
+   * 1024 caracteres: si el texto es más largo se manda aparte y los botones
+   * van con un cuerpo corto. Devuelve el wamid del último mensaje.
+   */
+  async sendOptions(
+    to: string,
+    body: string,
+    options: string[],
+    config: WaConfig,
+  ): Promise<string | undefined> {
+    const phone = this.formatPhone(to);
+    if (!phone) {
+      this.logger.warn(`Skipping WA message — invalid phone: ${to}`);
+      return undefined;
+    }
+    if (config.provider !== 'cloudapi') {
+      this.logger.log(
+        `[MOCK WA] To: ${phone} | ${body.substring(0, 80)} | opciones: ${options.join(' / ')}`,
+      );
+      return undefined;
+    }
+    let text = body.trim();
+    if (!text || text.length > INTERACTIVE_BODY_MAX) {
+      if (text) await this.sendCloudApi(phone, text, config);
+      text = 'Elige una opción 👇';
+    }
+    const rows = options.slice(0, 10).map((o, i) => ({
+      id: `opt_${i + 1}`,
+      title: cut(o, 24),
+      ...(o.length > 24 ? { description: cut(o, 72) } : {}),
+    }));
+    const asButtons = rows.length <= 3 && options.every((o) => o.length <= 20);
+    const interactive = asButtons
+      ? {
+          type: 'button',
+          body: { text },
+          action: {
+            buttons: rows.map((r) => ({
+              type: 'reply',
+              reply: { id: r.id, title: r.title },
+            })),
+          },
+        }
+      : {
+          type: 'list',
+          body: { text },
+          action: {
+            button: 'Ver opciones',
+            sections: [{ title: 'Opciones', rows }],
+          },
+        };
+    return this.postCloudApiMessage(config, 'CloudAPI interactive', {
+      to: phone,
+      type: 'interactive',
+      interactive,
+    });
   }
 
   private async sendCloudApi(

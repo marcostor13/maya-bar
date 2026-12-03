@@ -94,6 +94,10 @@ export class Message extends Document {
   @Prop() longitude?: number;
   @Prop() locationName?: string;
 
+  /** Botones (hasta 3) o lista (hasta 10) nativos de WhatsApp que mandó el agente. */
+  @Prop({ type: [String], default: undefined })
+  options?: string[];
+
   // --- Correo ---
   /** Asunto del correo (solo canal email). */
   @Prop() subject?: string;

@@ -29,7 +29,13 @@ import { TenantConfig } from '../settings/tenant-config.schema';
 import { WaMediaType } from '../whatsapp/whatsapp.service';
 import { normalizeStoreUrl, WooStoreService } from './store/woo-store.service';
 import { StoreToolSession } from './store/store-tools';
-import { formatForChat, storeUrlsIn } from './chat-links';
+import {
+  formatForChat,
+  optionsAsText,
+  parseOptionsToken,
+  storeUrlsIn,
+  WHATSAPP_FORMAT_HINT,
+} from './chat-links';
 import { LinksService } from '../links/links.service';
 import type { LinkChannel } from '../links/link.schemas';
 import { CalendarService } from '../calendar/calendar.service';
@@ -72,6 +78,21 @@ export interface AgentFileSend {
 
 /** WhatsApp admite pies de foto de hasta 1024 caracteres. */
 const MAX_CAPTION = 1024;
+
+/** "jueves, 3 de diciembre de 2026" en la zona horaria del agente. */
+export function todayLabel(timeZone: string, now = new Date()): string {
+  try {
+    return new Intl.DateTimeFormat('es-PE', {
+      timeZone,
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(now);
+  } catch {
+    return now.toISOString().slice(0, 10);
+  }
+}
 
 /** '' quita la tienda; cualquier otra cosa tiene que ser una URL https pública. */
 function storePatch(dto: CreateAiAgentDto | UpdateAiAgentDto) {
@@ -735,6 +756,8 @@ export class AiAgentsService {
     handoff: AgentHandoff | null;
     bookings: BookedCita[];
     silent: AgentSilence | null;
+    /** Botones o lista nativa de WhatsApp (solo en ese canal). */
+    options?: string[];
   }> {
     const [ragChunks, agentFiles] = await Promise.all([
       agent.ragEnabled
@@ -771,6 +794,11 @@ export class AiAgentsService {
       this.buildStorePromptSection(agent),
       calendarOn ? this.buildCalendarPromptSection(cal, new Date()) : '',
       options.allowSilence ? this.buildSilencePromptSection() : '',
+      // Sin la fecha la IA no sabe si una promoción o un plazo ya venció.
+      `\n\nFecha de hoy: ${todayLabel(cal.timeZone)}.`,
+      options.channel === 'whatsapp' || options.channel === 'prueba'
+        ? `\n\n${WHATSAPP_FORMAT_HINT}`
+        : '',
       options.channelHint ? `\n\n${options.channelHint}` : '',
     ].join('');
 
@@ -844,10 +872,17 @@ export class AiAgentsService {
     const { text: withoutHandoff, handoff: tokenHandoff } =
       this.parseHandoffToken(rawReply, agent);
     const handoff = tokenHandoff ?? storeTools?.handoff ?? null;
-    const { text, filesToSend } = this.parseFileTokens(
-      withoutHandoff,
+    const { text: withoutOptions, options: chatOptions } =
+      parseOptionsToken(withoutHandoff);
+    const { text: withoutFiles, filesToSend } = this.parseFileTokens(
+      withoutOptions,
       agentFiles,
     );
+    // Solo WhatsApp tiene botones nativos: en el resto van como lista numerada.
+    const nativeOptions = options.channel === 'whatsapp';
+    const text = nativeOptions
+      ? withoutFiles
+      : optionsAsText(withoutFiles, chatOptions);
     // Derivar, agendar o enviar archivos o fotos son acciones: ganan al silencio.
     const bookings = calendarTools?.bookings ?? [];
     if (
@@ -885,6 +920,11 @@ export class AiAgentsService {
       caption: single ? reply : '',
     }));
     if (single) reply = '';
+    // Los botones necesitan un texto al que acompañar.
+    const answerOptions =
+      nativeOptions && chatOptions.length && !single ? chatOptions : undefined;
+    if (nativeOptions && chatOptions.length && !answerOptions)
+      reply = optionsAsText(reply, chatOptions);
 
     return {
       reply,
@@ -893,6 +933,7 @@ export class AiAgentsService {
       handoff,
       bookings,
       silent: null,
+      ...(answerOptions ? { options: answerOptions } : {}),
     };
   }
 

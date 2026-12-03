@@ -6,7 +6,11 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { Types } from 'mongoose';
-import { AiAgentsService, normalizeHandoffTargets } from './ai-agents.service';
+import {
+  AiAgentsService,
+  normalizeHandoffTargets,
+  todayLabel,
+} from './ai-agents.service';
 import { AiAgent } from './ai-agent.schema';
 import { KnowledgeDoc } from './knowledge-doc.schema';
 import { AgentFile } from './agent-file.schema';
@@ -277,6 +281,58 @@ describe('AiAgentsService', () => {
       // 1 system + 20 history + 1 user actual
       expect(messages).toHaveLength(22);
       expect(messages[1].content).toBe('msg 5');
+    });
+
+    describe('HU97: formato y botones de WhatsApp', () => {
+      const reply =
+        '¿Qué curso le interesa?\n\n[[OPCIONES: Matemática | Comunicación | Los dos]]';
+
+      it('C1: en WhatsApp las opciones salen aparte y el prompt lleva las reglas', async () => {
+        mockAi.chatMessages.mockResolvedValue(reply);
+        const result = await service.generateAnswer(makeAgent(), 'hola', [], {
+          channel: 'whatsapp',
+        });
+        expect(result.reply).toBe('¿Qué curso le interesa?');
+        expect(result.options).toEqual(['Matemática', 'Comunicación', 'Los dos']);
+        const system = mockAi.chatMessages.mock.calls[0][0][0].content;
+        expect(system).toContain('FORMATO DE WHATSAPP');
+        expect(system).toContain('[[OPCIONES:');
+      });
+
+      it('C2: en otros canales las opciones van como lista numerada, sin reglas de WhatsApp', async () => {
+        mockAi.chatMessages.mockResolvedValue(reply);
+        const result = await service.generateAnswer(makeAgent(), 'hola', [], {
+          channel: 'instagram',
+        });
+        expect(result.options).toBeUndefined();
+        expect(result.reply).toBe(
+          '¿Qué curso le interesa?\n\n1. Matemática\n2. Comunicación\n3. Los dos',
+        );
+        const system = mockAi.chatMessages.mock.calls[0][0][0].content;
+        expect(system).not.toContain('FORMATO DE WHATSAPP');
+      });
+
+      it('C7: el prompt lleva la fecha de hoy en la zona horaria del agente', async () => {
+        mockAi.chatMessages.mockResolvedValue('ok');
+        await service.generateAnswer(makeAgent(), 'hola');
+        const system = mockAi.chatMessages.mock.calls[0][0][0].content;
+        expect(system).toMatch(/Fecha de hoy: .+ de 20\d\d\./);
+        expect(todayLabel('America/Lima', new Date('2026-12-03T15:00:00Z'))).toBe(
+          'jueves, 3 de diciembre de 2026',
+        );
+      });
+
+      it('C3: una tabla Markdown llega como líneas legibles', async () => {
+        mockAi.chatMessages.mockResolvedValue(
+          '**Precios**\n| Plan | Precio |\n|---|---|\n| 1 mes | S/ 150 |\n| 2 meses | S/ 250 |\n- Incluye libro',
+        );
+        const result = await service.generateAnswer(makeAgent(), 'hola', [], {
+          channel: 'whatsapp',
+        });
+        expect(result.reply).toBe(
+          '*Precios*\n*Plan · Precio*\n• 1 mes · S/ 150\n• 2 meses · S/ 250\n• Incluye libro',
+        );
+      });
     });
 
     it('uses the fallback message when the AI reply is empty', async () => {

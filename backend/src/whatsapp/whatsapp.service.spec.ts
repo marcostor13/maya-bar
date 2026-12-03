@@ -26,6 +26,72 @@ describe('WhatsAppService (Cloud API)', () => {
     service = moduleRef.get(WhatsAppService);
   });
 
+  describe('HU97: sendOptions', () => {
+    const sent = () =>
+      graph.post.mock.calls.map(
+        (c) => (c as [string, { json: Record<string, unknown> }])[1].json,
+      );
+
+    it('C4: hasta 3 opciones cortas van como botones de respuesta', async () => {
+      graph.post.mockResolvedValue({ messages: [{ id: 'wamid.1' }] });
+      const id = await service.sendOptions(
+        '51999888777',
+        '¿Qué curso?',
+        ['Matemática', 'Comunicación'],
+        config,
+      );
+      expect(id).toBe('wamid.1');
+      expect(sent()[0]).toEqual({
+        messaging_product: 'whatsapp',
+        to: '51999888777',
+        type: 'interactive',
+        interactive: {
+          type: 'button',
+          body: { text: '¿Qué curso?' },
+          action: {
+            buttons: [
+              { type: 'reply', reply: { id: 'opt_1', title: 'Matemática' } },
+              { type: 'reply', reply: { id: 'opt_2', title: 'Comunicación' } },
+            ],
+          },
+        },
+      });
+    });
+
+    it('C5: más de 3 (o largas) van como lista; títulos recortados a 24', async () => {
+      graph.post.mockResolvedValue({});
+      const long = 'Un curso por dos meses completos';
+      await service.sendOptions(
+        '51999888777',
+        'Elige',
+        ['A', 'B', 'C', long],
+        config,
+      );
+      const interactive = sent()[0].interactive as {
+        type: string;
+        action: { button: string; sections: { rows: object[] }[] };
+      };
+      expect(interactive.type).toBe('list');
+      expect(interactive.action.button).toBe('Ver opciones');
+      expect(interactive.action.sections[0].rows).toHaveLength(4);
+      expect(interactive.action.sections[0].rows[3]).toEqual({
+        id: 'opt_4',
+        title: 'Un curso por dos meses…',
+        description: long,
+      });
+    });
+
+    it('C6: un texto de más de 1024 caracteres va aparte y los botones con cuerpo corto', async () => {
+      graph.post.mockResolvedValue({});
+      await service.sendOptions('51999888777', 'x'.repeat(1100), ['Sí', 'No'], config);
+      const [first, second] = sent();
+      expect(first.type).toBe('text');
+      expect(
+        (second.interactive as { body: { text: string } }).body.text,
+      ).toBe('Elige una opción 👇');
+    });
+  });
+
   describe('sendMessage', () => {
     it('no llama a la API con teléfono inválido', async () => {
       await service.sendMessage('123', 'hola', config);

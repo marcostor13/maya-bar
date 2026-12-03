@@ -1953,6 +1953,8 @@ export class ConversationsService {
           config,
           msg.template.header,
         );
+      if (msg.options?.length && !msg.mediaUrl)
+        return this.wa.sendOptions(conv.contact, body, msg.options, config);
       return this.wa.sendMessage(
         conv.contact,
         body,
@@ -2835,7 +2837,7 @@ export class ConversationsService {
     }
 
     try {
-      const { reply, filesToSend, handoff, bookings, silent } =
+      const { reply, filesToSend, handoff, bookings, silent, options } =
         await this.agents.generateAnswer(agent, userMessage, history, {
           // Nunca calla ante el primer mensaje ni dos veces seguidas.
           allowSilence:
@@ -2880,7 +2882,11 @@ export class ConversationsService {
       // Al derivar siempre se le dice algo al cliente, aunque la IA no escribiera.
       const text = reply || (handoff ? agent.handoffMessage : '');
       if (text) {
-        await this.sendFromAgent(conv, { type: 'text', text });
+        await this.sendFromAgent(conv, {
+          type: 'text',
+          text,
+          ...(options?.length ? { options } : {}),
+        });
       }
       for (const file of filesToSend.filter((f) => f.caption === undefined))
         await sendFile(file);
@@ -3158,6 +3164,7 @@ export class ConversationsService {
       mediaUrl?: string;
       mimeType?: string;
       filename?: string;
+      options?: string[];
     },
     opts: { skipWindow?: boolean } = {},
   ) {
@@ -3178,6 +3185,7 @@ export class ConversationsService {
       mediaUrl: data.mediaUrl,
       mimeType: data.mimeType,
       filename: data.filename,
+      options: data.options,
       status: 'pending',
       at: new Date(),
     });
@@ -3357,7 +3365,11 @@ export class ConversationsService {
       .map(
         (m): AiHistoryTurn => ({
           role: m.direction === 'in' ? 'user' : 'assistant',
-          content: this.toAiContent(m),
+          // Las opciones que se mandaron como botones vuelven con la misma
+          // marca: así la IA sabe qué le ofreció al cliente.
+          content: m.options?.length
+            ? `${this.toAiContent(m)}\n[[OPCIONES: ${m.options.join(' | ')}]]`
+            : this.toAiContent(m),
         }),
       )
       .filter((m) => m.content.length > 0);

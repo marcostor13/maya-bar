@@ -82,6 +82,8 @@ interface Msg {
   /** Lo que dice el adjunto: transcripción del audio, descripción de la imagen
    *  o del video, contenido del documento. Lo calcula el backend al recibirlo. */
   transcript?: string;
+  /** Botones o lista nativa de WhatsApp que mandó el agente con el texto. */
+  options?: string[];
   status: MsgStatus;
   error?: string;
   at: string;
@@ -881,6 +883,14 @@ const EMOJIS = [
 
                     @if (m.text && m.type !== 'location') {
                       <p class="bubble-text"><app-rich-text [text]="m.text" /></p>
+                    }
+
+                    @if (m.options?.length) {
+                      <div class="msg-options" aria-label="Opciones enviadas">
+                        @for (o of m.options; track $index) {
+                          <span class="msg-option">{{ o }}</span>
+                        }
+                      </div>
                     }
 
                     @if (m.transcript) {
@@ -2007,6 +2017,14 @@ const EMOJIS = [
 
     /* Lectura del adjunto: se distingue del mensaje del cliente porque no es
        suyo, la escribió la IA a partir del archivo. */
+    /* Botones de respuesta o lista de WhatsApp que acompañan al mensaje. */
+    .msg-options { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .msg-option {
+      padding: 5px 12px; border-radius: var(--radius-pill);
+      border: 1px solid var(--color-border); background: var(--color-bg-light);
+      color: var(--color-brand); font-size: 12.5px; font-weight: 600;
+    }
+
     .transcript {
       margin-top: 6px; padding: 7px 10px;
       background: rgba(0,0,0,0.04); border-radius: 10px;
