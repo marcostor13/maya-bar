@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
-import { Router, provideRouter } from '@angular/router';
+import { BehaviorSubject, of } from 'rxjs';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { EventDetailStore } from './event-detail.store';
 import { EventDetailComponent } from './event-detail';
 import { EventMediaTabComponent } from './tabs/event-media-tab';
@@ -119,6 +119,46 @@ describe('HU29 · salir con cambios', () => {
     confirm.confirm.mockResolvedValue(false);
     expect(await cmp.canLeave()).toBe(false);
     expect(confirm.confirm).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('crear un evento y seguir en la misma pantalla', () => {
+  it('al pasar de /events/new a /events/:id?tab=invitation sale del modo nuevo y abre Invitación', () => {
+    vi.clearAllMocks();
+    const params = new BehaviorSubject(convertToParamMap({ id: 'new' }));
+    const route = {
+      paramMap: params,
+      snapshot: { queryParamMap: convertToParamMap({ localId: 'l1' }) },
+    };
+    const eventsApi = {
+      ...api,
+      getEvent: vi.fn().mockReturnValue(of({ _id: 'ev9', title: 'Cena', status: 'draft', date: '2026-12-19' })),
+      getRegistrations: vi.fn().mockReturnValue(of([])),
+    };
+    TestBed.configureTestingModule({
+      imports: [EventDetailComponent],
+      providers: [
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: route },
+        { provide: EventsApiService, useValue: eventsApi },
+        { provide: ToastService, useValue: toast },
+        { provide: ConfirmService, useValue: confirm },
+      ],
+    });
+    const fixture = TestBed.createComponent(EventDetailComponent);
+    const cmp = fixture.componentInstance;
+    const store = fixture.debugElement.injector.get(EventDetailStore);
+    vi.spyOn(store, 'loadRegistrations').mockImplementation(() => undefined);
+    cmp.ngOnInit();
+    expect(store.isNew()).toBe(true);
+
+    // Lo que hace saveEvent() al crear: navega al evento nuevo con ?tab=invitation.
+    route.snapshot = { queryParamMap: convertToParamMap({ tab: 'invitation' }) };
+    params.next(convertToParamMap({ id: 'ev9' }));
+
+    expect(store.isNew()).toBe(false);
+    expect(store.eventId()).toBe('ev9');
+    expect(cmp.activeTab()).toBe('invitation');
   });
 });
 

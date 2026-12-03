@@ -62,7 +62,8 @@ describe('EventsComponent (HU28)', () => {
     });
     router = TestBed.inject(Router);
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
-    api.getEvents.mockReturnValue(of([ev({ _id: 'e1' })]));
+    // Fecha lejana: con una fija cercana el evento pasa a "Pasados" con el tiempo y la tarjeta no aparece.
+    api.getEvents.mockReturnValue(of([ev({ _id: 'e1', date: '2099-12-31' })]));
   });
 
   it('C1: con un local carga sus eventos sin elegir y lo recuerda', () => {

@@ -329,24 +329,34 @@ export class EventDetailComponent implements OnInit {
         this.store.localId.set(this.route.snapshot.queryParamMap.get('localId'));
         this.store.loading.set(false);
         this.store.markSaved();
+        this.applyTabFromUrl();
         this.scrollActiveTabIntoView();
         if (!this.store.localId()) {
           this.toast.error('Local no especificado para el evento');
           this.router.navigate(['/events']);
         }
       } else if (id) {
+        // Al crear se navega de /events/new a /events/:id y Angular reutiliza
+        // este componente: hay que salir del modo "nuevo" y leer otra vez la
+        // pestaña pedida (?tab=invitation), o la página queda en blanco y un
+        // segundo "Crear evento" lo duplicaría.
+        this.store.isNew.set(false);
         this.store.eventId.set(id);
+        this.applyTabFromUrl();
         this.loadEvent(id);
       }
     });
-    const tab = this.route.snapshot.queryParamMap.get('tab');
-    if (isTab(tab)) {
-      this.tabFromUrl = true;
-      this.activeTab.set(tab);
-      if (tab === 'impulsadores') this.store.loadImpulsadores();
-    }
     this.formInvalid.set(this.store.form.invalid);
     this.store.form.statusChanges.subscribe(() => this.formInvalid.set(this.store.form.invalid));
+  }
+
+  /** Pestaña pedida en la URL (?tab=…), si es válida. */
+  private applyTabFromUrl() {
+    const tab = this.route.snapshot.queryParamMap.get('tab');
+    if (!isTab(tab)) return;
+    this.tabFromUrl = true;
+    this.activeTab.set(tab);
+    if (tab === 'impulsadores') this.store.loadImpulsadores();
   }
 
   isOtherGroup(tab: ActiveTab): boolean { return TAB_GROUP[tab] !== this.group(); }
