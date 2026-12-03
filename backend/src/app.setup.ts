@@ -42,6 +42,18 @@ export function configureApp(app: NestExpressApplication): void {
       if (!res.headersSent) next();
     });
   });
+  // La API no es un sitio: que Google no la indexe. Sin esto, la raíz de
+  // api.mayacrm.site salía en Search Console como "Soft 404". Va después de los
+  // links cortos, que no pasan por aquí.
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    next();
+  });
+  app
+    .getHttpAdapter()
+    .get('/robots.txt', (_req: Request, res: Response) =>
+      res.type('text/plain').send('User-agent: *\nDisallow: /\n'),
+    );
   const configService = app.get(ConfigService);
 
   // whitelist recorta propiedades sin decorador en el DTO (protege contra mass-assignment

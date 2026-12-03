@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { FUNCTION_LINKS } from './content.links';
+import { FUNCTION_LINKS, SOLUTION_LINKS } from './content.links';
 import { environment } from '../../../environments/environment';
 
 /** Cabecera y pie comunes de las páginas de contenido y de `/recursos` (HU79). */
@@ -33,6 +33,12 @@ import { environment } from '../../../environments/environment';
         <nav aria-label="Funciones">
           <h3>Funciones</h3>
           @for (l of links; track l.slug) {
+            <a [routerLink]="'/' + l.slug">{{ l.label }}</a>
+          }
+        </nav>
+        <nav aria-label="Soluciones">
+          <h3>Soluciones</h3>
+          @for (l of solutions; track l.slug) {
             <a [routerLink]="'/' + l.slug">{{ l.label }}</a>
           }
         </nav>
@@ -72,4 +78,5 @@ import { environment } from '../../../environments/environment';
 export class ContentShellComponent {
   readonly waNumber = environment.whatsappNumber;
   readonly links = FUNCTION_LINKS;
+  readonly solutions = SOLUTION_LINKS;
 }

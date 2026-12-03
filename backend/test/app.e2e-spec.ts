@@ -18,6 +18,8 @@ import {
  */
 const PUBLIC_ROUTES: RegExp[] = [
   /^GET \/$/,
+  // Le dice a los buscadores que no indexen la API.
+  /^GET \/robots\.txt$/,
   /^POST \/auth\/(login|refresh|logout|register|demo|forgot-password|reset-password|verify-email|resend-verification|access|access\/resend|2fa\/(verify|resend|enroll\/start|enroll\/confirm))$/,
   /^(GET|POST|PATCH) \/public\//,
   // Webhooks de Meta: se autentican con verify token o firma, no con JWT.
@@ -59,6 +61,13 @@ describe('Plataforma (e2e)', () => {
       .get('/')
       .expect(200)
       .expect('Hello World!');
+  });
+
+  it('la API no se indexa: cabecera noindex y robots.txt que bloquea todo', async () => {
+    const root = await request(app.getHttpServer()).get('/').expect(200);
+    expect(root.headers['x-robots-tag']).toBe('noindex, nofollow');
+    const robots = await request(app.getHttpServer()).get('/robots.txt').expect(200);
+    expect(robots.text).toBe('User-agent: *\nDisallow: /\n');
   });
 
   it('registra las rutas de todos los módulos', () => {

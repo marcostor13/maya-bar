@@ -31,7 +31,7 @@ import {
 } from 'lucide-angular';
 import { environment } from '../../../environments/environment';
 import { SeoService } from '../../shared/seo';
-import { FUNCTION_LINKS } from '../content/content.links';
+import { FUNCTION_LINKS, SOLUTION_LINKS } from '../content/content.links';
 import { LATEST_GUIDES } from '../content/content.latest';
 import {
   ArtCampaignComponent,
@@ -636,6 +636,12 @@ const SAME_AS = [
           <a routerLink="/blog">Blog</a>
           <a routerLink="/herramientas/calculadora-costo-whatsapp">Calculadora de costo de WhatsApp</a>
           <a routerLink="/recursos">Comparativas y guías</a>
+        </nav>
+        <nav class="footer-links" aria-label="Soluciones">
+          <h3>Soluciones</h3>
+          @for (l of solutionLinks; track l.slug) {
+            <a [routerLink]="'/' + l.slug">{{ l.label }}</a>
+          }
         </nav>
         <nav class="footer-links" aria-label="Cuenta">
           <h3>Tu cuenta</h3>
@@ -1271,8 +1277,8 @@ const SAME_AS = [
       .lp-footer { background: var(--color-text-main); color: rgba(255, 255, 255, 0.66); }
       .footer-inner {
         display: grid;
-        grid-template-columns: 2fr 1fr 1fr 1fr 1fr;
-        gap: 40px;
+        grid-template-columns: 2fr repeat(5, 1fr);
+        gap: 32px;
         padding-top: 56px;
         padding-bottom: 40px;
       }
@@ -1367,6 +1373,7 @@ export class LandingComponent implements OnInit {
   readonly guarantees = GUARANTEES;
   readonly faqs = FAQS;
   readonly functionLinks = FUNCTION_LINKS;
+  readonly solutionLinks = SOLUTION_LINKS;
   readonly latestGuides = LATEST_GUIDES;
   readonly plans = PLANS;
   readonly addons = ADDONS;

@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, ActivatedRoute } from '@angular/router';
 import { CONTENT_PAGES, pageBySlug } from './content.data';
 import { CONTENT_SLUGS } from './content.slugs';
-import { FUNCTION_LINKS } from './content.links';
+import { FUNCTION_LINKS, SOLUTION_LINKS } from './content.links';
 import { buildLlms, buildLlmsFull, buildRss, buildSitemap } from './seo-files';
 import { blogPosts, publishedOf } from './content.model';
 import { BlogComponent } from './blog';
@@ -19,6 +19,8 @@ describe('Páginas de contenido (HU79–HU83)', () => {
     expect(CONTENT_PAGES.map((p) => p.slug).sort()).toEqual([...CONTENT_SLUGS].sort());
     expect(new Set(CONTENT_SLUGS).size).toBe(CONTENT_SLUGS.length);
     for (const l of FUNCTION_LINKS) expect(pageBySlug(l.slug)?.kind).toBe('funcion');
+    // Enlaces del pie a industrias, comparativas y guías: todos existen.
+    for (const l of SOLUTION_LINKS) expect(pageBySlug(l.slug), l.slug).toBeTruthy();
   });
 
   it('cada página cumple la estructura SEO/GEO', () => {

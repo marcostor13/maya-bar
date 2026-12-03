@@ -7,3 +7,19 @@ export const FUNCTION_LINKS = [
   { slug: 'formularios', label: 'Formularios' },
   { slug: 'eventos', label: 'Eventos con registro' },
 ] as const;
+
+/**
+ * Industrias, comparativas y guías principales. Van en el pie para que Google
+ * llegue a ellas desde la portada: sin enlaces internos quedaban como
+ * "Descubierta: actualmente sin indexar".
+ */
+export const SOLUTION_LINKS = [
+  { slug: 'industrias/inmobiliarias', label: 'CRM para inmobiliarias' },
+  { slug: 'industrias/clinicas', label: 'CRM para clínicas' },
+  { slug: 'industrias/academias', label: 'CRM para academias' },
+  { slug: 'comparar/kommo', label: 'Maya CRM vs Kommo' },
+  { slug: 'comparar/leadsales', label: 'Maya CRM vs Leadsales' },
+  { slug: 'guias/alternativas-kommo', label: 'Alternativas a Kommo' },
+  { slug: 'guias/costo-mensajes-whatsapp-peru', label: 'Costo de WhatsApp en Perú' },
+  { slug: 'guias/whatsapp-business-a-api-oficial', label: 'De WhatsApp Business a la API' },
+] as const;
