@@ -404,6 +404,7 @@ export class EventDetailComponent implements OnInit {
       next: (ev) => {
         this.store.event.set(ev);
         this.store.previewUrl.set(ev.imageUrl ?? '');
+        this.store.logoUrl.set(ev.logoUrl ?? '');
         this.store.mediaFiles.set(ev.mediaFiles ?? []);
         this.store.formFields.set(ev.formFields ?? []);
         this.store.onlinePayment.set(!!ev.onlinePayment);

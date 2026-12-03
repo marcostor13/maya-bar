@@ -77,6 +77,10 @@ export class Event extends Document {
   @Prop()
   imageUrl?: string;
 
+  /** Logo del evento: miniatura al compartir el enlace (HU96). Vacío = portada o logo de la empresa. */
+  @Prop()
+  logoUrl?: string;
+
   @Prop({ enum: ['draft', 'published', 'cancelled'], default: 'draft' })
   status: EventStatus;
 

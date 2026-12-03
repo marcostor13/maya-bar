@@ -12,6 +12,8 @@ export interface EventForMeta {
   startTime?: string;
   location?: string;
   imageUrl?: string;
+  /** Logo del evento (HU96): si está, es la miniatura al compartir. */
+  logoUrl?: string;
   invitationDesign?: { background?: { type?: string; url?: string } };
 }
 
@@ -68,11 +70,15 @@ export function eventMeta(
   const desc = plain(ev.description, 200);
   const description = plain([when, desc].filter(Boolean).join(' — '), 200) || plain(ev.title, 200);
   const bg = ev.invitationDesign?.background;
-  const cover = absolute(ev.imageUrl, siteUrl) ?? (bg?.type === 'image' ? absolute(bg.url, siteUrl) : undefined);
+  // El logo que el organizador subió para este evento manda (HU96): es lo que
+  // eligió mostrar al compartir. Si no hay, portada, fondo del diseño, logo de
+  // la empresa y, por último, el ícono de Maya.
+  const logo = absolute(ev.logoUrl, siteUrl);
+  const cover = logo ? undefined : absolute(ev.imageUrl, siteUrl) ?? (bg?.type === 'image' ? absolute(bg.url, siteUrl) : undefined);
   return {
     title: plain(ev.title, 90),
     description,
-    image: cover ?? absolute(data.brand?.logo, siteUrl) ?? absolute('/icons/icon-512.png', siteUrl),
+    image: logo ?? cover ?? absolute(data.brand?.logo, siteUrl) ?? absolute('/icons/icon-512.png', siteUrl),
     largeImage: !!cover,
     url: pageUrl,
     siteName: plain(data.brand?.name, 60) || 'Maya CRM',

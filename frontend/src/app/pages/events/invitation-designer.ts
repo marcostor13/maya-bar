@@ -75,7 +75,17 @@ export interface LandingTheme {
   formButton: string;      // texto del botón de envío ('' = default)
   successTitle: string;    // título de la pantalla de confirmación ('' = default)
   successMessage: string;  // mensaje de confirmación ('' = default dinámico)
+  // Hoja "Detalles" de la landing (HU96). '' = dato del evento o color del formulario.
+  detailsButton: string;   // texto del botón ('' = "Detalles")
+  detailsTitle: string;    // título ('' = título del evento)
+  detailsText: string;     // texto ('' = descripción del evento)
+  detailsBg: string;
+  detailsTextColor: string;
+  detailsAccent: string;
 }
+
+/** Campos de color de la hoja "Detalles" (HU96). */
+type DetailsColorKey = 'detailsBg' | 'detailsTextColor' | 'detailsAccent';
 
 export type DesignMusic = LandingMusic;
 
@@ -149,6 +159,12 @@ const DEFAULT_THEME: LandingTheme = {
   formButton: '',
   successTitle: '',
   successMessage: '',
+  detailsButton: '',
+  detailsTitle: '',
+  detailsText: '',
+  detailsBg: '',
+  detailsTextColor: '',
+  detailsAccent: '',
 };
 
 const DEFAULT_EMAIL: EmailDesign = {
@@ -248,7 +264,7 @@ function rgbaOpacity(rgba: string): number {
             <lucide-icon [img]="CopyPlus" [size]="16"></lucide-icon>
             <span class="d-tab-label">Plantillas</span>
           </button>
-          <button class="d-tab" [class.active]="leftTab() === 'form'" (click)="leftTab.set('form')" title="Formulario y confirmación">
+          <button class="d-tab" [class.active]="leftTab() === 'form'" (click)="leftTab.set('form')" title="Formulario, detalles y confirmación">
             <lucide-icon [img]="Palette" [size]="16"></lucide-icon>
             <span class="d-tab-label">Registro</span>
           </button>
@@ -420,6 +436,51 @@ function rgbaOpacity(rgba: string): number {
                 (input)="updateTheme('successMessage', $any($event.target).value)"
                 placeholder="Nos vemos pronto. ¡Gracias por registrarte!"></textarea>
             </div>
+
+            <!-- Contenido y colores: hoja "Detalles" (HU96) -->
+            <div class="d-section-label mt-12">Detalles</div>
+            <p class="d-hint-sm" style="text-align:left;margin:0 0 4px;">La hoja que se abre con el botón "Detalles" de la landing. Vacío = datos del evento.</p>
+            <div class="d-prop">
+              <label for="dz-details-btn">Texto del botón</label>
+              <input id="dz-details-btn" class="d-input" type="text" maxlength="30"
+                [value]="theme().detailsButton"
+                (focus)="formPreview.set('details')"
+                (input)="updateTheme('detailsButton', $any($event.target).value)"
+                placeholder="Detalles" />
+            </div>
+            <div class="d-prop">
+              <label for="dz-details-title">Título</label>
+              <input id="dz-details-title" class="d-input" type="text" maxlength="120"
+                [value]="theme().detailsTitle"
+                (focus)="formPreview.set('details')"
+                (input)="updateTheme('detailsTitle', $any($event.target).value)"
+                placeholder="Título del evento" />
+            </div>
+            <div class="d-prop">
+              <label for="dz-details-text">Texto</label>
+              <textarea id="dz-details-text" class="d-input" rows="4" maxlength="3000"
+                [value]="theme().detailsText"
+                (focus)="formPreview.set('details')"
+                (input)="updateTheme('detailsText', $any($event.target).value)"
+                placeholder="Descripción del evento: qué incluye, programa, cómo llegar..."></textarea>
+            </div>
+            <div class="form-colors">
+              @for (c of detailsColors; track c.key) {
+                <div class="d-prop">
+                  <label>{{ c.label }}</label>
+                  <div class="color-row">
+                    <input type="color" class="color-swatch" [attr.aria-label]="'Color: ' + c.label"
+                      [value]="detailsColor(c.key)"
+                      (focus)="formPreview.set('details')"
+                      (input)="updateTheme(c.key, $any($event.target).value)" />
+                    <span class="color-val">{{ theme()[c.key] || 'Formulario' }}</span>
+                  </div>
+                </div>
+              }
+            </div>
+            @if (theme().detailsBg || theme().detailsTextColor || theme().detailsAccent) {
+              <button type="button" class="d-link-btn" (click)="resetDetailsColors()">Usar los colores del formulario</button>
+            }
 
             <!-- Colores -->
             <div class="d-section-label mt-12">Colores</div>
@@ -639,7 +700,7 @@ function rgbaOpacity(rgba: string): number {
             <div class="d-toolbar-sep"></div>
             <span class="d-hint">Toca para seleccionar · Doble toque para editar · Arrastra para mover</span>
           } @else if (leftTab() === 'form') {
-            <span class="d-hint">Vista previa del formulario y la confirmación de la landing</span>
+            <span class="d-hint">Vista previa del formulario, los detalles y la confirmación de la landing</span>
           } @else {
             <span class="d-hint">Vista previa del correo de confirmación</span>
           }
@@ -673,11 +734,25 @@ function rgbaOpacity(rgba: string): number {
             <div class="form-preview">
               <div class="fp-toggle">
                 <button class="fp-toggle-btn" [class.active]="formPreview() === 'form'" (click)="formPreview.set('form')">Formulario</button>
+                <button class="fp-toggle-btn" [class.active]="formPreview() === 'details'" (click)="formPreview.set('details')">Detalles</button>
                 <button class="fp-toggle-btn" [class.active]="formPreview() === 'success'" (click)="formPreview.set('success')">Confirmación</button>
               </div>
 
-              <div class="fp-card" [style.background]="theme().formBg">
-                @if (formPreview() === 'form') {
+              <div class="fp-card" [style.background]="formPreview() === 'details' ? detailsColor('detailsBg') : theme().formBg">
+                @if (formPreview() === 'details') {
+                  <div class="fp-title" [style.color]="detailsColor('detailsTextColor')">{{ theme().detailsTitle || 'Título del evento' }}</div>
+                  <div class="fp-chips">
+                    <span class="fp-chip" [style.color]="detailsColor('detailsTextColor')"><span [style.color]="detailsColor('detailsAccent')">●</span> sáb 13 de diciembre</span>
+                    <span class="fp-chip" [style.color]="detailsColor('detailsTextColor')"><span [style.color]="detailsColor('detailsAccent')">●</span> 19:00 – 22:00</span>
+                  </div>
+                  <div class="fp-venue" [style.color]="detailsColor('detailsTextColor')">
+                    Lugar del evento <small [style.color]="detailsColor('detailsAccent')">Cómo llegar</small>
+                  </div>
+                  <div class="fp-desc" [style.color]="detailsColor('detailsTextColor')">
+                    @for (p of detailsPreviewParagraphs(); track $index) { <p>{{ p }}</p> }
+                  </div>
+                  <div class="fp-btn" [style.background]="theme().buttonBg" [style.color]="theme().buttonText">{{ theme().formButton || 'Confirmar asistencia' }}</div>
+                } @else if (formPreview() === 'form') {
                   <div class="fp-title" [style.color]="theme().textColor">{{ theme().formTitle || 'Reservar lugar gratuito' }}</div>
                   <div class="fp-field">
                     <span class="fp-label" [style.color]="theme().textColor">Nombre completo *</span>
@@ -1785,6 +1860,14 @@ function rgbaOpacity(rgba: string): number {
     }
     .fp-check { display: flex; justify-content: center; color: #22c55e; }
     .fp-sub { text-align: center; font-size: 14px; color: #6b7280; line-height: 1.5; }
+    /* Vista previa de la hoja "Detalles" (HU96) */
+    .fp-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .fp-chip { font-size: 12px; font-weight: 500; padding: 5px 10px; border-radius: 9999px; background: rgba(0,0,0,0.06); }
+    .fp-venue { display: flex; flex-direction: column; gap: 2px; font-size: 13px; font-weight: 600; padding: 12px 14px; border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; }
+    .fp-venue small { font-size: 12px; }
+    .fp-desc { font-size: 14px; line-height: 1.6; max-height: 160px; overflow: hidden; }
+    .fp-desc p { margin: 0 0 8px; }
+    .d-link-btn { background: none; border: none; padding: 4px 0; font-size: 12px; font-weight: 600; color: var(--color-brand); cursor: pointer; text-align: left; }
     .fp-ticket {
       background: rgba(0,0,0,0.04);
       border: 2px dashed var(--color-border);
@@ -2373,7 +2456,29 @@ export class InvitationDesignerComponent implements OnInit, AfterViewInit, OnDes
   leftTab = signal<'ai' | 'media' | 'templates' | 'form' | 'email'>('ai');
   // Tabs de configuración (sin edición de canvas, con previsualización en el centro)
   configTab = computed(() => this.leftTab() === 'form' || this.leftTab() === 'email');
-  formPreview = signal<'form' | 'success'>('form');
+  formPreview = signal<'form' | 'details' | 'success'>('form');
+  /** Colores editables de la hoja "Detalles" (HU96). */
+  readonly detailsColors: { key: DetailsColorKey; label: string }[] = [
+    { key: 'detailsBg', label: 'Fondo' },
+    { key: 'detailsTextColor', label: 'Texto' },
+    { key: 'detailsAccent', label: 'Acento' },
+  ];
+  private readonly detailsFallback: Record<DetailsColorKey, keyof LandingTheme> = {
+    detailsBg: 'formBg', detailsTextColor: 'textColor', detailsAccent: 'accent',
+  };
+  /** Color efectivo: el propio o el del formulario si está vacío (igual que en la landing). */
+  detailsColor(key: DetailsColorKey): string {
+    const t = this.theme();
+    return t[key] || t[this.detailsFallback[key]];
+  }
+  detailsPreviewParagraphs = computed(() => {
+    const text = this.theme().detailsText.trim() || 'Aquí va la descripción del evento: qué incluye, el programa y cómo llegar.';
+    return text.split('\n').filter(p => p.trim());
+  });
+  resetDetailsColors() {
+    this.design.update(d => ({ ...d, theme: { ...(d.theme ?? DEFAULT_THEME), detailsBg: '', detailsTextColor: '', detailsAccent: '' } }));
+    this.emitChange();
+  }
   aiPrompt = signal('');
   aiBackgroundUrl = signal('');
   aiGenerating = signal(false);
@@ -2406,7 +2511,7 @@ export class InvitationDesignerComponent implements OnInit, AfterViewInit, OnDes
   });
 
   bg = computed(() => this.design().background);
-  theme = computed(() => this.design().theme ?? DEFAULT_THEME);
+  theme = computed<LandingTheme>(() => ({ ...DEFAULT_THEME, ...(this.design().theme ?? {}) }));
   imageFiles = computed(() => this.mediaFiles.filter(f => f.mimeType.startsWith('image/')));
   videoFiles = computed(() => this.mediaFiles.filter(f => f.mimeType.startsWith('video/')));
   overlayPct = computed(() => Math.round(this.design().background.overlay.opacity * 100));
@@ -3045,6 +3150,12 @@ export class InvitationDesignerComponent implements OnInit, AfterViewInit, OnDes
         formButton: String(t['formButton'] ?? ''),
         successTitle: String(t['successTitle'] ?? ''),
         successMessage: String(t['successMessage'] ?? ''),
+        detailsButton: String(t['detailsButton'] ?? ''),
+        detailsTitle: String(t['detailsTitle'] ?? ''),
+        detailsText: String(t['detailsText'] ?? ''),
+        detailsBg: String(t['detailsBg'] ?? ''),
+        detailsTextColor: String(t['detailsTextColor'] ?? ''),
+        detailsAccent: String(t['detailsAccent'] ?? ''),
       },
       music: { embedCode: String(m['embedCode'] ?? '') },
       emailDesign: { ...DEFAULT_EMAIL, ...em },

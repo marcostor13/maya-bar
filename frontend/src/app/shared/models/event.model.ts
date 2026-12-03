@@ -52,6 +52,8 @@ export interface AppEvent {
   capacity: number;
   price: number;
   imageUrl?: string;
+  /** Logo para la miniatura al compartir (HU96). */
+  logoUrl?: string;
   status: EventStatus;
   slug?: string;
   mediaFiles?: MediaFile[];
@@ -117,6 +119,8 @@ export interface EventPayload {
   status?: string | null;
   localId?: string | null;
   imageUrl?: string;
+  /** Logo para la miniatura al compartir (HU96). */
+  logoUrl?: string;
   mediaFiles?: MediaFile[];
   formFields?: FormField[];
   invitationDesign?: DesignSpec | null;

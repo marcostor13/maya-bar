@@ -31,6 +31,14 @@ describe('Vista previa de enlaces de eventos', () => {
     expect(m.largeImage).toBe(true);
   });
 
+  it('HU96: el logo del evento manda sobre la portada y la marca (tarjeta pequeña)', () => {
+    const m = eventMeta({ ...data, event: { ...data.event, logoUrl: '/uploads/evento-logo.png' } }, 'https://mayacrm.site/e/taller', 'https://mayacrm.site');
+    expect(m.image).toBe('https://mayacrm.site/uploads/evento-logo.png');
+    expect(m.largeImage).toBe(false);
+    // Logo vacío (se quitó): vuelve a la portada.
+    expect(eventMeta({ ...data, event: { ...data.event, logoUrl: '' } }, 'u', 'https://mayacrm.site').image).toBe('https://cdn.test/portada.jpg');
+  });
+
   it('sin portada usa el logo de la marca; sin marca, el ícono de Maya', () => {
     const noCover = { ...data, event: { ...data.event, imageUrl: undefined } };
     expect(eventMeta(noCover, 'u', 'https://mayacrm.site').image).toBe('https://cdn.test/logo.png');

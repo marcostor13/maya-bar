@@ -35,6 +35,8 @@ export class EventDetailStore {
   saving = signal(false);
 
   previewUrl = signal('');
+  /** Logo del evento: miniatura al compartir el enlace (HU96). */
+  logoUrl = signal('');
 
   // Media files
   mediaFiles = signal<MediaFile[]>([]);
@@ -121,6 +123,7 @@ export class EventDetailStore {
     return snapshotOf({
       form: this.formValue(),
       previewUrl: this.previewUrl(),
+      logoUrl: this.logoUrl(),
       mediaFiles: this.mediaFiles(),
       formFields: this.formFields(),
       onlinePayment: this.onlinePayment(),
@@ -178,8 +181,8 @@ export class EventDetailStore {
       return;
     }
     const body = this.isNew()
-      ? { ...val, localId: this.localId(), imageUrl: this.previewUrl() || undefined, mediaFiles: this.mediaFiles(), formFields: this.formFields(), ...(this.design() ? { invitationDesign: this.design() } : {}) }
-      : { ...val, imageUrl: this.previewUrl() || undefined, mediaFiles: this.mediaFiles(), formFields: this.formFields() };
+      ? { ...val, localId: this.localId(), imageUrl: this.previewUrl() || undefined, logoUrl: this.logoUrl(), mediaFiles: this.mediaFiles(), formFields: this.formFields(), ...(this.design() ? { invitationDesign: this.design() } : {}) }
+      : { ...val, imageUrl: this.previewUrl() || undefined, logoUrl: this.logoUrl(), mediaFiles: this.mediaFiles(), formFields: this.formFields() };
 
     const req = this.isNew()
       ? this.api.createEvent(body)

@@ -131,6 +131,11 @@ export class CreateEventDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(2048)
+  logoUrl?: string;
+
+  @IsOptional()
+  @IsString()
   status?: string;
 
   @IsOptional()
@@ -202,6 +207,11 @@ export class UpdateEventDto {
   @IsOptional()
   @IsString()
   imageUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2048)
+  logoUrl?: string;
 
   @IsOptional()
   @IsString()

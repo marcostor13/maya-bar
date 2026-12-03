@@ -83,6 +83,13 @@ interface LandingTheme {
   formButton?: string;
   successTitle?: string;
   successMessage?: string;
+  /** Hoja "Detalles" (HU96): '' = valor del evento o color del formulario. */
+  detailsButton?: string;
+  detailsTitle?: string;
+  detailsText?: string;
+  detailsBg?: string;
+  detailsTextColor?: string;
+  detailsAccent?: string;
 }
 
 interface InvitationDesign {
@@ -296,7 +303,7 @@ function hexToRgba(hex: string, opacity: number): string {
           <button type="button" class="pe-details-btn" [class.with-music]="hasMusic()" (click)="openDetails()"
             aria-haspopup="dialog">
             <lucide-icon [img]="Info" [size]="16" [strokeWidth]="2.5"></lucide-icon>
-            Detalles
+            {{ theme().detailsButton || 'Detalles' }}
           </button>
         }
 
@@ -489,14 +496,17 @@ function hexToRgba(hex: string, opacity: number): string {
           <div class="pe-drawer-backdrop" [class.open]="showDetails()" (click)="showDetails.set(false)"></div>
           <div class="pe-drawer pe-details" [class.open]="showDetails()" #detailsDrawer
             role="dialog" aria-modal="true" aria-labelledby="pe-details-title" [attr.aria-hidden]="!showDetails()"
-            [attr.inert]="showDetails() ? null : ''" (keydown)="trapFocus($event, detailsDrawer)">
+            [attr.inert]="showDetails() ? null : ''" (keydown)="trapFocus($event, detailsDrawer)"
+            [style.--form-bg]="detailsTheme().bg"
+            [style.--form-text]="detailsTheme().text"
+            [style.--form-accent]="detailsTheme().accent">
             <div class="pe-drawer-handle">
               <button class="pe-drawer-close" (click)="showDetails.set(false)" aria-label="Cerrar detalles">
                 <lucide-icon [img]="X" [size]="20"></lucide-icon>
               </button>
             </div>
             <div class="pe-drawer-content">
-              <h2 class="pe-form-title" id="pe-details-title">{{ ev()!.title }}</h2>
+              <h2 class="pe-form-title" id="pe-details-title">{{ theme().detailsTitle || ev()!.title }}</h2>
               <div class="pe-meta">
                 <div class="pe-meta-item">
                   <lucide-icon [img]="Calendar" [size]="16" [strokeWidth]="2"></lucide-icon>
@@ -515,13 +525,14 @@ function hexToRgba(hex: string, opacity: number): string {
                   <span><strong>{{ venueText() }}</strong><small>Cómo llegar</small></span>
                 </a>
               }
-              @if (paragraphs().length) {
+              @if (detailsParagraphs().length) {
                 <div class="pe-description">
-                  @for (p of paragraphs(); track $index) { <p>{{ p }}</p> }
+                  @for (p of detailsParagraphs(); track $index) { <p>{{ p }}</p> }
                 </div>
               }
               @if (!registered() && !(spotsLeft() === 0 && ev()!.capacity > 0)) {
-                <button type="button" class="btn btn-primary btn-lg w-full" (click)="showDetails.set(false); openForm()">
+                <button type="button" class="btn btn-primary btn-lg w-full" (click)="showDetails.set(false); openForm()"
+                  [style.background]="theme().buttonBg" [style.color]="theme().buttonText">
                   {{ cta() }}
                 </button>
               }
@@ -677,6 +688,11 @@ function hexToRgba(hex: string, opacity: number): string {
     .pe-venue small { color:var(--color-brand); font-weight:600; font-size:13px; }
     .pe-description { margin-top:20px; color:var(--color-text-main); font-size:15px; line-height:1.6; }
     .pe-description p { margin:0 0 12px; }
+    /* Hoja "Detalles" con los colores del diseño (HU96) */
+    .pe-details .pe-description { color: var(--form-text, var(--color-text-main)); }
+    .pe-details .pe-meta-item { color: var(--form-text, var(--color-text-muted)); background: color-mix(in srgb, var(--form-text, #0f172a) 8%, transparent); }
+    .pe-details .pe-meta-item lucide-icon, .pe-details .pe-venue lucide-icon, .pe-details .pe-venue small { color: var(--form-accent, var(--color-brand)); }
+    .pe-details .pe-venue { color: var(--form-text, var(--color-text-main)); border-color: color-mix(in srgb, var(--form-text, #0f172a) 20%, transparent); }
 
     .pe-details-btn {
       position: fixed; z-index: 65;
@@ -1112,7 +1128,17 @@ export class PublicEventComponent implements OnInit, OnDestroy {
     const v = this.venue();
     return v ? mapsUrl(v.address ? `${v.name}, ${v.address}` : v.name) : '';
   });
-  hasDetails = computed(() => !!this.venueText() || this.paragraphs().length > 0);
+  /** Texto de la hoja "Detalles": el propio del diseño o la descripción del evento (HU96). */
+  detailsParagraphs = computed(() => {
+    const own = this.theme().detailsText?.trim();
+    return own ? own.split('\n').filter(p => p.trim()) : this.paragraphs();
+  });
+  /** Colores de la hoja "Detalles": los suyos o, si están vacíos, los del formulario (HU96). */
+  detailsTheme = computed(() => {
+    const t = this.theme();
+    return { bg: t.detailsBg || t.formBg, text: t.detailsTextColor || t.textColor, accent: t.detailsAccent || t.accent };
+  });
+  hasDetails = computed(() => !!this.venueText() || this.detailsParagraphs().length > 0);
   googleCalUrl = computed(() => {
     const e = this.ev();
     return e ? googleCalendarUrl(this.calendarEvent(e)) : '';

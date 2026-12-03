@@ -5,6 +5,8 @@ La más reciente arriba. Cada carpeta contiene `hu.md`, `spec.md`, `plan.md`,
 
 | Fecha | Historia | Estado | Verificación |
 |---|---|---|---|
+| 2026-12-03 | [HU96 — Eventos: logo para compartir y hoja "Detalles" editable](2026-12-03-hu96-eventos-logo-detalles/cierre.md) | Terminada (prueba real del usuario) | 6 CUMPLE · 1 [usuario] · verificador no ejecutado (bloqueo del hook) |
+| 2026-12-03 | [HU95 — Respuestas cortas y largas (AEO)](2026-12-03-hu95-respuestas-cortas-largas/cierre.md) | Terminada (301 del usuario) | 6 CUMPLE · 1 [usuario] · verificador no ejecutado (bloqueo del hook) |
 | 2026-11-28 | [HU94 — Tiendas online y agencias](2026-11-28-hu94-industrias-tiendas-agencias/cierre.md) | Terminada | 3 CUMPLE · C2 corregido tras verificar |
 | 2026-11-28 | [HU93 — IndexNow y enlaces al blog](2026-11-28-hu93-indexnow-enlaces/cierre.md) | Terminada (envío real del usuario) | 4 CUMPLE · 1 [usuario] |
 | 2026-11-28 | [HU92 — Calculadora del costo de WhatsApp](2026-11-28-hu92-calculadora-whatsapp/cierre.md) | Terminada | 7 CUMPLE |

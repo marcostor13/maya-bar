@@ -1,12 +1,20 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
+import { firstValueFrom } from 'rxjs';
+import { LucideAngularModule, ImagePlus, Trash2 } from 'lucide-angular';
 import { EventDetailStore } from '../event-detail.store';
 import { EventTicketsEditorComponent } from './event-tickets-editor';
+import { EventsApiService } from '../../../core/api/events-api.service';
+import { ToastService } from '../../../shared/toast';
+
+/** Tipos de imagen que WhatsApp y las redes muestran como miniatura. */
+const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+const LOGO_MAX_BYTES = 5 * 1024 * 1024;
 
 @Component({
   selector: 'app-event-general-tab',
   standalone: true,
-  imports: [ReactiveFormsModule, EventTicketsEditorComponent],
+  imports: [ReactiveFormsModule, LucideAngularModule, EventTicketsEditorComponent],
   template: `
     <div class="p-6">
 
@@ -25,6 +33,34 @@ import { EventTicketsEditorComponent } from './event-tickets-editor';
           <textarea id="ev-description" class="textarea" formControlName="description" rows="4"
             placeholder="Qué es, qué incluye, cómo llegar..."></textarea>
           <span class="field-hint">Se muestra en la página pública del evento.</span>
+        </div>
+
+        <!-- HU96: logo = miniatura al compartir el enlace -->
+        <div class="field mb-5">
+          <span class="field-label" id="ev-logo-label">Logo del evento</span>
+          <div class="logo-row">
+            <div class="logo-thumb" aria-hidden="true">
+              @if (store.logoUrl()) {
+                <img [src]="store.logoUrl()" alt="" />
+              } @else {
+                <lucide-icon [img]="ImagePlus" [size]="24"></lucide-icon>
+              }
+            </div>
+            <div class="logo-actions">
+              <button type="button" class="btn btn-secondary btn-sm" (click)="logoInput.click()" [disabled]="uploadingLogo()"
+                aria-describedby="ev-logo-label">
+                <lucide-icon [img]="ImagePlus" [size]="14"></lucide-icon>
+                {{ uploadingLogo() ? 'Subiendo...' : (store.logoUrl() ? 'Cambiar logo' : 'Subir logo') }}
+              </button>
+              @if (store.logoUrl()) {
+                <button type="button" class="btn btn-ghost btn-sm" (click)="removeLogo()">
+                  <lucide-icon [img]="Trash2" [size]="14"></lucide-icon> Quitar
+                </button>
+              }
+            </div>
+            <input #logoInput type="file" hidden accept="image/png,image/jpeg,image/webp" (change)="onLogoChange($event)" />
+          </div>
+          <span class="field-hint">Es la miniatura que aparece al compartir el enlace por WhatsApp, Facebook o LinkedIn. Cuadrado, PNG o JPG, mínimo 300 × 300 px. Sin logo se usa la portada o el logo de tu empresa.</span>
         </div>
 
         <div class="field mb-5">
@@ -95,6 +131,12 @@ import { EventTicketsEditorComponent } from './event-tickets-editor';
     .input-lg { font-size: 16px; padding: 12px 16px; }
     .field-hint-error { font-size: 12px; color: var(--color-error); margin-top: 2px; }
 
+    .logo-row { display: flex; align-items: center; gap: 16px; }
+    .logo-thumb { width: 72px; height: 72px; flex-shrink: 0; border-radius: var(--radius-md, 12px); border: 1px dashed var(--color-border);
+      background: var(--color-bg-app); display: flex; align-items: center; justify-content: center; overflow: hidden; color: var(--color-text-muted); }
+    .logo-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .logo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
     @media (max-width: 768px) {
       .p-6 { padding: 16px; }
 
@@ -105,7 +147,43 @@ import { EventTicketsEditorComponent } from './event-tickets-editor';
 export class EventGeneralTabComponent {
   store = inject(EventDetailStore);
 
+  private api = inject(EventsApiService);
+  private toast = inject(ToastService);
+
+  readonly ImagePlus = ImagePlus;
+  readonly Trash2 = Trash2;
+
   form = this.store.form;
+  uploadingLogo = signal(false);
 
   saveEvent() { this.store.saveEvent(); }
+
+  /** Sube el logo; queda pendiente de guardar como el resto del formulario (HU96). */
+  async onLogoChange(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (!LOGO_TYPES.includes(file.type)) {
+      this.toast.error('El logo debe ser PNG, JPG o WebP');
+      return;
+    }
+    if (file.size > LOGO_MAX_BYTES) {
+      this.toast.error('El logo pesa más de 5 MB');
+      return;
+    }
+    this.uploadingLogo.set(true);
+    try {
+      const res = await firstValueFrom(this.api.upload(file));
+      this.store.logoUrl.set(res.url);
+      this.toast.success('Logo listo. Guarda el evento para aplicarlo.');
+    } catch (err: unknown) {
+      const e = err as { error?: { message?: string } };
+      this.toast.error(e.error?.message || 'No se pudo subir el logo');
+    } finally {
+      this.uploadingLogo.set(false);
+    }
+  }
+
+  removeLogo() { this.store.logoUrl.set(''); }
 }
