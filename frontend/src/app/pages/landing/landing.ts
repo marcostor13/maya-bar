@@ -58,6 +58,8 @@ import {
 } from './landing.data';
 
 const CURRENCY_KEY = 'maya-landing-currency';
+/** Variantes con que la gente busca la marca (en Search Console aparece "crm maia"). */
+export const ALT_NAMES = ['MayaCRM', 'Maia CRM'];
 const TITLE = 'Maya CRM — CRM de ventas y marketing con WhatsApp e IA';
 /** Buscadores: entre 120 y 160 caracteres (Bing marca error fuera de ese rango). */
 const DESCRIPTION =
@@ -1507,6 +1509,7 @@ export class LandingComponent implements OnInit {
       '@context': 'https://schema.org',
       '@type': 'SoftwareApplication',
       name: 'Maya CRM',
+      alternateName: ALT_NAMES,
       applicationCategory: 'BusinessApplication',
       applicationSubCategory: 'Customer Relationship Management Software',
       operatingSystem: 'Web',
@@ -1564,6 +1567,7 @@ export class LandingComponent implements OnInit {
       '@context': 'https://schema.org',
       '@type': 'Organization',
       name: 'Maya CRM',
+      alternateName: ALT_NAMES,
       url: siteUrl,
       logo: `${siteUrl}/logo.png?v=2`,
       description: DESCRIPTION,
@@ -1582,6 +1586,7 @@ export class LandingComponent implements OnInit {
       '@context': 'https://schema.org',
       '@type': 'WebSite',
       name: 'Maya CRM',
+      alternateName: ALT_NAMES,
       url: siteUrl,
       inLanguage: 'es',
     });

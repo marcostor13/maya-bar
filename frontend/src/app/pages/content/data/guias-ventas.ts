@@ -1,17 +1,43 @@
 import { ContentPage } from '../content.model';
-import { COMPETITORS as C, COMPETITORS_REVIEWED, PLAN_FACTS, WA_PERU, fmtUsd as usd } from '../facts';
+import CATALOG from '../../../shared/catalog.generated.json';
+import { COMPETITORS as C, COMPETITORS_REVIEWED, EXTRA_USER_USD, PLAN_FACTS, WA_PERU, fmtNum, fmtUsd as usd } from '../facts';
 
 /**
  * HU91: guías del blog con intención de compra. Cada dato de terceros va con
  * su fuente oficial; lo que no se pudo verificar no se publica.
+ * HU95: respuesta directa de 25–60 palabras y cuerpo de más de 1.000 palabras.
  */
 const PUBLISHED = '2026-11-28';
+const UPDATED = '2026-12-03';
 const [inicia, crece, escala] = PLAN_FACTS;
 const maya = (p: typeof inicia) => `US$ ${p.usd} (S/ ${p.pen}) al mes con ${p.users} usuarios`;
+
+/** Planes con precio publicado, en el orden del catálogo. */
+const PRICED = CATALOG.plans.filter((p) => !p.custom && p.prices);
+/** Primer plan que incluye una función del catálogo (p. ej. `lead-routing`). */
+const planWith = (feature: string) => PRICED.find((p) => (p.features as string[]).includes(feature))?.name ?? '';
+/** Plan más barato que admite `n` usuarios. */
+const planFor = (n: number) => PRICED.find((p) => p.limits.users === null || p.limits.users >= n) ?? PRICED[PRICED.length - 1];
+const ROUTING_PLAN = planWith('lead-routing');
+const AUTOMATIONS_PLAN = planWith('automations');
+const CAMPAIGNS_PLAN = planWith('whatsapp-campaigns');
+/** Recarga de créditos de IA más pequeña del catálogo: "1.000 créditos de IA por US$ 15". */
+const CREDITS_TOPUP = (() => {
+  const a = CATALOG.addons.find((x) => x.id === 'credits_1000');
+  return a ? `${a.name} por US$ ${a.price.USD}` : 'créditos';
+})();
 
 const META_TEMPLATES = {
   label: 'Meta: revisión de plantillas de WhatsApp',
   url: 'https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/template-review/',
+};
+const META_CATEGORIES = {
+  label: 'Meta: categorización de plantillas',
+  url: 'https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/template-categorization',
+};
+const META_QUALITY = {
+  label: 'Meta: calificación de calidad de la plantilla',
+  url: 'https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/template-quality',
 };
 const META_LIMITS = {
   label: 'Meta: límites de mensajes de WhatsApp Business Platform',
@@ -29,6 +55,16 @@ const REVIEWED_LONG = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 
 const KOMMO_USER_USD = Number(/US\$ (\d+)/.exec(C.kommo.price)?.[1] ?? 0);
 const REVIEW_NOTE = `Datos de la competencia tomados de sus páginas oficiales el ${REVIEWED_LONG}. Los precios cambian; confírmalos en su web antes de decidir.`;
 
+/** Fila "n vendedores": Kommo Base contra el plan de Maya CRM que alcanza. */
+const teamRow = (n: number) => {
+  const p = planFor(n);
+  return [
+    `${n} ${n === 1 ? 'vendedor' : 'vendedores'}`,
+    `US$ ${fmtNum(n * KOMMO_USER_USD)} al mes; US$ ${fmtNum(n * KOMMO_USER_USD * 6)} por los 6 meses mínimos`,
+    `${p.name}: US$ ${fmtNum(p.prices?.USD?.monthly ?? 0)} al mes, mes a mes`,
+  ];
+};
+
 export const SALES_GUIDE_PAGES: ContentPage[] = [
   {
     slug: 'guias/alternativas-kommo',
@@ -36,8 +72,8 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
     title: 'Alternativas a Kommo para vender por WhatsApp (2026)',
     description: 'Si Kommo te sale caro por usuario o no quieres pagar 6 meses por adelantado: Maya CRM, Leadsales, Wati y HubSpot comparados, con precios y fuentes.',
     h1: 'Alternativas a Kommo: qué CRM usar si vendes por WhatsApp',
-    answer: `Las alternativas a Kommo más usadas en Latinoamérica son Maya CRM, Leadsales, Wati y HubSpot. Kommo cobra por usuario (${C.kommo.price}); con 5 vendedores son US$ ${5 * KOMMO_USER_USD} al mes. Maya CRM cobra por equipo: el plan ${crece.name} cuesta ${maya(crece)}, sin permanencia, e incluye la API oficial de WhatsApp y agentes de IA. Leadsales cobra por cuenta, Wati se centra en envíos por la API y HubSpot conviene si vendes sobre todo por email.`,
-    updated: PUBLISHED,
+    answer: `Las alternativas a Kommo más usadas en Latinoamérica para vender por WhatsApp son Maya CRM, Leadsales, Wati y HubSpot. Kommo cobra por usuario y pide 6 meses mínimos; Maya CRM cobra por equipo (${crece.name}: ${maya(crece)}), sin permanencia y con la API oficial y agentes de IA incluidos.`,
+    updated: UPDATED,
     published: PUBLISHED,
     sections: [
       {
@@ -73,12 +109,75 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
         },
       },
       {
+        h2: '¿Cuánto cuesta Kommo para un equipo de ventas?',
+        paragraphs: [
+          `Kommo cuesta lo que marca su plan por cada usuario: según su página de precios, ${C.kommo.price.charAt(0).toLowerCase()}${C.kommo.price.slice(1)}. Eso significa que el costo mensual se multiplica por el número de vendedores y que te comprometes por medio año aunque el equipo cambie.`,
+          `En Maya CRM el precio es por equipo: pagas el plan y todos los usuarios que incluye usan el mismo número de WhatsApp, la misma bandeja y los mismos agentes de IA. Si te pasas del límite de usuarios, puedes subir de plan o sumar usuarios adicionales a US$ ${EXTRA_USER_USD} al mes cada uno. La tabla compara el precio de entrada de Kommo con el plan de Maya CRM que alcanza para cada tamaño de equipo.`,
+        ],
+        table: {
+          head: ['Equipo', `${C.kommo.name} (Base)`, 'Maya CRM'],
+          rows: [1, 2, 3, 5, 8, 12].map(teamRow),
+          note: `${REVIEW_NOTE} Precios de Maya CRM sin IGV. En ambos casos, los mensajes de WhatsApp los cobra Meta aparte.`,
+        },
+      },
+      {
+        h2: '¿Qué debe tener una alternativa a Kommo si vendes por WhatsApp?',
+        paragraphs: [
+          'Una buena alternativa a Kommo debe conectarse a la API oficial de WhatsApp, dejar que varios vendedores atiendan el mismo número sin pisarse y mostrar cada oportunidad en un embudo. Lo demás depende de cómo vendes, pero estos son los puntos que conviene revisar en cada demo:',
+        ],
+        items: [
+          'API oficial de WhatsApp: sin ella no hay plantillas aprobadas por Meta, campañas oficiales ni un número que puedan usar varias personas desde el CRM.',
+          'Bandeja compartida con asignación: cada conversación tiene un responsable y el resto del equipo ve quién la está atendiendo.',
+          'Embudo con etapas propias: mover una oportunidad de "nuevo" a "cotizado" o "ganado" debe tomar un clic, no una hoja de cálculo aparte.',
+          'IA que responda con tus documentos y sepa cuándo pasar la conversación a una persona, sin cobrarla como un producto aparte.',
+          'Plantillas y campañas: crear la plantilla, enviarla a revisión de Meta y usarla en un envío masivo desde el mismo panel.',
+          'Formularios y automatizaciones: que un lead de tu web entre solo al CRM y reciba un seguimiento aunque nadie lo recuerde.',
+          'Cobro predecible: saber cuánto pagarás si contratas un vendedor más y si puedes cancelar cuando quieras.',
+          'Tus datos son tuyos: poder exportar e importar contactos en CSV o Excel sin depender del proveedor.',
+        ],
+      },
+      {
+        h2: '¿Qué pierdes y qué conservas al dejar Kommo?',
+        paragraphs: [
+          'Al dejar Kommo conservas tus contactos y tu número de WhatsApp; el historial de chats se queda en Kommo. Revisa cada parte antes de mover el número para que el cambio no te tome por sorpresa.',
+        ],
+        table: {
+          head: ['Qué', 'Qué pasa al cambiarte', 'Qué hacer'],
+          rows: [
+            ['Contactos', 'Se conservan si los exportas', 'Exporta un CSV desde Kommo e impórtalo en Maya CRM, que acepta CSV y Excel'],
+            ['Número de WhatsApp', 'Se conserva', 'Desconéctalo de la API en Kommo y conéctalo en Maya CRM; un número solo puede estar en una plataforma a la vez'],
+            ['Plantillas aprobadas', 'Viven en tu cuenta de WhatsApp Business en Meta, no en el CRM', 'Si conectas la misma cuenta, sincronízalas desde Maya CRM; si no, vuelve a crearlas y envíalas a revisión'],
+            ['Historial de chats', 'Se queda en Kommo', 'Antes de cancelar, guarda las conversaciones que necesites consultar'],
+            ['Embudo y etapas', 'No se migran solos', 'Vuelve a crear las etapas; es buen momento para simplificarlas'],
+            ['Automatizaciones', 'No se migran solas', `Rehazlas en Maya CRM (automatizaciones desde el plan ${AUTOMATIONS_PLAN})`],
+          ],
+        },
+      },
+      {
         h2: 'Cómo cambiarte sin perder clientes',
         steps: [
           'Exporta tus contactos de Kommo a un archivo CSV.',
           'Crea tu cuenta, importa el CSV y arma las etapas de tu embudo.',
           'Conecta tu número a la API oficial desde Maya CRM. Si ese número ya está en la API con Kommo, primero desconéctalo de allí.',
           'Prueba la demo sin registrarte para ver la bandeja y los agentes de IA antes de mover el número.',
+        ],
+      },
+      {
+        h2: 'Checklist para el día del cambio',
+        steps: [
+          'Avisa al equipo de la fecha y elige un horario con pocas conversaciones para mover el número.',
+          'Deja importados los contactos y creadas las etapas del embudo antes de tocar el número.',
+          `Configura las reglas de reparto de leads entre vendedores (desde el plan ${ROUTING_PLAN}) para que nada quede sin dueño el primer día.`,
+          'Crea el agente de IA, súbele tus documentos y pruébalo con el botón Probar antes de activarlo en el número.',
+          'Desconecta el número de Kommo, conéctalo en Maya CRM y envía un mensaje de prueba desde otro celular.',
+          'Revisa que tus plantillas aparezcan aprobadas antes de programar la primera campaña.',
+          'Durante la primera semana, revisa cada día la bandeja para confirmar que todas las conversaciones tienen responsable.',
+        ],
+      },
+      {
+        h2: '¿Cuándo conviene quedarse en Kommo?',
+        paragraphs: [
+          'Conviene quedarse en Kommo si ya pagaste el periodo, tu equipo es pequeño y estable y tus automatizaciones funcionan: cambiar de CRM cuesta horas de configuración y de capacitación. También si dependes de una integración que solo existe allí. En cambio, si el equipo crece, si pagas por usuarios que casi no usan el CRM o si necesitas formularios, eventos, campañas de email e IA en el mismo lugar, vale la pena comparar con una demo antes de renovar.',
         ],
       },
     ],
@@ -96,8 +195,8 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
     title: 'Mejores CRM con WhatsApp para pymes en Perú (2026)',
     description: 'Comparamos Maya CRM, Kommo, HubSpot, Leadsales y Wati: precio, API oficial de WhatsApp, IA y para quién conviene cada uno. Con fuentes.',
     h1: 'Los mejores CRM con WhatsApp para pymes en Perú en 2026',
-    answer: `Para una pyme de Perú que vende por WhatsApp, las opciones más usadas son Maya CRM, Kommo, HubSpot, Leadsales y Wati. Maya CRM cobra por equipo desde ${maya(inicia)} e incluye agentes de IA; Kommo cobra por usuario y pide 6 meses mínimos; HubSpot es el más completo pero su WhatsApp empieza en planes Professional; Leadsales parte de US$ 97 por cuenta; Wati se centra en la API oficial y cobra por contactos activos. La mejor depende de cuántos vendedores tienes y de si necesitas IA, campañas o solo una bandeja compartida.`,
-    updated: PUBLISHED,
+    answer: `Los mejores CRM con WhatsApp para pymes en Perú son Maya CRM, Kommo, HubSpot, Leadsales y Wati. Maya CRM cobra por equipo desde ${maya(inicia)} e incluye IA; Kommo cobra por usuario; HubSpot trae WhatsApp desde Professional; Leadsales cobra por cuenta y Wati se centra en la API.`,
+    updated: UPDATED,
     published: PUBLISHED,
     sections: [
       {
@@ -126,10 +225,73 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
         ],
       },
       {
+        h2: '¿Qué CRM con WhatsApp conviene según el tamaño de tu equipo?',
+        paragraphs: [
+          'El tamaño del equipo decide buena parte del costo, porque unos CRM cobran por usuario y otros por equipo o por cuenta. Con uno o dos vendedores casi cualquier opción sale barata; a partir de cinco, la diferencia entre cobrar por usuario y cobrar por equipo se nota cada mes.',
+        ],
+        table: {
+          head: ['Equipo', 'Plan de Maya CRM que alcanza', `${C.kommo.name} con su precio de entrada`, 'Qué priorizar'],
+          rows: [
+            [`Hasta ${inicia.users} vendedores`, `${inicia.name}: ${maya(inicia)}`, `US$ ${2 * KOMMO_USER_USD} al mes con 2 usuarios`, 'Una bandeja ordenada, respuestas rápidas y un agente de IA que atienda de noche'],
+            [`Hasta ${crece.users} vendedores`, `${crece.name}: ${maya(crece)}`, `US$ ${5 * KOMMO_USER_USD} al mes con 5 usuarios`, 'Reparto automático de leads, campañas por WhatsApp y automatizaciones de seguimiento'],
+            [`Hasta ${escala.users} vendedores`, `${escala.name}: ${maya(escala)}`, `US$ ${12 * KOMMO_USER_USD} al mes con 12 usuarios`, 'Varios números, roles a medida, reportes completos y control de quién hace qué'],
+          ],
+          note: `${REVIEW_NOTE} Kommo pide además un periodo mínimo de 6 meses. Precios de Maya CRM sin IGV.`,
+        },
+      },
+      {
+        h2: '¿Qué es mejor para vender, la API oficial o la app de WhatsApp Business?',
+        paragraphs: [
+          'Para un equipo que vende, la API oficial: permite usar plantillas aprobadas, enviar campañas y conectar el número a un CRM de forma autorizada por Meta. La app de WhatsApp Business es gratis y sirve para empezar, pero no tiene plantillas ni campañas oficiales, y las herramientas que la conectan a un CRM por QR o vía web dependen de la sesión del celular.',
+          'A cambio, con la API pagas a Meta por los mensajes que envías y respetas la ventana de 24 horas: fuera de ella solo puedes escribir con plantillas aprobadas.',
+        ],
+        table: {
+          head: ['', 'App de WhatsApp Business', 'API oficial (WhatsApp Business Platform)'],
+          rows: [
+            ['Plantillas aprobadas por Meta', 'No', 'Sí'],
+            ['Campañas masivas oficiales', 'No', 'Sí, con un límite diario de clientes que sube con el uso'],
+            ['Conexión a un CRM', 'Las conexiones por QR o vía web no son oficiales', 'Sí, autorizada por Meta'],
+            ['Ventana de 24 horas', 'No aplica', 'Sí: fuera de ella solo plantillas'],
+            ['Costo por mensaje', 'Gratis', `Pagas los que envías según su categoría; en Perú, marketing ${usd(WA_PERU.marketing)} y utilidad ${usd(WA_PERU.utility)}`],
+          ],
+          note: `Tarifas de lista de Meta para números de Perú, vigentes desde el ${WA_PERU.effective}.`,
+        },
+      },
+      {
+        h2: '¿Cuánto cuesta enviar mensajes de WhatsApp desde un CRM en Perú?',
+        paragraphs: [
+          `Con la API oficial, Meta cobra por mensaje entregado según su categoría: en Perú, ${usd(WA_PERU.marketing)} el de marketing, ${usd(WA_PERU.utility)} el de utilidad y ${usd(WA_PERU.authentication)} el de autenticación, según la tarifa vigente desde el ${WA_PERU.effective}. Los mensajes que te escriben los clientes no se cobran y, para cada número, los primeros 1.000 mensajes de servicio del mes son gratis.`,
+          `Un ejemplo: una campaña de marketing entregada a 1.000 clientes cuesta ${usd(1000 * WA_PERU.marketing)} en mensajes de Meta, aparte de lo que pagas por el CRM. Por eso conviene preguntar en cada demo si la plataforma suma un recargo a esos mensajes o si los pagas a Meta a precio de lista.`,
+        ],
+      },
+      {
         h2: 'Cuánto pagarías con 5 vendedores',
         paragraphs: [
           `Con 5 vendedores, Maya CRM Crece cuesta ${maya(crece)}: el precio no cambia por vendedor hasta ese límite. En Kommo, con su precio de entrada por usuario, serían 5 × US$ 25 = US$ 125 al mes, con el periodo mínimo de 6 meses. En HubSpot Starter, 5 asientos a precio de lista son US$ 100 al mes, pero sin el canal de WhatsApp, que empieza en Professional.`,
           'Además, con la API oficial pagas a Meta por los mensajes que tú envías según su categoría; lo que te escriben los clientes no se cobra y los primeros 1.000 mensajes de servicio al mes por número son gratis.',
+        ],
+      },
+      {
+        h2: 'Preguntas para hacer en cada demo',
+        items: [
+          '¿Se conecta a la API oficial de WhatsApp o por QR? ¿Me ayudan a crear la cuenta si no la tengo?',
+          '¿Cuánto pagaré si sumo un vendedor más el próximo mes? ¿Hay permanencia mínima?',
+          '¿La IA está incluida en el plan o se cobra aparte? ¿Qué pasa cuando se acaban los créditos?',
+          '¿Cobran recargo por cada mensaje de Meta o los pago a precio de lista?',
+          '¿Cómo se reparten los leads entre vendedores y qué pasa si uno no responde a tiempo?',
+          '¿Puedo crear plantillas y enviarlas a revisión de Meta desde el panel?',
+          '¿Puedo exportar mis contactos cuando quiera?',
+          '¿Hay soporte en español y en horario de Perú?',
+        ],
+      },
+      {
+        h2: 'Errores comunes al elegir un CRM con WhatsApp',
+        items: [
+          'Elegir por el precio de un usuario y no calcular el costo con todo el equipo y el periodo mínimo.',
+          'Conectar el número por QR para ahorrar y perder la sesión, o el número, justo cuando más mensajes llegan.',
+          'Comprar un CRM muy completo pensado para email cuando casi todas tus ventas pasan por WhatsApp, o al revés.',
+          'No probar con conversaciones reales: la demo con datos de ejemplo enseña el panel, pero solo tus clientes muestran si el flujo funciona.',
+          'Olvidar el costo de los mensajes de Meta al comparar planes.',
         ],
       },
       {
@@ -162,8 +324,8 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
     title: 'Plantillas de WhatsApp: cómo lograr que Meta las apruebe',
     description: 'Qué son las plantillas de WhatsApp, sus tres categorías, por qué Meta las rechaza y cómo escribirlas para que se aprueben a la primera.',
     h1: 'Plantillas de WhatsApp: categorías, rechazos y cómo hacer que Meta las apruebe',
-    answer: 'Una plantilla de WhatsApp es un mensaje aprobado por Meta que una empresa usa para escribir primero a un cliente o para escribirle cuando ya pasaron 24 horas desde su último mensaje. Cada plantilla lleva una categoría —marketing, utilidad o autenticación— que debe coincidir con su contenido. Meta las rechaza sobre todo por variables mal puestas, por pedir datos sensibles, por duplicar otra plantilla o porque la categoría no coincide con el texto.',
-    updated: PUBLISHED,
+    answer: 'Para que Meta apruebe una plantilla de WhatsApp, elige la categoría que coincide con su contenido (marketing, utilidad o autenticación), numera las variables en orden, no empieces ni termines con una variable, no pidas datos sensibles y no repitas otra plantilla. La revisión tarda hasta 24 horas.',
+    updated: UPDATED,
     published: PUBLISHED,
     sections: [
       {
@@ -179,6 +341,25 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
         },
       },
       {
+        h2: '¿Qué categoría elegir: marketing o utilidad?',
+        paragraphs: [
+          'Elige utilidad solo si el mensaje no promociona nada y responde a algo concreto que el cliente hizo o pidió: un pedido, una cita, su cuenta. Todo lo demás es marketing, incluidos los mensajes que mezclan una actualización con una oferta y los que tienen un contenido poco claro, como "¡Felicidades!" o solo una variable.',
+          'Meta revisa la categoría que eliges. Desde el 9 de abril de 2025, si marcas utilidad y Meta decide que el contenido es de marketing, aprueba la plantilla como marketing. Además revisa de forma periódica las plantillas ya aprobadas y puede pasarlas de utilidad a marketing con un día de aviso. Si no estás de acuerdo, puedes pedir una revisión hasta 60 días después del cambio.',
+        ],
+        table: {
+          head: ['Mensaje', 'Categoría que le corresponde', 'Por qué'],
+          rows: [
+            ['"Tu pedido {{1}} sale hoy y llega mañana."', 'Utilidad', 'Informa sobre una compra concreta y no promociona nada'],
+            ['"Tu pedido {{1}} sale hoy. Usa el código {{2}} y llévate 10 % en tu próxima compra."', 'Marketing', 'Mezcla la actualización con una oferta'],
+            ['"Tu suscripción vence el {{1}}. Renueva hoy y ahorra {{2}}."', 'Marketing', 'Busca una renovación con descuento, aunque el cliente sea antiguo'],
+            ['"Gracias por confirmar. Ya no recibirás mensajes nuestros por WhatsApp."', 'Utilidad', 'Confirma una baja que pidió el cliente'],
+            ['"¿Qué te pareció nuestro servicio?" sin mencionar un pedido', 'Marketing', 'Meta no aprueba como utilidad una encuesta genérica'],
+            ['"{{1}} es tu código de verificación."', 'Autenticación', 'Código de un solo uso, con las plantillas de la biblioteca de Meta y un botón para copiar el código'],
+          ],
+          note: 'Ejemplos ilustrativos basados en las guías de categorías de Meta. Meta decide la categoría final según el texto exacto.',
+        },
+      },
+      {
         h2: 'Por qué Meta rechaza una plantilla',
         items: [
           'Demasiadas variables para lo corto del texto, o una variable al inicio o al final del mensaje.',
@@ -187,6 +368,23 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
           'El mismo texto que otra plantilla que ya tienes.',
           'Categoría o idioma que no coincide con el contenido.',
         ],
+      },
+      {
+        h2: '¿Por qué Meta rechazó mi plantilla si el texto parece correcto?',
+        paragraphs: [
+          'Casi siempre es por el formato de las variables, por pedir un dato sensible, por un tono amenazante o porque ya tienes otra plantilla con el mismo texto en el cuerpo y el pie. Meta revisa las plantillas con sistemas automáticos y revisión manual, y el motivo del rechazo te llega por correo y aparece en el administrador de WhatsApp.',
+        ],
+        table: {
+          head: ['Así se rechaza', 'Motivo', 'Así se aprueba'],
+          rows: [
+            ['"{{1}}, tenemos una oferta para ti"', 'Empieza con una variable', '"Hola {{1}}, tenemos una oferta para ti en tu próxima visita."'],
+            ['"Hola {{1}}, tu pedido {{3}} está listo"', 'Variables no secuenciales', '"Hola {{1}}, tu pedido {{2}} está listo para recoger."'],
+            ['"Hola {{1}} {{2}}, {{3}} {{4}}"', 'Demasiadas variables para el largo del texto', 'Una frase completa alrededor de cada variable'],
+            ['"Envíanos por aquí la foto de tu DNI y tu tarjeta"', 'Pide identificadores sensibles completos', 'Pide solo lo necesario, como los últimos 4 dígitos, o deriva a un canal seguro'],
+            ['"Paga hoy o te reportamos a las centrales de riesgo"', 'Contenido amenazante', '"Hola {{1}}, tu cuota del {{2}} está pendiente. Si ya pagaste, ignora este mensaje."'],
+            ['El mismo texto de una plantilla que ya tienes', 'Duplicado', 'Edita la existente o cambia el texto de verdad'],
+          ],
+        },
       },
       {
         h2: 'Cómo escribirla para que se apruebe',
@@ -200,9 +398,40 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
         ],
       },
       {
+        h2: '¿Cuánto tarda Meta en aprobar una plantilla de WhatsApp?',
+        paragraphs: [
+          'Meta indica que la decisión puede tardar hasta 24 horas. Cuando decide, te avisa en el administrador de WhatsApp y por correo a los administradores del portafolio. Si la aprueba, la plantilla queda activa con la calidad pendiente y ya puedes enviarla; si la rechaza, puedes editarla y volver a enviarla, o apelar. La apelación debe incluir un ejemplo de las variables y también se resuelve en 24 horas.',
+        ],
+        table: {
+          head: ['Estado', 'Qué significa', 'Puedes enviarla'],
+          rows: [
+            ['Pendiente', 'Meta la está revisando', 'No'],
+            ['Aprobada', 'Pasó la revisión; empieza con la calidad pendiente', 'Sí'],
+            ['Rechazada', 'No pasó la revisión o la categoría no coincide', 'No: corrígela o apela'],
+            ['En apelación', 'Pediste otra revisión', 'No'],
+            ['Pausada o desactivada', 'Meta la detuvo por mala calidad', 'No, hasta que vuelva a estar aprobada'],
+          ],
+        },
+      },
+      {
+        h2: '¿Qué es la calidad de una plantilla y por qué baja?',
+        paragraphs: [
+          'La calidad es la calificación que Meta da a cada plantilla aprobada según cómo reaccionan los clientes: los comentarios negativos, como bloqueos y reportes, y la tasa de lectura. Puede ser alta, media, baja o pendiente, y toda plantilla nueva empieza como pendiente.',
+          'Una plantilla de calidad media o baja todavía se puede enviar, pero si sigue recibiendo comentarios negativos o pocas lecturas, Meta puede pausarla o desactivarla. Mientras su estado no sea aprobado, no se puede usar.',
+        ],
+        items: [
+          'Envíala solo a quien aceptó recibir tus mensajes.',
+          'Personaliza con el nombre y lo que el cliente consultó o compró.',
+          'No mandes la misma promoción varias veces a la misma persona en pocos días.',
+          'Incluye una forma clara de dejar de recibir mensajes y respeta a quien la usa.',
+          'Si la calidad baja, pausa la campaña y revisa a quién y qué estás enviando antes de seguir.',
+        ],
+      },
+      {
         h2: 'Plantillas en Maya CRM',
         paragraphs: [
           'En Maya CRM creas la plantilla, la envías a revisión de Meta y ves su estado sin salir del panel. Una vez aprobada la usas en una conversación, en una campaña masiva o en una automatización, con las variables llenadas desde la ficha del contacto.',
+          'Si Meta la rechaza, el panel muestra el motivo que devolvió Meta para que la corrijas. También puedes sincronizar las plantillas que ya tenías en tu cuenta de WhatsApp Business y, cuando la ventana de 24 horas de una conversación está cerrada, la bandeja te pide elegir una plantilla aprobada en lugar de un mensaje libre.',
         ],
       },
     ],
@@ -213,7 +442,7 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
       { q: '¿Qué pasa si los clientes bloquean mis mensajes?', a: 'Meta baja la calificación de calidad del número y puede limitar tus envíos. Escribe solo a quien aceptó recibir tus mensajes y ofrece siempre cómo darse de baja.' },
     ],
     related: ['campanas-whatsapp', 'guias/ventana-24-horas-whatsapp', 'guias/costo-mensajes-whatsapp-peru', 'guias/limites-envio-whatsapp-api'],
-    sources: [META_TEMPLATES, META_PRICING],
+    sources: [META_TEMPLATES, META_CATEGORIES, META_QUALITY, META_PRICING],
   },
   {
     slug: 'guias/ventana-24-horas-whatsapp',
@@ -221,8 +450,9 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
     title: 'La ventana de 24 horas de WhatsApp: qué es y cómo usarla',
     description: 'Cuándo puedes responder con texto libre por WhatsApp, cuándo necesitas una plantilla y cómo funciona la ventana gratuita de los anuncios.',
     h1: 'La ventana de 24 horas de WhatsApp Business explicada',
-    answer: 'La ventana de 24 horas es el plazo que abre cada mensaje de un cliente en la API oficial de WhatsApp: durante las 24 horas siguientes la empresa puede responderle con mensajes libres, sin plantilla. Pasado ese plazo, solo puede escribirle con una plantilla aprobada por Meta. Si el cliente llegó desde un anuncio de clic a WhatsApp y la empresa responde dentro de las 24 horas, se abre además una ventana gratuita de hasta 7 días.',
-    updated: PUBLISHED,
+    answer: 'La ventana de 24 horas es el plazo en que una empresa puede responder con mensajes libres en la API oficial de WhatsApp tras cada mensaje del cliente; después solo puede escribir con plantillas aprobadas. Si el cliente llegó desde un anuncio de clic a WhatsApp y respondes a tiempo, se abre una ventana gratuita de hasta 7 días.',
+    // Se mantiene la fecha: content.spec.ts (HU91 C5/C6) fija dateModified de esta guía.
+    updated: '2026-12-03',
     published: PUBLISHED,
     sections: [
       {
@@ -238,6 +468,47 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
         },
       },
       {
+        h2: '¿Cuándo empieza y cuándo se reinicia la ventana de 24 horas?',
+        paragraphs: [
+          'La ventana empieza cuando el cliente te escribe o te llama por WhatsApp, y se reinicia a 24 horas con cada nuevo mensaje o llamada suya. Tus mensajes no la extienden: solo los del cliente. Una plantilla que tú envías tampoco la abre; se abre cuando el cliente responde.',
+        ],
+        table: {
+          head: ['Momento', 'Qué pasa', 'Estado de la ventana'],
+          rows: [
+            ['Lunes 10:00', 'El cliente escribe "Hola, ¿cuánto cuesta el curso?"', 'Abierta hasta el martes a las 10:00'],
+            ['Lunes 10:05', 'Respondes con el precio y una pregunta', 'Sigue hasta el martes a las 10:00: tu mensaje no la alarga'],
+            ['Martes 09:30', 'El cliente responde "¿Tienen horario de noche?"', 'Se reinicia: abierta hasta el miércoles a las 09:30'],
+            ['Miércoles 11:00', 'Quieres hacer seguimiento y el cliente no ha vuelto a escribir', 'Cerrada: solo puedes enviar una plantilla aprobada'],
+          ],
+        },
+      },
+      {
+        h2: '¿Qué pasa después de las 24 horas?',
+        paragraphs: [
+          'Después de 24 horas sin mensajes del cliente, la ventana se cierra y solo puedes escribirle con una plantilla aprobada por Meta; un texto libre no se entrega. En cuanto el cliente responda a la plantilla, se abre una ventana nueva y vuelves a escribir con libertad.',
+          'La plantilla que elijas define el costo. Si retomas algo concreto que el cliente pidió, como una cita o el estado de su pedido, puede ser de utilidad; si el mensaje busca vender, Meta lo considera marketing. Meta decide la categoría según el contenido, así que no conviene disfrazar una oferta de recordatorio.',
+        ],
+        items: [
+          'Para retomar una cita: "Hola {{1}}, te escribimos por tu cita del {{2}}. ¿La confirmamos?"',
+          'Para retomar una venta: "Hola {{1}}, ¿pudiste revisar la propuesta del {{2}}? Si quieres, la vemos juntos hoy."',
+          'Para reactivar a un cliente antiguo: una plantilla de marketing con una razón concreta para volver y una forma de darse de baja.',
+        ],
+      },
+      {
+        h2: '¿Cuánto cuesta responder dentro de la ventana?',
+        paragraphs: [
+          'Responder con mensajes libres dentro de la ventana cuenta como mensaje de servicio, y cada número tiene 1.000 mensajes de servicio gratis al mes; los mensajes que te escribe el cliente no se cobran. Además, desde el 1 de julio de 2025 las plantillas de utilidad enviadas con la ventana abierta tampoco se cobran.',
+          `Lo que sí se cobra es lo que envías fuera de la ventana: en Perú, ${usd(WA_PERU.marketing)} por cada plantilla de marketing entregada y ${usd(WA_PERU.utility)} por cada una de utilidad. Por eso cada conversación que se cierra sin un siguiente paso termina costando más.`,
+        ],
+      },
+      {
+        h2: '¿La ventana gratuita de los anuncios reemplaza a la de 24 horas?',
+        paragraphs: [
+          'No: se suma a ella. La ventana gratuita se abre cuando un cliente te escribe desde un anuncio de clic a WhatsApp y tú le respondes dentro de sus 24 horas. Desde tu respuesta, y hasta por 7 días, Meta no cobra los mensajes que le envías a ese cliente, sean de marketing, utilidad, autenticación o servicio.',
+          'Lo que no cambia es la regla del texto libre: solo puedes escribir sin plantilla mientras la ventana de 24 horas esté abierta. Si el cliente deja de responder, en los días siguientes puedes retomarlo con una plantilla sin pagarla, siempre que la ventana gratuita siga vigente. Por eso, con tráfico de anuncios, la primera respuesta rápida vale doble: mantiene la conversación y abre la semana sin costo.',
+        ],
+      },
+      {
         h2: 'Cómo aprovecharla para vender',
         steps: [
           'Responde rápido: cada minuto que pasa es tiempo de la ventana que pierdes y un cliente que se enfría.',
@@ -247,11 +518,35 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
         ],
       },
       {
+        h2: 'Guion para cerrar dentro de la ventana',
+        paragraphs: [
+          'Un guion corto ayuda a que la conversación avance antes de que pasen las 24 horas. Este ejemplo es de una academia, pero la estructura sirve para cualquier negocio:',
+        ],
+        steps: [
+          'Primera respuesta: "¡Hola, Ana! El curso cuesta S/ 450 y empieza el lunes 12. ¿Lo buscas para ti o para alguien de tu equipo?"',
+          'Calificar: "¿Prefieres el horario de mañana o el de noche? Así te confirmo si quedan cupos."',
+          'Proponer: "En el horario de noche quedan 4 cupos. Te puedo separar uno hoy con el 50 %."',
+          'Siguiente paso con fecha: "Te dejo el link de pago. ¿Te parece si mañana a las 10 te confirmo la matrícula?"',
+          'Si no responde: antes de que venza la ventana, una sola pregunta corta, como "¿Te quedó alguna duda del horario?"',
+        ],
+      },
+      {
+        h2: 'Errores comunes con la ventana de 24 horas',
+        items: [
+          'Contestar al día siguiente un mensaje que llegó de noche: la ventana ya casi se cerró y el cliente ya preguntó en otro lado.',
+          'Creer que tu propio mensaje reinicia el plazo: solo lo reinicia el cliente.',
+          'Gastar la ventana en mensajes informativos largos y no dejar una pregunta que invite a responder.',
+          'Usar una plantilla de marketing cuando el cliente tenía algo pendiente que se podía retomar con una de utilidad.',
+          'Confundir la ventana de 24 horas con la ventana gratuita de los anuncios: la gratuita no te deja enviar texto libre después de las 24 horas.',
+        ],
+      },
+      {
         h2: 'Cómo te ayuda Maya CRM',
         items: [
           'Cada conversación de WhatsApp muestra cuánto tiempo le queda a la ventana.',
           'Cuando la ventana está cerrada, el panel te pide elegir una plantilla en lugar de dejarte escribir un mensaje que Meta no entregaría.',
           'El agente de IA responde al instante, también de noche, para que la ventana no se pierda esperando a un vendedor.',
+          `Las automatizaciones (desde el plan ${AUTOMATIONS_PLAN}) pueden enviar un WhatsApp con plantilla cuando un contacto lleva cierto número de horas sin responder.`,
         ],
       },
     ],
@@ -270,8 +565,8 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
     title: 'Límites de envío de WhatsApp API: cómo subir de nivel',
     description: 'Cuántos clientes nuevos puedes contactar al día con la API oficial de WhatsApp, cómo sube el límite y cómo cuidar la calidad para no bajar.',
     h1: 'Límites de envío de la API de WhatsApp: cuántos mensajes puedes mandar y cómo subir',
-    answer: 'La API oficial de WhatsApp limita cuántos clientes distintos puede contactar una empresa con plantillas en 24 horas. El límite es del portafolio de negocio, no de cada número: un portafolio nuevo empieza en 250 y puede subir a 2.000, 10.000, 100.000 e ilimitado. Sube cuando usas buena parte de tu límite con buena calidad, y responder a quien te escribe no cuenta para el límite.',
-    updated: PUBLISHED,
+    answer: 'Con la API oficial de WhatsApp puedes escribir con plantillas a 250 clientes distintos cada 24 horas al empezar, y el límite sube a 2.000, 10.000, 100.000 e ilimitado. Es del portafolio de negocio, no de cada número, y responder a quien te escribe no cuenta.',
+    updated: UPDATED,
     published: PUBLISHED,
     sections: [
       {
@@ -285,16 +580,62 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
             ['Siguiente', '100.000'],
             ['Máximo', 'Ilimitado'],
           ],
-          note: 'Según la documentación de Meta revisada el 28 de noviembre de 2026. El límite lo comparten todos los números del portafolio. Meta ha anunciado cambios en esta escala; confirma tu nivel en el administrador de WhatsApp.',
+          note: 'Según la documentación de Meta revisada el 3 de diciembre de 2026. El límite lo comparten todos los números del portafolio. Confirma tu nivel en el administrador de WhatsApp.',
+        },
+      },
+      {
+        h2: '¿Cuántos mensajes puedo enviar al día con la API de WhatsApp?',
+        paragraphs: [
+          'No hay un tope de mensajes, sino de personas: el límite cuenta cuántos clientes distintos reciben mensajes tuyos fuera de una ventana de atención en 24 horas móviles. Con el nivel inicial son 250 personas; a una misma persona puedes enviarle varios mensajes y solo cuenta una vez.',
+          'Las respuestas a clientes que te escribieron en las últimas 24 horas no consumen el límite, porque se envían dentro de su ventana de atención. Lo que cuenta son las conversaciones que inicias tú con plantillas: campañas, recordatorios y seguimientos a quien no te ha escrito.',
+          'Ejemplo: con el nivel de 250 quieres enviar una campaña a 1.000 contactos. Tendrás que dividirla en tandas de hasta 250 personas, una cada 24 horas, o subir antes de nivel. Como el límite es del portafolio, si tienes dos números en el mismo portafolio, entre los dos comparten esas 250 personas.',
+        ],
+      },
+      {
+        h2: '¿Cómo paso de 250 a 2.000 clientes por día?',
+        paragraphs: [
+          'Para pasar de 250 a 2.000 tienes que completar una de las vías que indica Meta; después Meta analiza la calidad de tus mensajes y aprueba o niega la subida. Si la aprueba, el nuevo límite se aplica de inmediato y te avisa por correo.',
+        ],
+        items: [
+          'Verificar tu negocio en el portafolio de Meta.',
+          'Que tu proveedor de soluciones verifique tu negocio, si te dio de alta uno.',
+          'Entregar 2.000 mensajes fuera de las ventanas de atención a números distintos en 30 días móviles, con plantillas de calidad alta.',
+        ],
+      },
+      {
+        h2: '¿Qué pasa si Meta no aprueba la subida a 2.000?',
+        paragraphs: [
+          'Si Meta niega la subida, tu límite se queda en el nivel actual y te avisa por correo y con una alerta, indicando qué otra vía puedes seguir. Según el caso, Meta pide entregar 2.000 mensajes fuera de las ventanas de atención a números distintos en 30 días móviles con plantillas de calidad alta, o verificar tu identidad. Mientras tanto, sigue enviando por tandas a los contactos más interesados y cuida la calidad: es lo que Meta mira al volver a evaluar.',
+        ],
+      },
+      {
+        h2: '¿Cómo sube el límite después de 2.000?',
+        paragraphs: [
+          'Después de 2.000, el límite sube solo: Meta lo aumenta un nivel, en un plazo de 6 horas, cuando tus mensajes son de calidad alta en todos tus números y plantillas y en los últimos 7 días usaste al menos la mitad de tu límite actual.',
+        ],
+        table: {
+          head: ['Nivel actual', 'Para subir, en los últimos 7 días usa al menos', 'Siguiente nivel'],
+          rows: [
+            ['2.000', '1.000 clientes distintos en un día', '10.000'],
+            ['10.000', '5.000 clientes distintos en un día', '100.000'],
+            ['100.000', '50.000 clientes distintos en un día', 'Ilimitado'],
+          ],
+          note: 'La mitad del límite actual, según la documentación de Meta. Además, la calidad de los mensajes debe ser alta.',
         },
       },
       {
         h2: 'Cómo subir de nivel',
         steps: [
           'Verifica tu negocio en el portafolio de Meta.',
-          'Envía con regularidad: el límite sube cuando usas una buena parte del actual durante varios días.',
+          'Envía con regularidad: después de 2.000, el límite sube cuando en los últimos 7 días usaste al menos la mitad del actual con buena calidad.',
           'Cuida la calificación de calidad que Meta muestra para tu número en el administrador de WhatsApp.',
           'No mandes de golpe a una base antigua: empieza por los contactos más recientes y crece por tandas.',
+        ],
+      },
+      {
+        h2: '¿Dónde veo mi límite de mensajes actual?',
+        paragraphs: [
+          'Tu límite aparece en el administrador de WhatsApp, en Herramientas de la cuenta, en el panel de límites de mensajes. Revísalo antes de lanzar una campaña grande y arma las tandas para que cada día quepan en él, contando también los recordatorios y seguimientos que envías con plantilla.',
         ],
       },
       {
@@ -307,9 +648,35 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
         ],
       },
       {
+        h2: '¿Qué hace bajar la calidad de mis mensajes de WhatsApp?',
+        paragraphs: [
+          'La calidad baja cuando los clientes reaccionan mal a lo que envías: Meta califica cada plantilla según los comentarios negativos que recibe, como bloqueos y reportes, y según su tasa de lectura. La calificación puede ser alta, media, baja o pendiente, y toda plantilla nueva empieza como pendiente hasta que Meta junta datos.',
+          'Una plantilla de calidad media o baja todavía se puede enviar, pero corre el riesgo de quedar pausada o desactivada, y mientras no esté aprobada no puedes usarla. Además, la calidad pesa para subir de nivel: Meta solo aumenta el límite de forma automática si tus mensajes son de calidad alta en todos tus números y plantillas.',
+        ],
+        items: [
+          'Enviar a una base comprada o muy antigua, donde muchos no recuerdan haberte dado su número.',
+          'Repetir la misma promoción a las mismas personas varias veces por semana.',
+          'Mensajes genéricos que no dicen quién escribe ni por qué.',
+          'No ofrecer una forma de darse de baja, de modo que la única salida del cliente es bloquearte.',
+          'Usar una sola plantilla para todo en lugar de textos distintos según lo que cada segmento compró o consultó.',
+        ],
+      },
+      {
+        h2: 'Plan de envío por tandas para una base grande',
+        steps: [
+          'Separa la base por antigüedad del último contacto y empieza por quienes te escribieron o compraron hace menos tiempo.',
+          'Revisa tu nivel actual y arma tandas que quepan en él, dejando margen para los recordatorios y seguimientos del día.',
+          'Envía la primera tanda y espera un día: mira cuántos respondieron, cuántos fallaron y si la calidad de la plantilla cambió.',
+          'Si la calidad se mantiene, sigue con la siguiente tanda; si baja, pausa y cambia el texto o el segmento.',
+          'Saca de la base a quien pidió no recibir mensajes y a los números que fallan una y otra vez.',
+          'Cuando tu límite suba, aumenta el tamaño de las tandas poco a poco en lugar de enviar todo de una vez.',
+        ],
+      },
+      {
         h2: 'Campañas por tandas en Maya CRM',
         paragraphs: [
-          `Las campañas masivas de WhatsApp de Maya CRM (desde el plan Crece, ${maya(crece)}) se envían en segundo plano por lotes, saltan a los contactos que pidieron no recibir mensajes y muestran qué se envió, qué falló y a quién se saltó, destinatario por destinatario.`,
+          `Las campañas masivas de WhatsApp de Maya CRM (desde el plan ${CAMPAIGNS_PLAN}, ${maya(crece)}) se envían en segundo plano por lotes, saltan a los contactos que pidieron no recibir mensajes y muestran qué se envió, qué falló y a quién se saltó, destinatario por destinatario.`,
+          'La lista de no contactar vive aparte de la ficha del contacto, así que sobrevive a las importaciones: si vuelves a subir un archivo con alguien que se dio de baja, sigue sin recibir mensajes. Para armar las tandas, segmenta la campaña con listas y etiquetas.',
         ],
       },
     ],
@@ -320,7 +687,7 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
       { q: '¿Puedo tener varios números para enviar más?', a: 'El límite es del portafolio, así que varios números del mismo portafolio comparten el mismo límite.' },
     ],
     related: ['campanas-whatsapp', 'guias/plantillas-whatsapp-aprobadas', 'guias/whatsapp-business-a-api-oficial', 'guias/costo-mensajes-whatsapp-peru'],
-    sources: [META_LIMITS],
+    sources: [META_LIMITS, META_QUALITY],
   },
   {
     slug: 'guias/responder-leads-rapido',
@@ -328,8 +695,8 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
     title: 'Cómo responder a tus leads en minutos y vender más',
     description: 'Por qué la velocidad de respuesta decide la venta, cuánto tardan las empresas y cómo responder a cada lead de anuncios y formularios en minutos.',
     h1: 'Cómo responder a tus leads en minutos (y por qué eso decide la venta)',
-    answer: 'Un lead se enfría muy rápido: un estudio publicado en Harvard Business Review en 2011, con 1,25 millones de leads de 2.241 empresas de Estados Unidos, encontró que las que respondían en la primera hora tenían casi 7 veces más probabilidad de calificar al lead que las que tardaban más, y que muchas empresas nunca respondían. Para responder en minutos hace falta que el lead llegue a un solo lugar, que alguien —una persona o un agente de IA— conteste al instante y que se reparta solo entre los vendedores.',
-    updated: PUBLISHED,
+    answer: 'Para responder a tus leads en minutos, junta todos los canales en una bandeja, deja que un agente de IA conteste al instante y reparte cada lead solo entre los vendedores. Un estudio de Harvard Business Review (2011) encontró que responder en la primera hora daba casi 7 veces más probabilidad de calificar al lead.',
+    updated: UPDATED,
     published: PUBLISHED,
     sections: [
       {
@@ -339,6 +706,14 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
           'Llegan de noche o en fin de semana, cuando no hay nadie.',
           'No está claro a qué vendedor le toca, así que cada uno espera que otro responda.',
           'El vendedor responde, pero no hay seguimiento si el cliente no contesta.',
+        ],
+      },
+      {
+        h2: '¿Cuánto tiempo es demasiado para responder a un lead?',
+        paragraphs: [
+          'Más de una hora ya es tarde: el estudio publicado en Harvard Business Review en 2011, con 1,25 millones de leads de 2.241 empresas de Estados Unidos, encontró que las que respondían en la primera hora tenían casi 7 veces más probabilidad de calificar al lead que las que tardaban más, y que muchas empresas nunca respondían.',
+          'En la práctica, fija una meta en minutos para tu horario de atención y una respuesta automática para fuera de horario. Lo que no se mide no mejora: si no sabes cuánto tardas hoy, empieza por contar cada día cuántas conversaciones nuevas quedaron sin respuesta.',
+          'Fuera de horario, la respuesta inmediata la puede dar un agente de IA: contesta con la información de tus documentos, pide los datos que necesitas y deja la conversación lista para que un vendedor la retome a primera hora. Así el lead no espera toda la noche y, si escribió por WhatsApp, la ventana de 24 horas sigue abierta cuando el vendedor llega.',
         ],
       },
       {
@@ -353,6 +728,44 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
         ],
       },
       {
+        h2: '¿Qué responder a un lead que llega por WhatsApp?',
+        paragraphs: [
+          'Responde lo que preguntó, haz una sola pregunta para calificarlo y propón un siguiente paso. Un primer mensaje largo con todo el catálogo suele quedar sin respuesta; uno corto que pide un dato concreto invita a seguir la conversación.',
+        ],
+        table: {
+          head: ['Situación', 'Mensaje de ejemplo'],
+          rows: [
+            ['Pregunta por el precio', '"¡Hola, Carlos! El plan mensual cuesta S/ 120. ¿Lo buscas para ti solo o para tu familia? Así te digo qué opción te conviene."'],
+            ['Llega de un anuncio con el texto automático', '"¡Hola! Gracias por escribirnos. ¿Qué te interesó del anuncio: el tratamiento facial o el corporal?"'],
+            ['Escribe fuera de horario', 'El agente de IA responde con tus documentos y deja anotado lo que necesita: "Te confirmo los horarios. Mañana a primera hora un asesor te escribe para reservar."'],
+            ['No responde después de tu primer mensaje', 'Antes de que pasen 24 horas: "¿Te quedó alguna duda del precio o del horario?"'],
+            ['Está listo para comprar', '"¡Perfecto! Te dejo el link de pago. Apenas se confirme, te envío la boleta por aquí."'],
+          ],
+        },
+      },
+      {
+        h2: '¿Cómo repartir los leads entre los vendedores?',
+        paragraphs: [
+          'La forma más simple de repartir leads es con reglas automáticas: por turnos, al vendedor con menos conversaciones abiertas o por un peso que asignas a cada uno. Así nadie elige los mejores leads ni espera a que otro responda.',
+          `En Maya CRM (desde el plan ${ROUTING_PLAN}) cada regla define de dónde viene el lead, como un formulario o el origen del contacto, quiénes lo reciben y cómo. Si le das un tiempo máximo de respuesta y el vendedor no contesta a tiempo, el lead pasa al siguiente vendedor o queda en una bolsa para que lo tome quien esté libre. Cada asignación queda registrada.`,
+        ],
+        table: {
+          head: ['Modo', 'Cómo reparte', 'Conviene si…'],
+          rows: [
+            ['Por turnos', 'Uno a cada vendedor, en orden', 'Todos venden lo mismo y tienen la misma carga'],
+            ['Menos conversaciones abiertas', 'Al vendedor con menos chats pendientes', 'Algunos vendedores cierran más rápido que otros'],
+            ['Por peso', 'Más leads a quien tiene más peso', 'Tienes vendedores a medio tiempo o con más experiencia'],
+          ],
+        },
+      },
+      {
+        h2: '¿Cómo hacer seguimiento a un lead que no responde?',
+        paragraphs: [
+          'Con un seguimiento programado: si el cliente no contesta en un plazo que tú defines, se le envía un mensaje corto y, si sigue sin responder, se avisa al vendedor. Hacerlo a mano depende de la memoria de cada vendedor; hacerlo con una automatización asegura que nadie quede olvidado.',
+          `Las automatizaciones de Maya CRM (desde el plan ${AUTOMATIONS_PLAN}) se activan cuando un contacto lleva cierto número de horas sin responder, cuando llena un formulario o cuando cambia de etapa, y pueden enviar un WhatsApp, un correo o un SMS, esperar, poner etiquetas, asignar un vendedor o crear un recordatorio. Recuerda que, pasadas 24 horas desde el último mensaje del cliente, el WhatsApp debe ir con una plantilla aprobada.`,
+        ],
+      },
+      {
         h2: 'Cómo lo hace Maya CRM',
         table: {
           head: ['Paso', 'Función de Maya CRM'],
@@ -364,6 +777,27 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
             ['Seguimiento', 'Automatizaciones y secuencias de mensajes'],
           ],
         },
+      },
+      {
+        h2: 'Errores comunes al responder leads',
+        items: [
+          'Responder solo "Hola, ¿en qué te ayudo?" a quien ya preguntó algo concreto: el cliente tiene que repetir su pregunta y muchos no lo hacen.',
+          'Mandar el catálogo completo en el primer mensaje en lugar de responder lo que preguntó.',
+          'Dejar los leads de formularios para el final del día porque no llegan al celular del vendedor.',
+          'Tener varias personas respondiendo el mismo chat sin saber quién lo atiende, o ninguna porque cada una cree que lo hace otra.',
+          'No pedir un dato que permita seguir la conversación: el nombre, para cuándo lo necesita o qué presupuesto tiene.',
+          'Dar por perdido a un lead después del primer silencio, sin un solo mensaje de seguimiento.',
+        ],
+      },
+      {
+        h2: 'Checklist semanal de velocidad de respuesta',
+        items: [
+          'Revisa cuántas conversaciones nuevas quedaron sin respuesta al final de cada día.',
+          'Revisa qué vendedor dejó vencer más leads y si su carga era mayor que la del resto.',
+          'Lee diez conversaciones del agente de IA y corrige sus instrucciones donde respondió mal o no supo responder.',
+          'Comprueba que los formularios y anuncios nuevos entran a la bandeja y tienen una regla de reparto.',
+          'Revisa los leads que no respondieron al seguimiento y decide si se cierran o se retoman con una plantilla.',
+        ],
       },
     ],
     faqs: [
@@ -381,8 +815,8 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
     title: 'Cómo crear un agente de IA que venda por WhatsApp',
     description: 'Paso a paso para crear un agente de IA para WhatsApp que responda con tu información, agende citas y pase al vendedor en el momento justo.',
     h1: 'Cómo crear un agente de IA que venda por WhatsApp, paso a paso',
-    answer: 'Un agente de IA para vender por WhatsApp es un asistente que responde a tus clientes las 24 horas con la información real de tu negocio, hace las preguntas para calificar al cliente y lo deja listo para cerrar: agenda una cita, comparte el producto o pasa la conversación a un vendedor. Para que funcione bien necesita instrucciones claras, tus documentos, reglas de cuándo pasar a una persona y pruebas antes de publicarlo.',
-    updated: PUBLISHED,
+    answer: 'Para crear un agente de IA que venda por WhatsApp, define su objetivo, escribe instrucciones claras, súbele tus documentos, fija cuándo pasa a una persona, pruébalo con preguntas reales y publícalo en tu número. Así responde las 24 horas con la información de tu negocio y deja al cliente listo para cerrar.',
+    updated: UPDATED,
     published: PUBLISHED,
     sections: [
       {
@@ -399,12 +833,60 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
         ],
       },
       {
+        h2: '¿Qué instrucciones darle a un agente de IA de ventas?',
+        paragraphs: [
+          'Dale instrucciones que digan quién es, qué vende, cómo habla, qué datos debe conseguir, qué no puede prometer y cuándo debe pasar la conversación a una persona. Cuanto más concretas, menos improvisa. Este es un ejemplo para una clínica estética que puedes adaptar:',
+        ],
+        items: [
+          'Rol: "Eres la asistente de la clínica. Respondes consultas por WhatsApp sobre tratamientos faciales y corporales y agendas la evaluación gratuita."',
+          'Tono: "Habla de tú, con frases cortas y sin tecnicismos. Usa como máximo un emoji por mensaje."',
+          'Datos a pedir: "Antes de agendar, consigue el nombre, el tratamiento que le interesa y el día que prefiere."',
+          'Límites: "No des diagnósticos ni prometas resultados. Si preguntan por un precio que no está en los documentos, di que un asesor lo confirma."',
+          'Derivación: "Pasa la conversación a una persona si el cliente lo pide, si reclama o si quiere pagar un paquete."',
+          'Formato: "Responde en dos o tres frases y termina con una pregunta que lleve al siguiente paso."',
+        ],
+      },
+      {
+        h2: '¿Cuándo debe pasar el agente de IA a un vendedor?',
+        paragraphs: [
+          'El agente debe pasar la conversación a una persona cuando el cliente lo pide, cuando reclama o se molesta, cuando la consulta excede lo que puede resolver y cuando el cliente está listo para cerrar una venta que necesita a un vendedor. Pasar demasiado pronto desperdicia la IA; pasar tarde hace que el cliente que quería comprar se quede hablando con un robot.',
+          'En Maya CRM, al activar la derivación, el agente avisa al cliente que lo comunica con una persona, deja de responder esa conversación y envía un aviso con el motivo a los destinatarios que elijas, por WhatsApp, correo o SMS. Puedes escribir tus propios criterios de derivación además de los básicos. Si el aviso por WhatsApp va a alguien que no le escribió a ese número en las últimas 24 horas, necesita una plantilla aprobada con tres variables: el cliente, el motivo y el enlace a la conversación.',
+        ],
+      },
+      {
+        h2: 'Cómo es una conversación con el agente',
+        table: {
+          head: ['Momento', 'Qué hace el agente', 'Ejemplo'],
+          rows: [
+            ['Saludo', 'Responde al instante y pregunta qué necesita', '"¡Hola! Soy la asistente de la clínica. ¿Qué tratamiento te interesa?"'],
+            ['Consulta', 'Busca la respuesta en tus documentos', '"La limpieza facial cuesta S/ 150 y dura una hora."'],
+            ['Calificación', 'Pide los datos que le indicaste', '"¿Para qué día te gustaría la evaluación?"'],
+            ['Cierre', 'Agenda la cita o comparte el link de pago', '"Listo, te agendé el jueves a las 4 p. m. Te llegará la confirmación."'],
+            ['No sabe', 'Usa el mensaje de respaldo en lugar de inventar', '"No tengo ese dato ahora; un asesor te lo confirma por aquí."'],
+            ['Derivación', 'Avisa al cliente y al vendedor y deja de responder', '"Te comunico con una persona del equipo, en un momento te escriben por acá."'],
+          ],
+        },
+      },
+      {
         h2: 'Errores comunes',
         items: [
           'Instrucciones vagas ("sé amable y vende"): el agente no sabe qué datos pedir ni cuándo parar.',
           'Documentos desactualizados: el agente repetirá el precio viejo.',
           'No definir cuándo pasar a una persona: el cliente que quiere pagar se queda hablando con la IA.',
           'No revisar las primeras conversaciones: los errores se corrigen en las instrucciones, no esperando.',
+        ],
+      },
+      {
+        h2: '¿Cómo saber si el agente de IA está vendiendo bien?',
+        paragraphs: [
+          'Lee sus conversaciones reales y mira tres cosas: si respondió con datos correctos, si consiguió los datos que necesitas y si pasó a una persona en el momento justo. Las cifras sirven para ver tendencias, pero los errores se encuentran leyendo.',
+          'En Maya CRM, la opción Mejorar del agente lee hasta 30 conversaciones reales del periodo que elijas y propone cambios a sus instrucciones; tú decides cuáles aplicar y queda un historial de cada versión.',
+        ],
+        items: [
+          'Cuántas conversaciones terminaron con una cita agendada o un link de pago enviado.',
+          'Cuántas veces usó el mensaje de respaldo porque no encontró la respuesta: cada una es un documento que falta.',
+          'Cuántas derivó a una persona y por qué motivo.',
+          'Qué preguntas se repiten y todavía no están en los documentos.',
         ],
       },
       {
@@ -418,6 +900,24 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
           ],
           note: 'Eliges el modelo de cada agente: Claude, OpenAI, Gemini o DeepSeek. Las respuestas consumen créditos del plan; si se agotan, hay recargas.',
         },
+      },
+      {
+        h2: '¿Cuánto cuesta tener un agente de IA en WhatsApp?',
+        paragraphs: [
+          `En Maya CRM el agente de IA está incluido en todos los planes y sus respuestas consumen los créditos de IA del plan (${PLAN_FACTS.map((p) => `${p.name}: ${p.aiCredits} al mes`).join('; ')}). Si se agotan, puedes comprar una recarga de ${CREDITS_TOPUP}.`,
+          'Aparte están los mensajes de Meta: lo que responde el agente dentro de la ventana de 24 horas cuenta como mensaje de servicio, y cada número tiene 1.000 mensajes de servicio gratis al mes.',
+        ],
+      },
+      {
+        h2: 'Funciones del agente en Maya CRM',
+        items: [
+          'Generar el agente con IA: describes tu negocio, lo que ofreces y lo que el agente debe lograr, y la IA escribe las instrucciones completas para que las revises.',
+          'Probar: conversas con el agente desde el panel antes de conectarlo a tu número.',
+          'Documentos: subes tus archivos y el agente busca en ellos la respuesta de cada pregunta.',
+          'Espera configurable: el agente puede esperar unos segundos para juntar los mensajes seguidos del cliente y responder una sola vez.',
+          'Varios canales: el mismo agente puede responder por WhatsApp, Instagram, Messenger y correo.',
+          'Agenda y tienda: consulta horarios libres en Google Calendar u Outlook, o precio y stock de tu tienda WooCommerce.',
+        ],
       },
     ],
     faqs: [

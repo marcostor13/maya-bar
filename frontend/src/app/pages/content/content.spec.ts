@@ -40,6 +40,33 @@ describe('Páginas de contenido (HU79–HU83)', () => {
     expect(new Set(CONTENT_PAGES.map((p) => p.title)).size).toBe(CONTENT_PAGES.length);
   });
 
+  describe('HU95: respuestas cortas y largas', () => {
+    const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
+    const body = (p: (typeof CONTENT_PAGES)[number]) =>
+      words(
+        p.sections
+          .map((s) => [s.h2, ...(s.paragraphs ?? []), ...(s.items ?? []), ...(s.steps ?? []), ...(s.table?.rows.flat() ?? [])].join(' '))
+          .join(' '),
+      );
+    const minBody: Partial<Record<string, number>> = { guia: 1000, comparativa: 1000, industria: 600 };
+
+    it('C1: la respuesta directa tiene 25–60 palabras (cabe en un fragmento destacado)', () => {
+      for (const p of CONTENT_PAGES) {
+        expect(words(p.answer), p.slug).toBeGreaterThanOrEqual(25);
+        expect(words(p.answer), p.slug).toBeLessThanOrEqual(60);
+      }
+    });
+
+    it('C2/C3: guías, comparativas e industrias tienen cuerpo largo y subtítulos en forma de pregunta', () => {
+      for (const p of CONTENT_PAGES) {
+        const min = minBody[p.kind];
+        if (!min) continue;
+        expect(body(p), p.slug).toBeGreaterThanOrEqual(min);
+        expect(p.sections.filter((s) => s.h2.trim().endsWith('?')).length, p.slug).toBeGreaterThanOrEqual(2);
+      }
+    });
+  });
+
   it('los precios salen del catálogo del backend', () => {
     const crece = CATALOG.plans.find((p) => p.id === 'crece')!;
     expect(PLAN_FACTS.find((p) => p.id === 'crece')).toMatchObject({ usd: crece.prices?.USD?.monthly, pen: crece.prices?.PEN?.monthly });
@@ -210,7 +237,7 @@ describe('Páginas de contenido (HU79–HU83)', () => {
         .map((s) => JSON.parse(s.textContent!))
         .find((x) => x['@type'] === 'TechArticle');
       expect(art.datePublished).toBe('2026-11-28');
-      expect(art.dateModified).toBe('2026-11-28');
+      expect(art.dateModified).toBe('2026-12-03');
     });
   });
 

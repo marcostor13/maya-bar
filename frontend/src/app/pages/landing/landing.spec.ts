@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { LandingComponent } from './landing';
+import { ALT_NAMES, LandingComponent } from './landing';
 import { PLANS, ADDONS, SETUP_PACKAGES } from './landing.data';
 import CATALOG from '../../shared/catalog.generated.json';
 
@@ -110,5 +110,14 @@ describe('Landing: precios (HU56)', () => {
     const crece = CATALOG.plans.find(p => p.id === 'crece')!;
     const features = PLANS.find(x => x.id === 'crece')!.features.join(' ');
     expect(features).toContain(`${crece.limits.aiAgents} agentes de IA`);
+  });
+  it('HU95 C5: la marca declara sus variantes y la FAQ responde "¿Qué es Maya CRM?"', async () => {
+    await render();
+    const ld = [...document.head.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent!));
+    for (const type of ['SoftwareApplication', 'Organization', 'WebSite']) {
+      expect(ld.find((x) => x['@type'] === type)?.alternateName, type).toEqual(ALT_NAMES);
+    }
+    const faq = ld.find((x) => x['@type'] === 'FAQPage');
+    expect(faq.mainEntity[0].name).toBe('¿Qué es Maya CRM?');
   });
 });

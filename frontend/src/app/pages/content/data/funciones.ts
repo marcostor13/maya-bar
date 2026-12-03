@@ -13,7 +13,7 @@ export const FUNCTION_PAGES: ContentPage[] = [
     title: 'CRM para WhatsApp con IA y campañas | Maya CRM',
     description: `CRM para vender por WhatsApp: bandeja para todo el equipo, agentes de IA, campañas y contactos en un solo lugar. Desde ${FROM_PRICE} al mes.`,
     h1: 'CRM para WhatsApp: vende por WhatsApp con todo tu equipo y con IA',
-    answer: `Un CRM para WhatsApp guarda cada conversación de WhatsApp en la ficha del contacto, deja que varios vendedores atiendan el mismo número y permite enviar campañas a segmentos. Maya CRM hace eso y suma formularios, eventos, Instagram, Messenger y agentes de inteligencia artificial que responden solos. Los planes empiezan en ${FROM_PRICE} al mes por equipo, con demo en vivo antes de contratar.`,
+    answer: `Un CRM para WhatsApp guarda cada conversación en la ficha del contacto, deja que varios vendedores atiendan el mismo número y envía campañas a segmentos. Maya CRM suma formularios, eventos, Instagram, Messenger y agentes de IA que responden solos, desde ${FROM_PRICE} al mes por equipo.`,
     updated: UPDATED,
     sections: [
       {
@@ -111,7 +111,7 @@ export const FUNCTION_PAGES: ContentPage[] = [
     title: 'Campañas y envío masivo de WhatsApp con API oficial | Maya CRM',
     description: 'Envía campañas de WhatsApp y email a listas o etiquetas, con plantillas aprobadas por Meta, imagen, video o documento, y sin recargo por mensaje.',
     h1: 'Campañas de WhatsApp y email a tus segmentos',
-    answer: 'Una campaña de WhatsApp es un envío a muchos contactos a la vez usando una plantilla aprobada por Meta. En Maya CRM eliges la lista o la etiqueta, escribes una vez con variables por contacto y la envías por WhatsApp o por email, con imagen, video o documento, y ves el estado de cada envío. Las campañas masivas de WhatsApp están en los planes Crece y Escala.',
+    answer: 'Una campaña de WhatsApp es un envío a muchos contactos a la vez con una plantilla aprobada por Meta. En Maya CRM eliges la lista o etiqueta, escribes una vez con variables, adjuntas imagen, video o documento y ves el estado de cada envío. Está en los planes Crece y Escala.',
     updated: UPDATED,
     sections: [
       {
