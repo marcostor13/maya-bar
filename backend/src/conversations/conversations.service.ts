@@ -2876,8 +2876,10 @@ export class ConversationsService {
           filename: file.name,
         });
       // Las fotos de producto llevan el mensaje en el pie: van antes del texto.
-      for (const file of filesToSend.filter((f) => f.caption !== undefined))
-        await sendFile(file);
+      // Con botones, todo archivo va antes: los botones cierran el mensaje.
+      const filesFirst = (f: (typeof filesToSend)[number]) =>
+        f.caption !== undefined || !!options?.length;
+      for (const file of filesToSend.filter(filesFirst)) await sendFile(file);
 
       // Al derivar siempre se le dice algo al cliente, aunque la IA no escribiera.
       const text = reply || (handoff ? agent.handoffMessage : '');
@@ -2888,7 +2890,7 @@ export class ConversationsService {
           ...(options?.length ? { options } : {}),
         });
       }
-      for (const file of filesToSend.filter((f) => f.caption === undefined))
+      for (const file of filesToSend.filter((f) => !filesFirst(f)))
         await sendFile(file);
 
       // El equipo ve en el hilo cada cita que agendó el agente.
