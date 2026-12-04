@@ -83,12 +83,17 @@ describe('WhatsAppService (Cloud API)', () => {
 
     it('C6: un texto de más de 1024 caracteres va aparte y los botones con cuerpo corto', async () => {
       graph.post.mockResolvedValue({});
-      await service.sendOptions('51999888777', 'x'.repeat(1100), ['Sí', 'No'], config);
+      await service.sendOptions(
+        '51999888777',
+        'x'.repeat(1100),
+        ['Sí', 'No'],
+        config,
+      );
       const [first, second] = sent();
       expect(first.type).toBe('text');
-      expect(
-        (second.interactive as { body: { text: string } }).body.text,
-      ).toBe('Elige una opción 👇');
+      expect((second.interactive as { body: { text: string } }).body.text).toBe(
+        'Elige una opción 👇',
+      );
     });
   });
 

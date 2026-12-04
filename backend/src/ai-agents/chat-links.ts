@@ -30,9 +30,15 @@ export function formatForChat(text: string): string {
  */
 function tablesToLines(text: string): string {
   const isRow = (l: string) => /^\s*\|.*\|\s*$/.test(l);
-  const isSep = (l: string) => /^\s*\|?[\s:|-]+\|?\s*$/.test(l) && l.includes('-');
+  const isSep = (l: string) =>
+    /^\s*\|?[\s:|-]+\|?\s*$/.test(l) && l.includes('-');
   const cells = (l: string) =>
-    l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim()).filter(Boolean);
+    l
+      .trim()
+      .replace(/^\||\|$/g, '')
+      .split('|')
+      .map((c) => c.trim())
+      .filter(Boolean);
   const lines = text.split('\n');
   return lines
     .map((line, i) => {
@@ -80,7 +86,10 @@ export function parseOptionsToken(text: string): {
       if (o && !options.includes(o)) options.push(o);
     }
   return {
-    text: text.replace(re, '').replace(/\n{3,}/g, '\n\n').trim(),
+    text: text
+      .replace(re, '')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim(),
     options: options.slice(0, MAX_CHAT_OPTIONS),
   };
 }

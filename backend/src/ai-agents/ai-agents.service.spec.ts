@@ -293,7 +293,11 @@ describe('AiAgentsService', () => {
           channel: 'whatsapp',
         });
         expect(result.reply).toBe('¿Qué curso le interesa?');
-        expect(result.options).toEqual(['Matemática', 'Comunicación', 'Los dos']);
+        expect(result.options).toEqual([
+          'Matemática',
+          'Comunicación',
+          'Los dos',
+        ]);
         const system = mockAi.chatMessages.mock.calls[0][0][0].content;
         expect(system).toContain('FORMATO DE WHATSAPP');
         expect(system).toContain('[[OPCIONES:');
@@ -317,9 +321,9 @@ describe('AiAgentsService', () => {
         await service.generateAnswer(makeAgent(), 'hola');
         const system = mockAi.chatMessages.mock.calls[0][0][0].content;
         expect(system).toMatch(/Fecha de hoy: .+ de 20\d\d\./);
-        expect(todayLabel('America/Lima', new Date('2026-12-03T15:00:00Z'))).toBe(
-          'jueves, 3 de diciembre de 2026',
-        );
+        expect(
+          todayLabel('America/Lima', new Date('2026-12-03T15:00:00Z')),
+        ).toBe('jueves, 3 de diciembre de 2026');
       });
 
       it('C3: una tabla Markdown llega como líneas legibles', async () => {
