@@ -17,6 +17,9 @@ export interface Coupon {
   currency?: 'PEN' | 'USD';
   plans: string[];
   periods: string[];
+  /** HU100: el plan (por defecto) o la implementación. */
+  appliesTo?: 'plan' | 'setup';
+  setups?: string[];
   duration: 'once' | 'months' | 'forever';
   durationMonths?: number;
   maxUses?: number;
@@ -34,6 +37,8 @@ interface CouponForm {
   currency: 'PEN' | 'USD';
   plans: string[];
   periods: string[];
+  appliesTo: 'plan' | 'setup';
+  setups: string[];
   duration: 'once' | 'months' | 'forever';
   durationMonths: number;
   maxUses: number | null;
@@ -41,8 +46,19 @@ interface CouponForm {
 }
 
 const EMPTY: CouponForm = {
-  code: '', label: '', type: 'percent', value: 10, currency: 'PEN', plans: [], periods: [],
-  duration: 'once', durationMonths: 3, maxUses: null, validUntil: '',
+  code: '',
+  label: '',
+  type: 'percent',
+  value: 10,
+  currency: 'PEN',
+  plans: [],
+  periods: [],
+  appliesTo: 'plan',
+  setups: [],
+  duration: 'once',
+  durationMonths: 3,
+  maxUses: null,
+  validUntil: '',
 };
 
 /** Cupones (HU54) desde el panel del superadmin (HU57). */
@@ -94,11 +110,31 @@ const EMPTY: CouponForm = {
           <button type="button" class="btn btn-primary" [disabled]="saving()" (click)="save()">Guardar</button>
         </ng-container>
         <div class="card block grid">
-          <div><label for="c-code">Código</label>
-            <input id="c-code" class="input" name="code" [(ngModel)]="f.code" [disabled]="!!f._id" maxlength="30" placeholder="LANZAMIENTO" /></div>
-          <div><label for="c-label">Nombre interno</label>
-            <input id="c-label" class="input" name="label" [(ngModel)]="f.label" maxlength="120" /></div>
-          <div><label for="c-type">Tipo</label>
+          <div>
+            <label for="c-code">Código</label>
+            <input
+              id="c-code"
+              class="input"
+              name="code"
+              [(ngModel)]="f.code"
+              [disabled]="!!f._id"
+              maxlength="30"
+              placeholder="LANZAMIENTO"
+            />
+          </div>
+          <div>
+            <label for="c-label">Nombre interno</label>
+            <input id="c-label" class="input" name="label" [(ngModel)]="f.label" maxlength="120" />
+          </div>
+          <div>
+            <label for="c-applies">Aplica a</label>
+            <select id="c-applies" class="select" name="appliesTo" [(ngModel)]="f.appliesTo">
+              <option value="plan">El plan</option>
+              <option value="setup">La implementación</option>
+            </select>
+          </div>
+          <div>
+            <label for="c-type">Tipo</label>
             <select id="c-type" class="select" name="type" [(ngModel)]="f.type">
               <option value="percent">Porcentaje</option><option value="fixed">Monto fijo</option>
             </select></div>
@@ -108,13 +144,28 @@ const EMPTY: CouponForm = {
             <div><label for="c-cur">Moneda</label>
               <select id="c-cur" class="select" name="currency" [(ngModel)]="f.currency"><option value="PEN">Soles</option><option value="USD">Dólares</option></select></div>
           }
-          <div><label for="c-dur">Duración</label>
-            <select id="c-dur" class="select" name="duration" [(ngModel)]="f.duration">
-              <option value="once">Primer periodo</option><option value="months">Varios meses</option><option value="forever">De por vida</option>
-            </select></div>
-          @if (f.duration === 'months') {
-            <div><label for="c-months">Meses</label>
-              <input id="c-months" class="input" type="number" min="1" name="months" [(ngModel)]="f.durationMonths" /></div>
+          @if (f.appliesTo === 'plan') {
+            <div>
+              <label for="c-dur">Duración</label>
+              <select id="c-dur" class="select" name="duration" [(ngModel)]="f.duration">
+                <option value="once">Primer periodo</option>
+                <option value="months">Varios meses</option>
+                <option value="forever">De por vida</option>
+              </select>
+            </div>
+          }
+          @if (f.appliesTo === 'plan' && f.duration === 'months') {
+            <div>
+              <label for="c-months">Meses</label>
+              <input
+                id="c-months"
+                class="input"
+                type="number"
+                min="1"
+                name="months"
+                [(ngModel)]="f.durationMonths"
+              />
+            </div>
           }
           <div><label for="c-max">Usos máximos (vacío = sin tope)</label>
             <input id="c-max" class="input" type="number" min="1" name="max" [(ngModel)]="f.maxUses" /></div>
@@ -122,7 +173,23 @@ const EMPTY: CouponForm = {
             <input id="c-until" class="input" type="date" name="until" [(ngModel)]="f.validUntil" /></div>
         </div>
         <div class="card block">
-          <fieldset><legend>Planes (ninguno = todos)</legend>
+          @if (f.appliesTo === 'setup') {
+            <fieldset data-testid="setups">
+              <legend>Paquetes de implementación (ninguno = todos)</legend>
+              @for (p of setupIds; track p.id) {
+                <label class="check"
+                  ><input
+                    type="checkbox"
+                    [checked]="f.setups.includes(p.id)"
+                    (change)="toggleIn(f.setups, p.id)"
+                  />
+                  {{ p.name }}</label
+                >
+              }
+            </fieldset>
+          }
+          <fieldset>
+            <legend>Planes (ninguno = todos)</legend>
             @for (p of planIds; track p) {
               <label class="check"><input type="checkbox" [checked]="f.plans.includes(p)" (change)="toggleIn(f.plans, p)" /> {{ planName(p) }}</label>
             }
@@ -160,6 +227,10 @@ export class CouponsAdminComponent implements OnInit {
   readonly periodLabel = PERIOD_LABEL;
   readonly planIds = ['inicia', 'crece', 'escala'];
   readonly periodIds = ['monthly', 'quarterly', 'annual'];
+  readonly setupIds = [
+    { id: 'puesta', name: 'Puesta en marcha' },
+    { id: 'pro', name: 'Implementación Pro' },
+  ];
 
   coupons = signal<Coupon[]>([]);
   loading = signal(true);
@@ -177,11 +248,24 @@ export class CouponsAdminComponent implements OnInit {
   }
 
   durationLabel(c: Coupon) {
-    return c.duration === 'forever' ? 'De por vida' : c.duration === 'months' ? `${c.durationMonths ?? 1} meses` : 'Primer periodo';
+    if (c.appliesTo === 'setup') return 'Una vez';
+    return c.duration === 'forever'
+      ? 'De por vida'
+      : c.duration === 'months'
+        ? `${c.durationMonths ?? 1} meses`
+        : 'Primer periodo';
   }
   scope(c: Coupon) {
-    const plans = c.plans?.length ? c.plans.map(p => planName(p)).join(', ') : 'Todos los planes';
-    const periods = c.periods?.length ? ' · ' + c.periods.map(p => PERIOD_LABEL[p]).join(', ') : '';
+    if (c.appliesTo === 'setup') {
+      const names = c.setups?.length
+        ? c.setups.map((s) => this.setupIds.find((x) => x.id === s)?.name ?? s).join(', ')
+        : 'todos los paquetes';
+      return `Implementación: ${names}`;
+    }
+    const plans = c.plans?.length ? c.plans.map((p) => planName(p)).join(', ') : 'Todos los planes';
+    const periods = c.periods?.length
+      ? ' · ' + c.periods.map((p) => PERIOD_LABEL[p]).join(', ')
+      : '';
     return plans + periods;
   }
 
@@ -193,13 +277,26 @@ export class CouponsAdminComponent implements OnInit {
   private openForm(f: CouponForm) { this.initial = JSON.stringify(f); this.form.set(f); }
   isDirty() { return JSON.stringify(this.form()) !== this.initial; }
 
-  openNew() { this.openForm({ ...EMPTY, plans: [], periods: [] }); }
+  openNew() {
+    this.openForm({ ...EMPTY, plans: [], periods: [], setups: [] });
+  }
 
   openEdit(c: Coupon) {
     this.openForm({
-      _id: c._id, code: c.code, label: c.label ?? '', type: c.type, value: c.value, currency: c.currency ?? 'PEN',
-      plans: [...(c.plans ?? [])], periods: [...(c.periods ?? [])], duration: c.duration,
-      durationMonths: c.durationMonths ?? 3, maxUses: c.maxUses ?? null, validUntil: c.validUntil ? c.validUntil.slice(0, 10) : '',
+      _id: c._id,
+      code: c.code,
+      label: c.label ?? '',
+      type: c.type,
+      value: c.value,
+      currency: c.currency ?? 'PEN',
+      plans: [...(c.plans ?? [])],
+      periods: [...(c.periods ?? [])],
+      duration: c.duration,
+      appliesTo: c.appliesTo ?? 'plan',
+      setups: [...(c.setups ?? [])],
+      durationMonths: c.durationMonths ?? 3,
+      maxUses: c.maxUses ?? null,
+      validUntil: c.validUntil ? c.validUntil.slice(0, 10) : '',
     });
   }
 
@@ -209,10 +306,19 @@ export class CouponsAdminComponent implements OnInit {
     if (!f._id && !/^[A-Za-z0-9_-]{3,30}$/.test(f.code)) { this.toast.error('El código usa de 3 a 30 letras, números, - o _'); return; }
     if (!(Number(f.value) > 0)) { this.toast.error('Indica el descuento'); return; }
     const body: Record<string, unknown> = {
-      type: f.type, value: Number(f.value), duration: f.duration, plans: f.plans, periods: f.periods,
+      type: f.type,
+      value: Number(f.value),
+      plans: f.plans,
+      periods: f.periods,
+      appliesTo: f.appliesTo,
+      // Un cupón de implementación se aplica una vez (HU100).
+      duration: f.appliesTo === 'setup' ? 'once' : f.duration,
+      setups: f.appliesTo === 'setup' ? f.setups : [],
       ...(f.label ? { label: f.label } : {}),
       ...(f.type === 'fixed' ? { currency: f.currency } : {}),
-      ...(f.duration === 'months' ? { durationMonths: Number(f.durationMonths) } : {}),
+      ...(f.appliesTo === 'plan' && f.duration === 'months'
+        ? { durationMonths: Number(f.durationMonths) }
+        : {}),
       ...(f.maxUses ? { maxUses: Number(f.maxUses) } : {}),
       ...(f.validUntil ? { validUntil: new Date(`${f.validUntil}T23:59:59`).toISOString() } : {}),
     };

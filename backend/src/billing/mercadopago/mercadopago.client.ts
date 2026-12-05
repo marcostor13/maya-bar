@@ -43,6 +43,8 @@ export interface MpPreapproval {
     frequency_type: 'months' | 'days';
     transaction_amount: number;
     currency_id: string;
+    /** Primer cobro (ISO); por defecto, al autorizar (HU98). */
+    start_date?: string;
   };
 }
 

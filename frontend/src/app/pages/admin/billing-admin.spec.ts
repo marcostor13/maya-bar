@@ -138,6 +138,57 @@ describe('Panel de suscripciones (HU57)', () => {
     http.expectOne(`${API}/coupons`).flush([]);
   });
 
+  it('HU100: crea un cupón de implementación (una vez, con sus paquetes) y la tabla lo muestra', async () => {
+    await setup();
+    const f = TestBed.createComponent(CouponsAdminComponent);
+    f.detectChanges();
+    http.expectOne(`${API}/coupons`).flush([]);
+    const c = f.componentInstance;
+    c.openNew();
+    const form = c.form()!;
+    form.code = 'verano';
+    form.type = 'fixed';
+    form.value = 100;
+    form.appliesTo = 'setup';
+    form.duration = 'forever';
+    form.setups.push('puesta');
+    f.detectChanges();
+    expect((f.nativeElement as HTMLElement).querySelector('[data-testid="setups"]')).not.toBeNull();
+    expect((f.nativeElement as HTMLElement).querySelector('#c-dur')).toBeNull();
+    c.save();
+    const req = http.expectOne((r) => r.method === 'POST' && r.url === `${API}/coupons`);
+    expect(req.request.body).toMatchObject({
+      code: 'VERANO',
+      appliesTo: 'setup',
+      setups: ['puesta'],
+      duration: 'once',
+      currency: 'PEN',
+    });
+    req.flush({});
+    http
+      .expectOne(`${API}/coupons`)
+      .flush([
+        {
+          _id: 'c2',
+          code: 'VERANO',
+          type: 'fixed',
+          value: 100,
+          currency: 'PEN',
+          plans: [],
+          periods: [],
+          appliesTo: 'setup',
+          setups: ['puesta'],
+          duration: 'once',
+          used: 0,
+          active: true,
+        },
+      ]);
+    f.detectChanges();
+    const row = (f.nativeElement as HTMLElement).querySelector('[data-coupon="VERANO"]')!;
+    expect(row.textContent).toContain('Implementación: Puesta en marcha');
+    expect(row.textContent).toContain('Una vez');
+  });
+
   it('reintenta un comprobante con error', async () => {
     await setup();
     const f = TestBed.createComponent(BillingQueuesComponent);

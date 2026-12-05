@@ -79,6 +79,8 @@ describe('Alta automática tras el pago (HU47)', () => {
 
   beforeAll(async () => {
     process.env.MP_ACCESS_TOKEN = 'TEST-token';
+    // Mecánica de cobro previa a HU98: alta pública sin implementación obligatoria.
+    process.env.CHECKOUT_SETUP_REQUIRED = 'false';
     app = await createApp();
     const mp = app.get(MercadoPagoClient);
     jest
@@ -92,6 +94,7 @@ describe('Alta automática tras el pago (HU47)', () => {
   });
   afterAll(async () => {
     delete process.env.MP_ACCESS_TOKEN;
+    delete process.env.CHECKOUT_SETUP_REQUIRED;
     await app.close();
   });
 

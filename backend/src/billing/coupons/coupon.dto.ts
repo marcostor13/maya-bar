@@ -46,6 +46,17 @@ export class CouponDto {
   @IsIn(['monthly', 'quarterly', 'annual'], { each: true })
   periods?: string[];
 
+  /** HU100: el plan (por defecto) o la implementación. */
+  @IsOptional()
+  @IsIn(['plan', 'setup'])
+  appliesTo?: 'plan' | 'setup';
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(2)
+  @IsIn(['puesta', 'pro'], { each: true })
+  setups?: string[];
+
   @IsIn(['once', 'months', 'forever'])
   duration: 'once' | 'months' | 'forever';
 

@@ -25,6 +25,7 @@ import { discountAmount } from './coupons/coupon-math';
 import { CreateCheckoutDto, PERIOD_ALIASES } from './dto/checkout.dto';
 import { docNumberError } from './dto/billing-info.dto';
 import {
+  addMonths,
   IGV_RATE,
   PLANS,
   priceFor,
@@ -105,6 +106,10 @@ export interface CheckoutContext {
   renewal?: boolean;
   /** Implementación contratada (HU55). */
   setupId?: SetupId;
+  /** Alta pública (HU98): en mensual, hoy solo la implementación. */
+  setupFirst?: boolean;
+  /** Cupón de la implementación (HU100). */
+  setupCoupon?: SetupCoupon;
   /** Id público ya elegido (para poder liberar el cupo si algo falla). */
   publicId?: string;
 }
@@ -120,6 +125,9 @@ export const SETUP_REF_SUFFIX = ':setup';
  * de Mercado Pago; el estado solo avanza por el webhook o la conciliación
  * (HU45), nunca por la URL de vuelta.
  */
+/** Lo que `withSetup` necesita de un cupón de implementación (HU100). */
+export type SetupCoupon = Pick<Coupon, 'code' | 'type' | 'value'>;
+
 export type PaidHandler = (session: CheckoutSession) => Promise<void>;
 
 @Injectable()
@@ -167,28 +175,83 @@ export class CheckoutService implements OnModuleInit {
     coupon?: string,
     setup?: string,
   ) {
-    const q = await this.withAddons(
-      await this.quoteWithCoupon(plan, period, currency, coupon),
-      tenantId,
+    const setupId = isSetupId(setup) ? setup : undefined;
+    const { q: priced, setupCoupon } = await this.applyCoupon(
+      this.quote(plan, period, currency),
+      coupon,
+      setupId,
     );
-    return isSetupId(setup) ? this.withSetup(q, setup) : q;
+    const q = await this.withAddons(priced, tenantId);
+    return setupId ? this.withSetup(q, setupId, { coupon: setupCoupon }) : q;
+  }
+
+  /**
+   * Cupón de la cotización (HU54): descuenta el plan; si es de implementación
+   * (HU100) se devuelve aparte para `withSetup` y el plan queda igual.
+   */
+  private async applyCoupon(
+    q: Quote,
+    coupon: string | undefined,
+    setupId?: SetupId,
+  ): Promise<{ q: Quote; setupCoupon?: SetupCoupon }> {
+    if (!coupon?.trim() || !this.coupons) return { q };
+    const c = await this.coupons.check(
+      coupon,
+      q.plan,
+      q.period,
+      q.currency,
+      setupId,
+    );
+    return c.appliesTo === 'setup'
+      ? { q, setupCoupon: c }
+      : { q: this.withCoupon(q, c) };
   }
 
   /**
    * Suma la implementación (HU55): en anual se descuenta hasta el 10 % del
    * precio de lista del año. No cambia el monto del plan (que se repite).
    */
-  withSetup(q: Quote, id: SetupId): Quote {
+  withSetup(
+    q: Quote,
+    id: SetupId,
+    opts: { first?: boolean; coupon?: SetupCoupon } = {},
+  ): Quote {
     const planList = q.listSubtotal ?? q.subtotal - (q.addonsSubtotal ?? 0);
     const sq = setupQuote(id, q.period, q.currency, planList);
-    const igv = q.currency === 'PEN' ? round2(sq.subtotal * IGV_RATE) : 0;
+    // Cupón de implementación (HU100): sobre lo que queda tras el descuento anual.
+    const couponDiscount = opts.coupon
+      ? discountAmount(opts.coupon, sq.subtotal)
+      : 0;
+    const subtotal = round2(sq.subtotal - couponDiscount);
+    const igv = q.currency === 'PEN' ? round2(subtotal * IGV_RATE) : 0;
+    // Alta mensual pública (HU98): hoy solo la implementación; el plan, al mes.
+    const first = !!opts.first && q.mode === 'subscription';
     const setup: CheckoutSetup = {
       ...sq,
+      discount: round2(sq.discount + couponDiscount),
+      subtotal,
       igv,
-      total: round2(sq.subtotal + igv),
-      ...(q.mode === 'subscription' ? { separate: true } : {}),
+      total: round2(subtotal + igv),
+      ...(opts.coupon && couponDiscount
+        ? { couponDiscount, couponCode: opts.coupon.code }
+        : {}),
+      ...(q.mode === 'subscription'
+        ? first
+          ? { first: true }
+          : { separate: true }
+        : {}),
     };
-    return { ...q, setup, dueToday: round2(q.total + setup.total) };
+    // HU100: en mensual la implementación es un pago aparte (o el que da de
+    // alta la cuenta) y Mercado Pago no cobra 0. Se avisa ya en la cotización.
+    if (q.mode === 'subscription' && setup.total <= 0)
+      throw new BadRequestException(
+        'En mensual la implementación no puede quedar en 0',
+      );
+    return {
+      ...q,
+      setup,
+      dueToday: first ? setup.total : round2(q.total + setup.total),
+    };
   }
 
   onModuleInit() {
@@ -308,13 +371,31 @@ export class CheckoutService implements OnModuleInit {
     currency: string,
     coupon?: string,
     setup?: string,
+    opts: { public?: boolean } = {},
   ): Promise<Quote> {
-    let q = this.quote(plan, period, currency);
-    if (coupon?.trim() && this.coupons) {
-      const c = await this.coupons.check(coupon, q.plan, q.period, q.currency);
-      q = this.withCoupon(q, c);
-    }
-    return isSetupId(setup) ? this.withSetup(q, setup) : q;
+    // Alta pública (HU98): la implementación es obligatoria; por defecto, la Puesta.
+    const required = !!opts.public && this.setupRequired();
+    const setupId: SetupId | undefined = isSetupId(setup)
+      ? setup
+      : required
+        ? 'puesta'
+        : undefined;
+    const { q, setupCoupon } = await this.applyCoupon(
+      this.quote(plan, period, currency),
+      coupon,
+      setupId,
+    );
+    return setupId
+      ? this.withSetup(q, setupId, { first: required, coupon: setupCoupon })
+      : q;
+  }
+
+  /**
+   * HU98: implementación obligatoria en el alta pública. Se apaga con
+   * `CHECKOUT_SETUP_REQUIRED=false` (vuelve al flujo opcional de HU55).
+   */
+  private setupRequired(): boolean {
+    return this.config.get<string>('CHECKOUT_SETUP_REQUIRED') !== 'false';
   }
 
   private frontendUrl(): string {
@@ -338,8 +419,13 @@ export class CheckoutService implements OnModuleInit {
         'El pago en línea aún no está disponible. Escríbenos y te ayudamos.',
       );
 
+    // Alta pública (HU98, sin empresa): la implementación es obligatoria.
+    const isPublic = !ctx.tenantId && !ctx.renewal && this.setupRequired();
+    if (isPublic && !dto.setup)
+      throw new BadRequestException('Elige un paquete de implementación');
     // La implementación va con la primera compra, no con las renovaciones (HU55).
-    if (dto.setup && !ctx.renewal) ctx = { ...ctx, setupId: dto.setup };
+    if (dto.setup && !ctx.renewal)
+      ctx = { ...ctx, setupId: dto.setup, setupFirst: isPublic };
     let q = this.quote(dto.plan, dto.period, dto.currency);
     if (!dto.coupon?.trim() || !this.coupons)
       return this.open(
@@ -354,19 +440,28 @@ export class CheckoutService implements OnModuleInit {
       q.plan,
       q.period,
       q.currency,
+      ctx.setupId,
     );
-    q = await this.withAddons(this.withCoupon(q, c), ctx.tenantId);
+    // HU100: un cupón de implementación no toca el plan.
+    const forSetup = c.appliesTo === 'setup';
+    q = await this.withAddons(
+      forSetup ? q : this.withCoupon(q, c),
+      ctx.tenantId,
+    );
     const publicId = randomBytes(18).toString('base64url');
     try {
       return await this.open(q, dto.buyer, dto.billing, {
         ...ctx,
         publicId,
+        ...(forSetup ? { setupCoupon: c } : {}),
         coupon: {
           code: c.code,
           type: c.type,
           value: c.value,
-          discount: q.discount!,
-          listSubtotal: q.listSubtotal!,
+          // Cupón de implementación: el descuento real se anota al abrir.
+          discount: forSetup ? 0 : q.discount!,
+          listSubtotal: forSetup ? q.subtotal : q.listSubtotal!,
+          ...(forSetup ? { appliesTo: 'setup' as const } : {}),
           duration: c.duration,
           ...(c.durationMonths ? { durationMonths: c.durationMonths } : {}),
           ...(c.plans?.length ? { plans: c.plans } : {}),
@@ -508,7 +603,18 @@ export class CheckoutService implements OnModuleInit {
     ctx: CheckoutContext,
   ) {
     // La implementación (HU55) va siempre con su cálculo final sobre el plan.
-    if (ctx.setupId && !q.setup) q = this.withSetup(q, ctx.setupId);
+    if (ctx.setupId && !q.setup)
+      q = this.withSetup(q, ctx.setupId, {
+        first: ctx.setupFirst,
+        coupon: ctx.setupCoupon,
+      });
+    if (ctx.coupon?.appliesTo === 'setup')
+      ctx = {
+        ...ctx,
+        coupon: { ...ctx.coupon, discount: q.setup?.couponDiscount ?? 0 },
+      };
+    // HU98: la suscripción empieza a cobrar al mes; la fecha se fija hoy.
+    const planStartsAt = q.setup?.first ? addMonths(new Date(), 1) : undefined;
     const publicId = ctx.publicId ?? randomBytes(18).toString('base64url');
     const dto = { buyer, billing };
     const email = dto.buyer.email.trim().toLowerCase();
@@ -545,6 +651,7 @@ export class CheckoutService implements OnModuleInit {
       ...(ctx.coupon ? { coupon: ctx.coupon } : {}),
       ...(ctx.renewal ? { renewal: true } : {}),
       ...(q.setup ? { setup: q.setup } : {}),
+      ...(planStartsAt ? { planStartsAt } : {}),
     });
 
     const back = `${this.frontendUrl()}/checkout/resultado?session=${publicId}`;
@@ -577,14 +684,18 @@ export class CheckoutService implements OnModuleInit {
               frequency_type: 'months',
               transaction_amount: q.total,
               currency_id: q.currency,
+              ...(planStartsAt
+                ? { start_date: planStartsAt.toISOString() }
+                : {}),
             },
           },
           `checkout-${publicId}`,
         );
         session.mpPreapprovalId = pre.id;
         session.redirectUrl = pre.init_point;
-        // Mensual: la implementación es un pago único aparte (HU55), que se
-        // ofrece en la pantalla de resultado y en el correo de bienvenida.
+        // Mensual desde la cuenta: la implementación es un pago único aparte
+        // (HU55), que se ofrece en la pantalla de resultado y en el correo.
+        // Alta pública (HU98): se paga primero y la suscripción se autoriza después.
         if (q.setup) {
           const sp = await this.mp.createPreference(
             {
@@ -613,6 +724,10 @@ export class CheckoutService implements OnModuleInit {
             redirectUrl: sp.init_point,
           };
           session.markModified('setup');
+          if (q.setup.first) {
+            session.subscriptionUrl = pre.init_point;
+            session.redirectUrl = sp.init_point;
+          }
         }
       } else {
         const pref = await this.mp.createPreference(
@@ -625,8 +740,9 @@ export class CheckoutService implements OnModuleInit {
                 unit_price: q.total,
                 currency_id: q.currency,
               },
-              // Pago único: la implementación va en la misma preferencia (HU55).
-              ...(q.setup
+              // Pago único: la implementación va en la misma preferencia (HU55);
+              // descontada entera con un cupón (HU100), no se manda en 0.
+              ...(q.setup && q.setup.total > 0
                 ? [
                     {
                       id: `setup-${q.setup.id}`,
@@ -714,6 +830,21 @@ export class CheckoutService implements OnModuleInit {
               (s.status === 'paid' || s.status === 'fulfilled')
                 ? { redirectUrl: s.setup.redirectUrl }
                 : {}),
+              ...(s.setup.first ? { first: true } : {}),
+            },
+          }
+        : {}),
+      // HU98: tras pagar la implementación se autoriza la suscripción.
+      ...(s.planStartsAt
+        ? {
+            subscription: {
+              startsAt: s.planStartsAt,
+              authorized: !!s.subscriptionAuthorizedAt,
+              ...(!s.subscriptionAuthorizedAt &&
+              s.subscriptionUrl &&
+              (s.status === 'paid' || s.status === 'fulfilled')
+                ? { redirectUrl: s.subscriptionUrl }
+                : {}),
             },
           }
         : {}),
@@ -733,6 +864,9 @@ export class CheckoutService implements OnModuleInit {
     if (!filter) return;
     const session = await this.sessions.findOne(filter).exec();
     if (!session) return;
+    // Alta mensual pública (HU98): la compra es el pago de la implementación
+    // (`onSetupPayment`); los cobros de la suscripción los lleva HU51.
+    if (session.setup?.first) return;
     // Pago único con implementación: queda pagada en el mismo cobro. Va antes
     // del alta para que un alta fallida (la retoma el cron) no pierda la tarea.
     const setupWithPlan =
@@ -762,27 +896,46 @@ export class CheckoutService implements OnModuleInit {
 
   /** Pago aparte de la implementación (mensual, HU55). */
   private async onSetupPayment(payment: Payment) {
-    if (payment.status !== 'approved') return;
     const publicId = payment.externalReference!.slice(
       0,
       -SETUP_REF_SUFFIX.length,
     );
-    const s = await this.sessions
-      .findOne({ publicId })
-      .select('setup currency')
-      .lean()
-      .exec();
-    if (
-      !s?.setup?.separate ||
-      payment.currency !== s.currency ||
-      Math.abs(payment.amount - s.setup.total) > 0.01
-    ) {
+    const s = await this.sessions.findOne({ publicId }).exec();
+    const matches =
+      !!s?.setup &&
+      payment.currency === s.currency &&
+      Math.abs(payment.amount - s.setup.total) <= 0.01;
+    if (s?.setup?.first && matches) return this.onFirstSetupPayment(s, payment);
+    if (payment.status !== 'approved') return;
+    if (!s?.setup?.separate || !matches) {
       this.logger.warn(
         `Pago de implementación ${payment.providerPaymentId} no cuadra con ${publicId}: ${payment.amount} ${payment.currency}`,
       );
       return;
     }
     await this.markSetupPaid(publicId, payment.providerPaymentId);
+  }
+
+  /**
+   * Alta mensual pública (HU98): el pago de la implementación es la compra.
+   * Aprobado → implementación pagada y alta de la cuenta (HU47).
+   */
+  private async onFirstSetupPayment(
+    session: CheckoutSession,
+    payment: Payment,
+  ) {
+    if (session.status === 'fulfilled') return;
+    session.paymentId = payment.providerPaymentId;
+    session.paymentMethod = paymentMethodOf(payment);
+    if (payment.status === 'approved') session.status = 'paid';
+    else if (payment.status === 'pending' && session.status !== 'paid')
+      session.status = 'awaiting_payment';
+    else if (payment.status === 'rejected' && session.status !== 'paid')
+      session.status = 'rejected';
+    await session.save();
+    if (session.status !== 'paid') return;
+    await this.markSetupPaid(session.publicId, payment.providerPaymentId);
+    for (const h of this.paidHandlers) await h(session);
   }
 
   /** Marca la implementación pagada una sola vez y avisa (tarea de onboarding). */
@@ -831,10 +984,15 @@ export class CheckoutService implements OnModuleInit {
       .findOne({ publicId: pre.external_reference })
       .exec();
     if (!session) return;
-    if (!session.mpPreapprovalId) {
-      session.mpPreapprovalId = pre.id;
-      await session.save();
-    }
+    if (!session.mpPreapprovalId) session.mpPreapprovalId = pre.id;
+    // HU98: la suscripción del alta quedó autorizada (ya no se ofrece el enlace).
+    if (
+      pre.status === 'authorized' &&
+      session.planStartsAt &&
+      !session.subscriptionAuthorizedAt
+    )
+      session.subscriptionAuthorizedAt = new Date();
+    if (session.isModified()) await session.save();
   }
 
   findByPublicId(publicId: string) {

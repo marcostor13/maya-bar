@@ -175,7 +175,11 @@ export class AccountProvisioningService implements OnModuleInit {
         currency: s.currency,
         amount: s.subtotal,
         mpPreapprovalId: s.mpPreapprovalId,
-        ...(s.coupon ? { coupon: s.coupon } : {}),
+        ...(s.planStartsAt ? { periodEnd: s.planStartsAt } : {}),
+        // Un cupón de implementación (HU100) no deja precio pactado en el plan.
+        ...(s.coupon && s.coupon.appliesTo !== 'setup'
+          ? { coupon: s.coupon }
+          : {}),
         ...(s.renewal ? { renewal: true } : {}),
       });
       // Pago aprobado de una reserva de cupón ya liberada (HU54): vuelve a contar, una vez.
@@ -261,9 +265,12 @@ export class AccountProvisioningService implements OnModuleInit {
     return {
       planName: PLANS[s.plan].name,
       period: s.period,
-      amount: setupWithPlan
-        ? Math.round((s.total + s.setup!.total) * 100) / 100
-        : s.total,
+      // HU98: en el alta mensual pública hoy se pagó solo la implementación.
+      amount: s.setup?.first
+        ? s.setup.total
+        : setupWithPlan
+          ? Math.round((s.total + s.setup!.total) * 100) / 100
+          : s.total,
       currency: s.currency,
       nextDate: t?.subscription?.currentPeriodEnd,
       ...(s.setup
@@ -273,6 +280,15 @@ export class AccountProvisioningService implements OnModuleInit {
               ...(s.setup.separate && !s.setup.paidAt && s.setup.redirectUrl
                 ? { payUrl: s.setup.redirectUrl }
                 : {}),
+            },
+          }
+        : {}),
+      ...(s.planStartsAt && s.subscriptionUrl && !s.subscriptionAuthorizedAt
+        ? {
+            subscription: {
+              url: s.subscriptionUrl,
+              startsAt: s.planStartsAt,
+              amount: s.total,
             },
           }
         : {}),

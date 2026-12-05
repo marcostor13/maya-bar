@@ -106,6 +106,8 @@ export interface PlanInfo {
   purchase?: boolean;
   /** Implementación (HU55); `payUrl` si falta pagarla aparte (mensual). */
   setup?: { name: string; payUrl?: string };
+  /** HU98: suscripción del plan por autorizar (primer cobro en `startsAt`). */
+  subscription?: { url: string; startsAt: Date; amount: number };
 }
 
 const planRows = (p: PlanInfo): [string, string][] => [
@@ -137,6 +139,11 @@ export const T = {
                 `Incluye tu <b>${esc(p.setup.name)}</b>: te escribimos para agendar la primera sesión.`,
               ]
             : []),
+        ...(p.subscription
+          ? [
+              `Último paso: activa el cobro mensual de tu plan (${esc(money(p.subscription.amount, p.currency))}). El primer cobro es el ${esc(longDate(p.subscription.startsAt))}: <a href="${esc(p.subscription.url)}">actívalo aquí</a>.`,
+            ]
+          : []),
       ],
       rows: planRows(p),
       cta: { label: 'Crear mi contraseña y entrar', url: p.accessUrl },

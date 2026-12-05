@@ -149,6 +149,8 @@ export class TenantsService {
       currency: Currency;
       amount: number;
       mpPreapprovalId?: string;
+      /** Fin del periodo pagado, si no es el periodo normal (HU98). */
+      periodEnd?: Date;
       /** Cupón con el que se compró (HU54): queda como precio pactado. */
       /** Renovación del mismo plan (HU48): conserva el descuento pactado. */
       renewal?: boolean;
@@ -185,7 +187,9 @@ export class TenantsService {
           prevEnd.getTime() > now.getTime() - 31 * 86400_000))
         ? prevEnd
         : now;
-    const from = addMonths(base, PERIOD_MONTHS[p.period]);
+    // Alta mensual con implementación (HU98): el periodo llega al primer
+    // cobro de la suscripción, no a un mes desde el pago.
+    const from = p.periodEnd ?? addMonths(base, PERIOD_MONTHS[p.period]);
     const current = isPlanId(tenant.plan) ? tenant.plan : undefined;
     // N meses cuentan desde que empieza el periodo pagado; en mensual automático
     // el descuento de una vez termina 2 días antes del cobro, para que el monto

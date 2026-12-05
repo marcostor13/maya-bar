@@ -77,6 +77,8 @@ describe('Aviso de venta y facturación manual (HU75, e2e)', () => {
 
   beforeAll(async () => {
     process.env.MP_ACCESS_TOKEN = 'TEST-token';
+    // Mecánica de cobro previa a HU98: alta pública sin implementación obligatoria.
+    process.env.CHECKOUT_SETUP_REQUIRED = 'false';
     // Facturación manual: el valor por defecto en producción.
     process.env.INVOICING_AUTO = '';
     app = await createApp();
@@ -99,6 +101,7 @@ describe('Aviso de venta y facturación manual (HU75, e2e)', () => {
 
   afterAll(async () => {
     delete process.env.MP_ACCESS_TOKEN;
+    delete process.env.CHECKOUT_SETUP_REQUIRED;
     process.env.INVOICING_AUTO = 'true';
     await app.close();
   });

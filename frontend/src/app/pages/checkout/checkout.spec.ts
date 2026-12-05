@@ -110,6 +110,108 @@ describe('Checkout (HU46)', () => {
     expect(el.querySelector('[data-testid="due-today"]')!.textContent).toContain('3,222.58');
   });
 
+  it('HU98 C8: en el alta pública no hay "Lo configuro yo", la Puesta viene marcada y en mensual hoy se paga solo la implementación', async () => {
+    const http = setup({ plan: 'crece', periodo: 'mensual' });
+    const f = TestBed.createComponent(CheckoutComponent);
+    f.detectChanges();
+    const req = http.expectOne((r) => r.url === `${API}/public/checkout/quote`);
+    expect(req.request.params.get('setup')).toBe('puesta');
+    req.flush({
+      plan: 'crece',
+      planName: 'Crece',
+      period: 'monthly',
+      currency: 'PEN',
+      subtotal: 249,
+      igv: 44.82,
+      total: 293.82,
+      mode: 'subscription',
+      setup: {
+        id: 'puesta',
+        name: 'Puesta en marcha',
+        price: 490,
+        discount: 0,
+        subtotal: 490,
+        igv: 88.2,
+        total: 578.2,
+        first: true,
+      },
+      dueToday: 578.2,
+    });
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.textContent).not.toContain('Lo configuro yo');
+    expect(el.querySelector('[data-testid="setup-required"]')).not.toBeNull();
+    expect(el.querySelector('.setup-opt[aria-checked="true"]')!.textContent).toContain(
+      'Puesta en marcha',
+    );
+    expect(el.querySelector('[data-testid="due-today"]')!.textContent).toContain('578.20');
+    expect(el.querySelector('[data-testid="first-note"]')!.textContent).toContain(
+      'Hoy pagas solo la implementación',
+    );
+    expect(el.querySelector('.pay-main')!.textContent).toContain('S/ 578.20');
+    expect(el.querySelector('.mobile-bar')!.textContent).toContain('Hoy pagas');
+    // El pago de hoy es por Checkout Pro: también Yape.
+    expect(el.querySelector('[title="Yape"]')).not.toBeNull();
+  });
+
+  it('HU100 C7: un cupón de implementación se muestra en el bloque de la implementación, no en el del plan', async () => {
+    const http = setup({ plan: 'crece', periodo: 'anual', cupon: 'impl-50' });
+    const f = TestBed.createComponent(CheckoutComponent);
+    f.detectChanges();
+    http
+      .expectOne((r) => r.url === `${API}/public/checkout/quote`)
+      .flush({
+        plan: 'crece',
+        planName: 'Crece',
+        period: 'annual',
+        currency: 'PEN',
+        subtotal: 2490,
+        igv: 448.2,
+        total: 2938.2,
+        mode: 'one_time',
+        setup: {
+          id: 'puesta',
+          name: 'Puesta en marcha',
+          price: 490,
+          discount: 369.5,
+          subtotal: 120.5,
+          igv: 21.69,
+          total: 142.19,
+          couponDiscount: 120.5,
+          couponCode: 'IMPL-50',
+        },
+        dueToday: 3080.39,
+      });
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="discount"]')).toBeNull();
+    expect(el.querySelector('[data-testid="setup-discount"]')!.textContent).toContain('249.00');
+    expect(el.querySelector('[data-testid="setup-coupon"]')!.textContent).toContain('120.50');
+    expect(el.textContent).toContain('Cupón IMPL-50');
+    expect(el.querySelector('[data-testid="due-today"]')!.textContent).toContain('3,080.39');
+  });
+
+  it('HU98 D4: desde la cuenta la implementación sigue siendo opcional', async () => {
+    const http = setup({ plan: 'crece' }, { role: 'TENANT_ADMIN', name: 'Ana', email: 'ana@x.pe' });
+    const f = TestBed.createComponent(CheckoutComponent);
+    f.detectChanges();
+    const req = http.expectOne((r) => r.url === `${API}/billing/checkout/quote`);
+    expect(req.request.params.has('setup')).toBe(false);
+    req.flush({
+      plan: 'crece',
+      planName: 'Crece',
+      period: 'monthly',
+      currency: 'PEN',
+      subtotal: 249,
+      igv: 44.82,
+      total: 293.82,
+      mode: 'subscription',
+    });
+    http.expectOne(`${API}/billing/info`).flush(null);
+    f.detectChanges();
+    expect((f.nativeElement as HTMLElement).textContent).toContain('Lo configuro yo');
+  });
+
   it('C2: con un RUC inválido no se puede pagar y se explica por qué', async () => {
     const http = setup({});
     const f = TestBed.createComponent(CheckoutComponent);
@@ -229,6 +331,45 @@ describe('Resultado del checkout (HU46)', () => {
     f.detectChanges();
     expect(el.textContent).toContain('Listo');
     expect(el.textContent).toContain('correo');
+  });
+
+  it('HU98 C6: alta mensual pagada → ofrece activar el cobro mensual con su fecha y muestra lo pagado hoy', () => {
+    const { http, f, el } = render({ session: 'abc' });
+    http
+      .expectOne(`${API}/public/checkout/abc`)
+      .flush({
+        ...base,
+        status: 'fulfilled',
+        setup: { name: 'Puesta en marcha', total: 578.2, paid: true, first: true },
+        subscription: {
+          startsAt: '2027-01-04T15:00:00.000Z',
+          authorized: false,
+          redirectUrl: 'https://mp.test/pre',
+        },
+      });
+    f.detectChanges();
+    expect(el.querySelector('[data-testid="subscription-pending"]')!.textContent).toContain(
+      'enero',
+    );
+    expect(el.querySelector('a[href="https://mp.test/pre"]')!.textContent).toContain(
+      'Activar cobro mensual',
+    );
+    expect(el.querySelector('[data-testid="paid-today"]')!.textContent).toContain('578.20');
+  });
+
+  it('HU98 C6: suscripción autorizada → ya no ofrece el enlace', () => {
+    const { http, f, el } = render({ session: 'abc' });
+    http
+      .expectOne(`${API}/public/checkout/abc`)
+      .flush({
+        ...base,
+        status: 'fulfilled',
+        setup: { name: 'Puesta en marcha', total: 578.2, paid: true, first: true },
+        subscription: { startsAt: '2027-01-04T15:00:00.000Z', authorized: true },
+      });
+    f.detectChanges();
+    expect(el.querySelector('[data-testid="subscription-pending"]')).toBeNull();
+    expect(el.querySelector('[data-testid="subscription-ok"]')).not.toBeNull();
   });
 
   it('C4: PagoEfectivo pendiente dice cómo pagar y que el acceso llega por correo', () => {

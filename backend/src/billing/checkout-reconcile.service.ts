@@ -46,14 +46,19 @@ export class CheckoutReconcileService {
             $gt: new Date(now.getTime() - MAX_AGE_MS),
           },
         })
-        .select('publicId mpPreapprovalId')
+        .select('publicId mpPreapprovalId planStartsAt')
         .sort({ createdAt: -1 })
         .limit(100)
         .lean()
         .exec();
       for (const s of list) {
         try {
-          await this.check(s.publicId, s.mpPreapprovalId);
+          // Alta mensual pública (HU98): la compra es el pago de la implementación;
+          // el preapproval sigue pendiente hasta que el cliente lo autoriza.
+          await this.check(
+            s.publicId,
+            s.planStartsAt ? undefined : s.mpPreapprovalId,
+          );
           checked++;
         } catch (err) {
           this.logger.warn(
@@ -96,7 +101,7 @@ export class CheckoutReconcileService {
     }
     for (const p of await this.mp.searchPayments(publicId))
       await this.payments.syncFromMp(p);
-    // La implementación de un mensual va en una preferencia aparte (HU55).
+    // La implementación de un mensual va en una preferencia aparte (HU55, HU98).
     for (const p of await this.mp.searchPayments(
       `${publicId}${SETUP_REF_SUFFIX}`,
     ))

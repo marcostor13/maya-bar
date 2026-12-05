@@ -88,6 +88,8 @@ export interface AddOn {
 }
 
 export interface SetupPackage {
+  /** Paquete del checkout (`?implementacion=`). */
+  id: 'puesta' | 'pro';
   name: string;
   price: Prices;
   note: string;
@@ -440,7 +442,7 @@ function count(id: string, key: keyof CatalogPlan['limits'], one: string, many: 
 }
 
 /** Tope del descuento de la implementación en el plan anual, en %. */
-const SETUP_CREDIT_PCT = Math.round(CATALOG.setup.annualCredit * 100);
+export const SETUP_CREDIT_PCT = Math.round(CATALOG.setup.annualCredit * 100);
 const SETUP_NOTE = `Se descuenta del plan anual (hasta el ${SETUP_CREDIT_PCT} % del año)`;
 
 function setupPrice(id: string): Prices {
@@ -549,16 +551,7 @@ export const ADDONS: AddOn[] = CATALOG.addons.map(a => ({
 
 export const SETUP_PACKAGES: SetupPackage[] = [
   {
-    name: 'Autoservicio',
-    price: { usd: 'US$0', pen: 'S/ 0' },
-    note: 'Lo configuras tú',
-    items: [
-      'Guías paso a paso y videos',
-      'Conexión de WhatsApp con la API oficial de Meta en minutos',
-      'Soporte por chat',
-    ],
-  },
-  {
+    id: 'puesta',
     name: 'Puesta en marcha',
     price: setupPrice('puesta'),
     note: SETUP_NOTE,
@@ -574,6 +567,7 @@ export const SETUP_PACKAGES: SetupPackage[] = [
     ],
   },
   {
+    id: 'pro',
     name: 'Implementación Pro',
     price: setupPrice('pro'),
     note: SETUP_NOTE,
@@ -648,9 +642,10 @@ export const FAQS: Faq[] = [
   {
     q: '¿Tengo que pagar la implementación?',
     a:
-      'No es obligatorio. Puedes configurar Maya CRM por tu cuenta sin costo. Si prefieres que lo hagamos nosotros, ' +
-      `la Puesta en marcha cuesta ${setupPrice('puesta').usd} (${setupPrice('puesta').pen} + IGV en Perú) y con el plan anual se descuenta del total (hasta el ${SETUP_CREDIT_PCT} % del año); ` +
-      `la Implementación Pro, ${setupPrice('pro').usd} (${setupPrice('pro').pen} + IGV), incluye además la verificación en Meta, la migración desde otro CRM y tres capacitaciones.`,
+      'Sí. Toda cuenta nueva incluye una implementación de pago único: dejamos tus canales y tu agente de IA funcionando contigo. ' +
+      `La Puesta en marcha cuesta ${setupPrice('puesta').usd} (${setupPrice('puesta').pen} + IGV en Perú) y la Implementación Pro, ${setupPrice('pro').usd} (${setupPrice('pro').pen} + IGV), que suma la verificación en Meta, la migración desde otro CRM y tres capacitaciones. ` +
+      'En el plan mensual hoy pagas solo la implementación y el plan se cobra desde el mes siguiente. ' +
+      `En trimestral y anual va en el mismo pago, y con el plan anual se descuenta hasta el ${SETUP_CREDIT_PCT} % del año.`,
   },
   {
     q: '¿Puedo cambiar de plan o cancelar?',

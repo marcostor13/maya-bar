@@ -44,6 +44,14 @@ export interface CheckoutSetup {
   total: number;
   /** Mensual: pago único aparte (`<publicId>:setup`). */
   separate?: boolean;
+  /**
+   * Alta mensual pública (HU98): hoy se paga solo la implementación
+   * (`<publicId>:setup`) y la suscripción empieza en `planStartsAt`.
+   */
+  first?: boolean;
+  /** HU100: descuento del cupón de implementación (sin IGV), ya en `discount`. */
+  couponDiscount?: number;
+  couponCode?: string;
   mpPreferenceId?: string;
   redirectUrl?: string;
   paidAt?: Date;
@@ -61,6 +69,8 @@ export interface CheckoutCoupon {
   durationMonths?: number;
   plans?: string[];
   periods?: string[];
+  /** HU100: cupón de la implementación (no deja descuento en el plan). */
+  appliesTo?: 'plan' | 'setup';
   /** El cupo se liberó (24 h sin pago aprobado, o falló al abrir el pago). */
   releasedAt?: Date;
   /** Pago aprobado tras la liberación: el cupo volvió a contar (una sola vez). */
@@ -149,6 +159,17 @@ export class CheckoutSession extends Document {
 
   @Prop()
   redirectUrl?: string;
+
+  /** HU98: primer cobro de la suscripción (`start_date` del preapproval). */
+  @Prop()
+  planStartsAt?: Date;
+
+  /** HU98: enlace para autorizar la suscripción tras pagar la implementación. */
+  @Prop()
+  subscriptionUrl?: string;
+
+  @Prop()
+  subscriptionAuthorizedAt?: Date;
 
   /** Medio del último pago (`ticket` = PagoEfectivo, `credit_card`…). */
   @Prop()

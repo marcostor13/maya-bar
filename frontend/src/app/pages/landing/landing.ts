@@ -50,6 +50,7 @@ import {
   PAINS,
   PLANS,
   SEGMENTS,
+  SETUP_CREDIT_PCT,
   SETUP_PACKAGES,
   STEPS,
   type Plan,
@@ -419,6 +420,9 @@ const SAME_AS = [
                   }
                 </div>
                 <p class="plan-billed">{{ billedNote(plan) }}</p>
+                @if (plan.prices !== null) {
+                  <p class="plan-today" [attr.data-today]="plan.id">{{ todayNote() }}</p>
+                }
 
                 @if (plan.prices === null) {
                   <a class="btn btn-secondary plan-cta" [href]="waPlan(plan.name)" target="_blank" rel="noopener">
@@ -492,13 +496,13 @@ const SAME_AS = [
         <div class="lp-wrap">
           <p class="eyebrow center" appReveal>Implementación</p>
           <h2 id="implementacion-t" class="section-title center" appReveal>
-            ¿Prefieres que lo dejemos funcionando por ti?
+            Tu cuenta arranca funcionando: la dejamos lista contigo
           </h2>
           <p class="section-intro center" appReveal>
-            Conectar la API oficial de WhatsApp, verificar tu negocio en Meta y entrenar a la IA
-            lleva su trabajo. Lo hacemos nosotros, con pago único y una sola vez.
+            Toda cuenta nueva incluye una implementación. Conectamos la API oficial de WhatsApp,
+            importamos tu base y entrenamos a tu agente de IA contigo. Se paga una sola vez.
           </p>
-          <div class="grid-3">
+          <div class="grid-2 setup-grid">
             @for (pkg of setupPackages; track pkg.name; let i = $index) {
               <article class="setup-card" [class.featured]="pkg.featured" [appReveal]="i * 90">
                 <h3>{{ pkg.name }}</h3>
@@ -518,11 +522,16 @@ const SAME_AS = [
                   class="btn plan-cta"
                   [class.btn-primary]="pkg.featured"
                   [class.btn-secondary]="!pkg.featured"
-                  [href]="waSetup(pkg.name)"
-                  target="_blank"
-                  rel="noopener">
-                  <lucide-icon [img]="MessageCircle" [size]="16" />
-                  Quiero {{ pkg.name }}
+                  routerLink="/checkout"
+                  [attr.data-setup]="pkg.id"
+                  [queryParams]="{
+                    plan: 'crece',
+                    implementacion: pkg.id,
+                    periodo: periodParam(),
+                    moneda: currency() === 'pen' ? 'PEN' : 'USD',
+                  }"
+                >
+                  Contratar con {{ pkg.name }}
                 </a>
               </article>
             }
@@ -1112,15 +1121,79 @@ const SAME_AS = [
         font-size: 13px;
         color: var(--color-text-muted);
       }
-      .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-      .plan-price .was { margin-right: 6px; font-size: 18px; font-weight: 600; color: var(--color-text-muted); align-self: center; }
-      .plan-cta { width: 100%; box-sizing: border-box; gap: 8px; white-space: normal; text-align: center; }
-      .pay-trust { display: flex; flex-direction: column; align-items: center; gap: 16px; margin: 36px auto 0; padding: 22px 24px;
-        max-width: 760px; border-radius: var(--radius-lg); background: var(--color-white); border: 1px solid var(--color-border); }
-      .trust-points { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px; list-style: none; margin: 0; padding: 0; }
-      .trust-points li { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--color-text-main); }
-      .trust-points lucide-icon { color: var(--color-success); }
-      .plan-buy { display: block; text-align: center; margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--color-brand); }
+      .plan-today {
+        margin: -12px 0 18px;
+        font-size: 12.5px;
+        line-height: 1.45;
+        color: var(--color-text-muted);
+      }
+      .setup-grid {
+        max-width: 880px;
+        margin-left: auto;
+        margin-right: auto;
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+      .plan-price .was {
+        margin-right: 6px;
+        font-size: 18px;
+        font-weight: 600;
+        color: var(--color-text-muted);
+        align-self: center;
+      }
+      .plan-cta {
+        width: 100%;
+        box-sizing: border-box;
+        gap: 8px;
+        white-space: normal;
+        text-align: center;
+      }
+      .pay-trust {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+        margin: 36px auto 0;
+        padding: 22px 24px;
+        max-width: 760px;
+        border-radius: var(--radius-lg);
+        background: var(--color-white);
+        border: 1px solid var(--color-border);
+      }
+      .trust-points {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px 20px;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .trust-points li {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--color-text-main);
+      }
+      .trust-points lucide-icon {
+        color: var(--color-success);
+      }
+      .plan-buy {
+        display: block;
+        text-align: center;
+        margin-top: 10px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--color-brand);
+      }
       .plan-limits {
         display: grid;
         gap: 10px;
@@ -1489,8 +1562,16 @@ export class LandingComponent implements OnInit {
     return this.wa(`Hola, me interesa el plan ${name} de Maya CRM.`);
   }
 
-  waSetup(name: string): string {
-    return this.wa(`Hola, quiero contratar la ${name} de Maya CRM.`);
+  /** HU101: lo que se paga hoy con la implementación obligatoria (HU98). */
+  todayNote(): string {
+    const from = SETUP_PACKAGES[0].price[this.currency()];
+    const igv = this.currency() === 'pen' ? ' + IGV' : '';
+    const b = this.billing();
+    if (b === 'monthly')
+      return `Hoy pagas solo la implementación (desde ${from}${igv}); el plan se cobra desde el mes 2.`;
+    if (b === 'quarterly')
+      return `Hoy pagas el trimestre más la implementación (desde ${from}${igv}).`;
+    return `Hoy pagas el año más la implementación (desde ${from}${igv}), que se descuenta hasta el ${SETUP_CREDIT_PCT} % del año.`;
   }
 
   ngOnInit(): void {

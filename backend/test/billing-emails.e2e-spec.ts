@@ -57,6 +57,8 @@ describe('Correos de cobro (HU50)', () => {
 
   beforeAll(async () => {
     process.env.MP_ACCESS_TOKEN = 'TEST-token';
+    // Mecánica de cobro previa a HU98: alta pública sin implementación obligatoria.
+    process.env.CHECKOUT_SETUP_REQUIRED = 'false';
     app = await createApp();
     jest
       .spyOn(app.get(MercadoPagoClient), 'createPreference')
@@ -75,6 +77,7 @@ describe('Correos de cobro (HU50)', () => {
   });
   afterAll(async () => {
     delete process.env.MP_ACCESS_TOKEN;
+    delete process.env.CHECKOUT_SETUP_REQUIRED;
     await app.close();
   });
 

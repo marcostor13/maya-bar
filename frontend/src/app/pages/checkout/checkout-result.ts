@@ -13,7 +13,9 @@ export interface CheckoutStatus {
   planName: string;
   kind?: 'plan' | 'upgrade' | 'addon' | 'renewal';
   /** Implementación (HU55); en mensual se paga aparte con `redirectUrl`. */
-  setup?: { name: string; total: number; paid: boolean; redirectUrl?: string };
+  setup?: { name: string; total: number; paid: boolean; redirectUrl?: string; first?: boolean };
+  /** HU98: alta mensual; tras pagar la implementación se activa la suscripción. */
+  subscription?: { startsAt: string; authorized: boolean; redirectUrl?: string };
   itemName?: string;
   period: string;
   total: number;
@@ -52,6 +54,16 @@ const MAX_POLLS = 60;
                 <a class="btn btn-primary" [href]="st.redirectUrl">Pagar {{ st.name }}</a>
               } @else if (st.paid) {
                 <p>Tu <strong>{{ st.name }}</strong> está pagada: te escribimos para agendar la primera sesión.</p>
+              }
+            }
+            @if (s()?.subscription; as sub) {
+              @if (sub.redirectUrl) {
+                <p data-testid="subscription-pending">
+                  Último paso: activa el cobro mensual de tu plan. El primer cobro es el <strong>{{ longDate(sub.startsAt) }}</strong>; hoy no se cobra.
+                </p>
+                <a class="btn btn-primary" [href]="sub.redirectUrl">Activar cobro mensual</a>
+              } @else if (sub.authorized) {
+                <p data-testid="subscription-ok">Tu cobro mensual está activo. El primer cobro es el {{ longDate(sub.startsAt) }}.</p>
               }
             }
             @if (loggedIn()) {
@@ -104,10 +116,15 @@ const MAX_POLLS = 60;
         @if (s(); as st) {
           <dl class="recap" data-testid="recap">
             <div><dt>Compra</dt><dd>{{ st.kind === 'addon' ? st.itemName : 'Plan ' + st.planName }}</dd></div>
-            <div><dt>Total</dt><dd>{{ money(st.total, st.currency) }}</dd></div>
+            @if (st.setup?.first && st.subscription) {
+              <div><dt>Pagado hoy ({{ st.setup!.name }})</dt><dd data-testid="paid-today">{{ money(st.setup!.total, st.currency) }}</dd></div>
+              <div><dt>Plan mensual desde el {{ longDate(st.subscription.startsAt) }}</dt><dd>{{ money(st.total, st.currency) }}</dd></div>
+            } @else {
+              <div><dt>Total</dt><dd>{{ money(st.total, st.currency) }}</dd></div>
+            }
           </dl>
         }
-        <app-payment-logos class="by" [cardsOnly]="s()?.mode === 'subscription'" />
+        <app-payment-logos class="by" [cardsOnly]="s()?.mode === 'subscription' && !s()?.setup?.first" />
       </div>
     </div>
   `,
@@ -142,6 +159,9 @@ export class CheckoutResultComponent implements OnInit, OnDestroy {
 
   money(n: number, currency: 'PEN' | 'USD') {
     return `${currency === 'USD' ? 'US$' : 'S/'} ${n.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+  longDate(d: string) {
+    return new Date(d).toLocaleDateString('es-PE', { day: 'numeric', month: 'long', year: 'numeric' });
   }
   missing = signal(false);
   polls = signal(0);

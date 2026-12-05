@@ -45,6 +45,8 @@ export interface CouponInput {
   currency?: 'PEN' | 'USD';
   plans?: string[];
   periods?: string[];
+  appliesTo?: 'plan' | 'setup';
+  setups?: string[];
   duration: 'once' | 'months' | 'forever';
   durationMonths?: number;
   maxUses?: number;
@@ -123,6 +125,7 @@ export class CouponsService implements OnModuleInit {
     period: string,
     currency: string,
     now = new Date(),
+    setupId?: string,
   ): string | null {
     if (!c || !c.active) return 'Cupón no válido';
     if (c.validFrom && c.validFrom > now)
@@ -134,24 +137,42 @@ export class CouponsService implements OnModuleInit {
       return 'Este cupón no aplica a este plan';
     if (c.type === 'fixed' && c.currency && c.currency !== currency)
       return `Este cupón es para pagos en ${c.currency === 'USD' ? 'dólares' : 'soles'}`;
+    if (c.appliesTo === 'setup') {
+      // HU100: descuenta la implementación; sin ella no aplica.
+      if (!setupId) return 'Este cupón es para la implementación';
+      if (c.setups?.length && !c.setups.includes(setupId))
+        return 'Este cupón no aplica a este paquete de implementación';
+    }
     if (c.maxUses != null && c.used >= c.maxUses) return 'Cupos agotados';
     return null;
   }
 
   /** Valida sin reservar (cotización). */
-  async check(code: string, plan: string, period: string, currency: string) {
+  async check(
+    code: string,
+    plan: string,
+    period: string,
+    currency: string,
+    setupId?: string,
+  ) {
     const c = await this.coupons
       .findOne({ code: normalizeCode(code) })
       .lean()
       .exec();
-    const why = this.reason(c, plan, period, currency);
+    const why = this.reason(c, plan, period, currency, new Date(), setupId);
     if (why) throw new BadRequestException(why);
     return c!;
   }
 
   /** Reserva un cupo de forma atómica (al crear el checkout). */
-  async reserve(code: string, plan: string, period: string, currency: string) {
-    const c = await this.check(code, plan, period, currency);
+  async reserve(
+    code: string,
+    plan: string,
+    period: string,
+    currency: string,
+    setupId?: string,
+  ) {
+    const c = await this.check(code, plan, period, currency, setupId);
     const res = await this.coupons
       .findOneAndUpdate(
         {
@@ -294,7 +315,15 @@ export class CouponsService implements OnModuleInit {
       throw new BadRequestException('Indica cuántos meses dura el descuento');
   }
 
-  async create(i: CouponInput) {
+  /** HU100: un cupón de implementación se aplica una vez (no hay periodos). */
+  private normalize<T extends Partial<CouponInput>>(i: T): T {
+    return i.appliesTo === 'setup'
+      ? { ...i, duration: 'once', durationMonths: undefined }
+      : i;
+  }
+
+  async create(input: CouponInput) {
+    const i = this.normalize(input);
     this.validate(i);
     const code = normalizeCode(i.code);
     if (!code) throw new BadRequestException('Falta el código');
@@ -312,12 +341,22 @@ export class CouponsService implements OnModuleInit {
       throw new NotFoundException('Cupón no encontrado');
     const prev = await this.coupons.findById(id).lean().exec();
     if (!prev) throw new NotFoundException('Cupón no encontrado');
-    this.validate({ ...prev, ...i });
+    const merged = this.normalize({ ...prev, ...i });
+    this.validate(merged);
     // El código no cambia: ya puede estar en suscripciones y comprobantes.
-    const { code: _code, ...rest } = i;
+    const { code: _code, ...rest } = {
+      ...i,
+      ...(merged.appliesTo === 'setup' ? { duration: 'once' as const } : {}),
+    };
     void _code;
+    // Un cupón de implementación no tiene meses (HU100): no se deja el anterior.
+    const setup = merged.appliesTo === 'setup';
+    if (setup) delete rest.durationMonths;
+    const update = setup
+      ? { $set: rest, $unset: { durationMonths: 1 } }
+      : { $set: rest };
     return this.coupons
-      .findByIdAndUpdate(id, { $set: rest }, { returnDocument: 'after' })
+      .findByIdAndUpdate(id, update, { returnDocument: 'after' })
       .lean()
       .exec();
   }

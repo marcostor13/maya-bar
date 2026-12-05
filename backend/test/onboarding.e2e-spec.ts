@@ -12,6 +12,11 @@ import { InvoicingService } from '../src/billing/invoicing/invoicing.service';
 import type { InvoiceRequest } from '../src/billing/invoicing/invoice-provider';
 import { AccountProvisioningService } from '../src/auth/account-provisioning.service';
 import { money } from '../src/billing/emails/billing-email.templates';
+import { getModelToken } from '@nestjs/mongoose';
+import type { Model } from 'mongoose';
+import { CheckoutSession } from '../src/billing/checkout-session.schema';
+import { Tenant } from '../src/tenants/tenant.schema';
+import { BillingHooks } from '../src/billing/billing-hooks.service';
 
 const wait = (ms = 150) => new Promise((r) => setTimeout(r, ms));
 const boleta = {
@@ -197,52 +202,90 @@ describe('Implementación en el checkout (HU55)', () => {
     expect(body.total_descuento).toBe(249);
   });
 
-  it('mensual: la implementación es un pago aparte; al pagarlo aparece la tarea (una sola vez)', async () => {
+  it('HU98 C1/C2: el alta pública exige implementación; la cotización usa la Puesta por defecto', async () => {
+    const q = (
+      await http()
+        .get('/public/checkout/quote')
+        .query({ plan: 'inicia', period: 'mensual', currency: 'PEN' })
+        .expect(200)
+    ).body as {
+      setup: { id: string; first?: boolean; total: number };
+      dueToday: number;
+    };
+    expect(q.setup).toMatchObject({ id: 'puesta', first: true });
+    // Mensual: hoy se paga solo la implementación.
+    expect(q.dueToday).toBe(q.setup.total);
+
+    const sessions = app.get<Model<CheckoutSession>>(
+      getModelToken(CheckoutSession.name),
+    );
+    createPref.mockClear();
+    const err = (await buy('hu98-sin@e2e.test', 'mensual').expect(400))
+      .body as { message: string };
+    expect(err.message).toBe('Elige un paquete de implementación');
+    expect(
+      await sessions.countDocuments({ 'buyer.email': 'hu98-sin@e2e.test' }),
+    ).toBe(0);
+    expect(createPref).not.toHaveBeenCalled();
+  });
+
+  it('HU98 C3–C6: mensual público cobra hoy solo la implementación; al pagarla se da de alta y se ofrece la suscripción', async () => {
     createPref.mockClear();
     createPre.mockClear();
+    const before = Date.now();
     const res = (
       await buy('onb-mensual@e2e.test', 'mensual', 'pro').expect(201)
     ).body as {
       session: string;
+      redirectUrl: string;
       total: number;
-      setup: { total: number; discount: number };
+      dueToday: number;
+      setup: { total: number; discount: number; first?: boolean };
     };
-    expect(res.setup.discount).toBe(0);
-    expect(
-      (
-        createPre.mock.calls[0] as [
-          { auto_recurring: { transaction_amount: number } },
-        ]
-      )[0].auto_recurring.transaction_amount,
-    ).toBe(res.total);
+    expect(res.setup).toMatchObject({ discount: 0, first: true });
+    expect(res.dueToday).toBe(1758.2);
+    // Primero se paga la implementación.
+    expect(res.redirectUrl).toBe('https://mp.test/pref');
+    const pre = (
+      createPre.mock.calls[0] as [
+        {
+          auto_recurring: { transaction_amount: number; start_date?: string };
+        },
+      ]
+    )[0];
+    expect(pre.auto_recurring.transaction_amount).toBe(res.total);
+    const start = new Date(pre.auto_recurring.start_date!);
+    // Un mes calendario: entre 28 y 31 días.
+    expect(start.getTime() - before).toBeGreaterThan(27 * 86400_000);
+    expect(start.getTime() - before).toBeLessThan(32 * 86400_000);
     const pref = (
       createPref.mock.calls[0] as [
         { external_reference: string; items: { unit_price: number }[] },
       ]
     )[0];
     expect(pref.external_reference).toBe(`${res.session}:setup`);
+    expect(pref.items).toHaveLength(1);
     expect(pref.items[0].unit_price).toBe(1758.2);
 
-    // El enlace aparte aparece una vez pagado el plan.
-    expect(
-      (
-        (await http().get(`/public/checkout/${res.session}`).expect(200))
-          .body as { setup: { redirectUrl?: string } }
-      ).setup.redirectUrl,
-    ).toBeUndefined();
-    await approve(res.session, res.total);
-    // El correo de bienvenida trae el enlace para pagar la implementación.
-    expect(
-      sendHtml.mock.calls.some((c) =>
-        (c as [{ html: string }])[0].html.includes('https://mp.test/pref'),
-      ),
-    ).toBe(true);
+    type St = {
+      status: string;
+      setup: { paid: boolean; redirectUrl?: string };
+      subscription: {
+        startsAt: string;
+        authorized: boolean;
+        redirectUrl?: string;
+      };
+    };
     let st = (await http().get(`/public/checkout/${res.session}`).expect(200))
-      .body as { setup: { paid: boolean; redirectUrl?: string } };
-    expect(st.setup).toMatchObject({
-      paid: false,
-      redirectUrl: 'https://mp.test/pref',
-    });
+      .body as St;
+    expect(st.subscription.redirectUrl).toBeUndefined();
+
+    // C5: otro monto no da de alta.
+    await approve(`${res.session}:setup`, 1);
+    st = (await http().get(`/public/checkout/${res.session}`).expect(200))
+      .body as St;
+    expect(st.status).not.toBe('paid');
+    expect(st.setup.paid).toBe(false);
 
     const admin = await login(app, ADMIN.email, ADMIN.password);
     const list = async () =>
@@ -254,15 +297,117 @@ describe('Implementación en el checkout (HU55)', () => {
             .expect(200)
         ).body as Task[]
       ).filter((x) => x.sessionPublicId === res.session);
-    expect(await list()).toHaveLength(0);
 
-    await approve(`${res.session}:setup`, 1758.2);
-    await approve(`${res.session}:setup`, 1758.2);
+    // C4: dos avisos del mismo pago → una cuenta, un periodo, una tarea.
+    sendHtml.mockClear();
+    await approve(`${res.session}:setup`, 1758.2, { id: 'hu98-setup' });
+    await approve(`${res.session}:setup`, 1758.2, { id: 'hu98-setup' });
     expect(await list()).toHaveLength(1);
     st = (await http().get(`/public/checkout/${res.session}`).expect(200))
-      .body as { setup: { paid: boolean; redirectUrl?: string } };
+      .body as St;
+    expect(st.status).toBe('fulfilled');
     expect(st.setup.paid).toBe(true);
-    expect(st.setup.redirectUrl).toBeUndefined();
+    // C6: se ofrece activar la suscripción, con su fecha.
+    expect(st.subscription).toMatchObject({
+      authorized: false,
+      redirectUrl: 'https://mp.test/pre',
+    });
+    expect(new Date(st.subscription.startsAt).getTime()).toBe(start.getTime());
+
+    const sessions = app.get<Model<CheckoutSession>>(
+      getModelToken(CheckoutSession.name),
+    );
+    const s = (await sessions.findOne({ publicId: res.session }).lean())!;
+    const tenants = app.get<Model<Tenant>>(getModelToken(Tenant.name));
+    const t = (await tenants.findById(s.tenantId).lean())!;
+    expect(t.plan).toBe('crece');
+    expect(t.subscription?.status).toBe('active');
+    expect(t.subscription?.currentPeriodEnd?.getTime()).toBe(start.getTime());
+    expect(t.subscription?.mpPreapprovalId).toBe('pre-onb');
+    expect(
+      await tenants.countDocuments({ email: 'onb-mensual@e2e.test' }),
+    ).toBe(1);
+
+    // R6: el correo de bienvenida trae el enlace de la suscripción y el monto de hoy.
+    const welcome = sendHtml.mock.calls
+      .map((c) => (c as [{ html: string; subject: string }])[0])
+      .find((m) => m.subject === 'Tu cuenta de Maya CRM está lista')!;
+    expect(welcome.html).toContain('https://mp.test/pre');
+    expect(welcome.html).toContain(money(1758.2, 'PEN'));
+
+    // Comprobante del pago de hoy: una línea, la implementación, con los datos del checkout.
+    await app.get(InvoicingService).drain();
+    const inv = issue.mock.calls
+      .map((c) => (c as [InvoiceRequest])[0])
+      .find((r) => r.total === 1758.2)!;
+    // Una sola línea: el comprobante simple, sin el plan.
+    expect(inv.lines).toBeUndefined();
+    expect((inv as unknown as { description: string }).description).toContain(
+      'Servicio de implementación: Implementación Pro',
+    );
+
+    // C6: autorizada en Mercado Pago, ya no se ofrece el enlace.
+    await app.get(BillingHooks).emitPreapproval({
+      id: 'pre-onb',
+      status: 'authorized',
+      external_reference: res.session,
+    });
+    st = (await http().get(`/public/checkout/${res.session}`).expect(200))
+      .body as St;
+    expect(st.subscription.authorized).toBe(true);
+    expect(st.subscription.redirectUrl).toBeUndefined();
+  });
+
+  it('HU98 C9: desde la cuenta, mensual con implementación sigue el flujo de HU55', async () => {
+    const owner = await registerTenant(app, 'Cliente Antiguo SAC');
+    createPref.mockClear();
+    createPre.mockClear();
+    const res = (
+      await http()
+        .post('/billing/checkout')
+        .set(bearer(owner))
+        .send({
+          plan: 'crece',
+          period: 'mensual',
+          currency: 'PEN',
+          buyer: {
+            company: 'Cliente Antiguo SAC',
+            name: 'Ana',
+            email: owner.email,
+          },
+          billing: boleta,
+          acceptTerms: true,
+          setup: 'puesta',
+        })
+        .expect(201)
+    ).body as {
+      redirectUrl: string;
+      setup: { separate?: boolean; first?: boolean };
+    };
+    expect(res.setup.separate).toBe(true);
+    expect(res.setup.first).toBeUndefined();
+    expect(res.redirectUrl).toBe('https://mp.test/pre');
+    const pre = (
+      createPre.mock.calls[0] as [{ auto_recurring: { start_date?: string } }]
+    )[0];
+    expect(pre.auto_recurring.start_date).toBeUndefined();
+    // Sin implementación también se puede (D4).
+    await http()
+      .post('/billing/checkout')
+      .set(bearer(owner))
+      .send({
+        plan: 'crece',
+        period: 'mensual',
+        currency: 'PEN',
+        buyer: {
+          company: 'Cliente Antiguo SAC',
+          name: 'Ana',
+          email: owner.email,
+        },
+        billing: boleta,
+        acceptTerms: true,
+      })
+      .expect(201);
   });
 
   it('si el alta falla en el webhook, la tarea igual se crea y un reintento no la duplica', async () => {

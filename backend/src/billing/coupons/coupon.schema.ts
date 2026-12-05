@@ -28,6 +28,14 @@ export class Coupon {
   @Prop({ type: [String], default: [] })
   periods: string[];
 
+  /** HU100: qué descuenta. Sin valor = el plan (cupones de HU54). */
+  @Prop({ enum: ['plan', 'setup'] })
+  appliesTo?: 'plan' | 'setup';
+
+  /** HU100: paquetes de implementación en que vale (vacío = todos). */
+  @Prop({ type: [String], default: [] })
+  setups: string[];
+
   @Prop({ required: true, enum: ['once', 'months', 'forever'] })
   duration: 'once' | 'months' | 'forever';
 

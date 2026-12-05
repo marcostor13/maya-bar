@@ -39,7 +39,17 @@ export class PublicCheckoutController {
     @Query('coupon') coupon?: string,
     @Query('setup') setup?: string,
   ) {
-    return this.checkout.quoteWithCoupon(plan, period, currency, coupon, setup);
+    // Alta pública (HU98): siempre con implementación.
+    return this.checkout.quoteWithCoupon(
+      plan,
+      period,
+      currency,
+      coupon,
+      setup,
+      {
+        public: true,
+      },
+    );
   }
 
   /** Cupos fundador que quedan (HU54), para la landing. */

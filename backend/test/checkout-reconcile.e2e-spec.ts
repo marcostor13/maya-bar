@@ -65,6 +65,8 @@ describe('Conciliación de compras sin webhook (HU78, e2e)', () => {
 
   beforeAll(async () => {
     process.env.MP_ACCESS_TOKEN = 'TEST-token';
+    // Mecánica de cobro previa a HU98: alta pública sin implementación obligatoria.
+    process.env.CHECKOUT_SETUP_REQUIRED = 'false';
     app = await createApp();
     mp = app.get(MercadoPagoClient);
     jest.spyOn(mp, 'createPreapproval').mockImplementation(() =>
@@ -84,7 +86,65 @@ describe('Conciliación de compras sin webhook (HU78, e2e)', () => {
 
   afterAll(async () => {
     delete process.env.MP_ACCESS_TOKEN;
+    delete process.env.CHECKOUT_SETUP_REQUIRED;
     await app.close();
+  });
+
+  it('HU98: alta mensual pública sin webhook → se encuentra el pago de la implementación aunque el preapproval siga pendiente', async () => {
+    process.env.CHECKOUT_SETUP_REQUIRED = 'true';
+    const email = 'mensual-hu98@e2e.test';
+    let publicId: string;
+    try {
+      publicId = (
+        (
+          await http()
+            .post('/public/checkout')
+            .send({
+              plan: 'crece',
+              period: 'mensual',
+              currency: 'PEN',
+              setup: 'puesta',
+              buyer: { company: `Empresa ${email}`, name: 'Ana Pérez', email },
+              billing: {
+                docType: 'boleta',
+                docNumber: '12345678',
+                legalName: 'Ana Pérez',
+              },
+              acceptTerms: true,
+            })
+            .expect(201)
+        ).body as { session: string }
+      ).session;
+    } finally {
+      process.env.CHECKOUT_SETUP_REQUIRED = 'false';
+    }
+    await age(publicId);
+    const getPre = jest.spyOn(mp, 'getPreapproval').mockResolvedValue({
+      id: 'x',
+      status: 'cancelled',
+      external_reference: publicId,
+    });
+    const search = jest
+      .spyOn(mp, 'searchPayments')
+      .mockImplementation((ref: string) =>
+        Promise.resolve(
+          ref === `${publicId}:setup`
+            ? [paid({ external_reference: ref, transaction_amount: 578.2 })]
+            : [],
+        ),
+      );
+    await app.get(CheckoutReconcileService).reconcile();
+    // No se consulta el preapproval (sigue pendiente hasta autorizarlo).
+    expect(getPre).not.toHaveBeenCalled();
+    expect(search).toHaveBeenCalledWith(`${publicId}:setup`);
+    const s = (await sessions.findOne({ publicId }).lean())!;
+    expect(s.status).toBe('fulfilled');
+    expect(s.setup?.paidAt).toBeDefined();
+    expect(
+      (await tenants.findOne({ email }).lean())!.subscription?.status,
+    ).toBe('active');
+    getPre.mockRestore();
+    search.mockRestore();
   });
 
   it('mensual: preapproval autorizado y su primer cobro → cuenta activa con la suscripción', async () => {

@@ -104,8 +104,8 @@ describe('Landing: precios (HU56)', () => {
       const p = PLANS.find(x => x.id === id)!;
       expect(p.prices).toEqual({ usd: c.prices.USD, pen: c.prices.PEN });
     }
-    expect(ADDONS.map(a => a.name)).toEqual(CATALOG.addons.map(a => a.name));
-    expect(SETUP_PACKAGES[1].price.pen).toBe(`S/ ${CATALOG.setup.packages[0].price.PEN}`);
+    expect(ADDONS.map((a) => a.name)).toEqual(CATALOG.addons.map((a) => a.name));
+    expect(SETUP_PACKAGES[0].price.pen).toBe(`S/ ${CATALOG.setup.packages[0].price.PEN}`);
     // Las cifras del copy también salen del catálogo.
     const crece = CATALOG.plans.find(p => p.id === 'crece')!;
     const features = PLANS.find(x => x.id === 'crece')!.features.join(' ');
@@ -119,5 +119,45 @@ describe('Landing: precios (HU56)', () => {
     }
     const faq = ld.find((x) => x['@type'] === 'FAQPage');
     expect(faq.mainEntity[0].name).toBe('¿Qué es Maya CRM?');
+  });
+
+  it('HU101 C1/C2: la implementación viene con la cuenta: sin "Autoservicio" y cada paquete lleva al checkout con su paquete', async () => {
+    const { el } = await render();
+    const section = el.querySelector('#implementacion')!;
+    expect(section.textContent).not.toMatch(/Autoservicio|Lo configuras tú/);
+    expect(SETUP_PACKAGES.map((p) => p.id)).toEqual(['puesta', 'pro']);
+    const cta = section.querySelector('a[data-setup="puesta"]')!;
+    expect(cta.getAttribute('href')).toContain('/checkout?');
+    expect(cta.getAttribute('href')).toContain('implementacion=puesta');
+    expect(cta.getAttribute('href')).toContain('periodo=mensual');
+    expect(section.querySelector('a[href*="wa.me/"]')).toBeNull();
+  });
+
+  it('HU101 C3: cada plan dice lo que se paga hoy según el periodo', async () => {
+    const { f, el } = await render();
+    expect(el.querySelector('[data-today="crece"]')!.textContent).toContain(
+      'Hoy pagas solo la implementación',
+    );
+    expect(el.querySelector('[data-today="crece"]')!.textContent).toContain('desde el mes 2');
+    f.componentInstance.billing.set('annual');
+    f.detectChanges();
+    const annual = el.querySelector('[data-today="crece"]')!.textContent!;
+    expect(annual).toContain('Hoy pagas el año más la implementación');
+    expect(annual).toContain(`${Math.round(CATALOG.setup.annualCredit * 100)} % del año`);
+    expect(el.querySelector('[data-today="empresa"]')).toBeNull();
+  });
+
+  it('HU101 C4: la FAQ y el JSON-LD dicen que la implementación va con toda cuenta nueva', async () => {
+    const { el } = await render();
+    expect(el.textContent).not.toContain('No es obligatorio. Puedes configurar');
+    const ld = [...document.head.querySelectorAll('script[type="application/ld+json"]')].map((s) =>
+      JSON.parse(s.textContent!),
+    );
+    const faq = ld.find((x) => x['@type'] === 'FAQPage');
+    const q = (faq.mainEntity as { name: string; acceptedAnswer: { text: string } }[]).find(
+      (x) => x.name === '¿Tengo que pagar la implementación?',
+    )!;
+    expect(q.acceptedAnswer.text).toMatch(/^Sí\. Toda cuenta nueva incluye una implementación/);
+    expect(q.acceptedAnswer.text).toContain('hoy pagas solo la implementación');
   });
 });

@@ -22,7 +22,21 @@ export interface Quote {
   /** Add-ons mensuales de la cuenta que entran en el periodo (HU53). */
   addonsSubtotal?: number;
   /** Implementación (HU55); `dueToday` = plan + implementación si van juntos. */
-  setup?: { id: string; name: string; price: number; discount: number; subtotal: number; igv: number; total: number; separate?: boolean };
+  setup?: {
+    id: string;
+    name: string;
+    price: number;
+    discount: number;
+    subtotal: number;
+    igv: number;
+    total: number;
+    separate?: boolean;
+    /** HU98: alta mensual pública, hoy solo la implementación. */
+    first?: boolean;
+    /** HU100: cupón de la implementación (ya sumado en `discount`). */
+    couponDiscount?: number;
+    couponCode?: string;
+  };
   dueToday?: number;
 }
 
@@ -103,9 +117,26 @@ export function docValidator(group: AbstractControl): ValidationErrors | null {
 
           <div class="group">
             <p class="group-label" id="g-setup">Implementación</p>
-            <div class="setup-opts" role="radiogroup" aria-labelledby="g-setup">
-              @for (o of setupOptions; track o.id) {
-                <button type="button" class="setup-opt" role="radio" [attr.aria-checked]="setup() === o.id" [class.active]="setup() === o.id" (click)="setSetup(o.id)">
+            @if (!loggedIn()) {
+              <p class="group-hint" id="setup-hint" data-testid="setup-required">
+                Viene con tu cuenta: dejamos tus canales y tu agente funcionando contigo.
+              </p>
+            }
+            <div
+              class="setup-opts"
+              role="radiogroup"
+              aria-labelledby="g-setup"
+              [attr.aria-describedby]="loggedIn() ? null : 'setup-hint'"
+            >
+              @for (o of setupOptions(); track o.id) {
+                <button
+                  type="button"
+                  class="setup-opt"
+                  role="radio"
+                  [attr.aria-checked]="setup() === o.id"
+                  [class.active]="setup() === o.id"
+                  (click)="setSetup(o.id)"
+                >
                   <span class="radio-dot" aria-hidden="true"></span>
                   <span><strong>{{ o.label }}</strong><small>{{ o.desc }}</small></span>
                 </button>
@@ -130,18 +161,49 @@ export function docValidator(group: AbstractControl): ValidationErrors | null {
                 @if (q.currency === 'PEN') {
                   <div><dt>IGV (18 %)</dt><dd data-testid="igv">{{ money(q.igv) }}</dd></div>
                 }
-                <div class="total"><dt>{{ q.setup ? 'Total del plan' : 'Total' }}</dt><dd data-testid="total" aria-live="polite">{{ money(q.total) }}</dd></div>
+                <div class="total">
+                  <dt>
+                    {{
+                      q.setup?.first
+                        ? 'Plan mensual (desde ' + startsLabel() + ')'
+                        : q.setup
+                          ? 'Total del plan'
+                          : 'Total'
+                    }}
+                  </dt>
+                  <dd data-testid="total" aria-live="polite">{{ money(q.total) }}</dd>
+                </div>
               </dl>
               @if (q.setup; as st) {
                 <dl class="lines setup-lines">
-                  <div><dt>{{ st.name }}</dt><dd>{{ money(st.price) }}</dd></div>
-                  @if (st.discount) {
-                    <div class="discount"><dt>Descuento por plan anual</dt><dd data-testid="setup-discount">−{{ money(st.discount) }}</dd></div>
+                  <div>
+                    <dt>{{ st.name }}</dt>
+                    <dd>{{ money(st.price) }}</dd>
+                  </div>
+                  @if (st.discount - (st.couponDiscount ?? 0) > 0) {
+                    <div class="discount">
+                      <dt>Descuento por plan anual</dt>
+                      <dd data-testid="setup-discount">
+                        −{{ money(st.discount - (st.couponDiscount ?? 0)) }}
+                      </dd>
+                    </div>
+                  }
+                  @if (st.couponDiscount) {
+                    <div class="discount">
+                      <dt>Cupón {{ st.couponCode }}</dt>
+                      <dd data-testid="setup-coupon">−{{ money(st.couponDiscount) }}</dd>
+                    </div>
                   }
                   @if (q.currency === 'PEN') { <div><dt>IGV (18 %)</dt><dd>{{ money(st.igv) }}</dd></div> }
                   <div class="total"><dt>{{ st.separate ? 'Implementación (pago aparte)' : 'Hoy pagas' }}</dt>
                     <dd data-testid="due-today">{{ money(st.separate ? st.total : q.dueToday ?? q.total) }}</dd></div>
                 </dl>
+                @if (st.first) {
+                  <p class="note" data-testid="first-note">
+                    Hoy pagas solo la implementación. Después del pago activas el cobro mensual del
+                    plan con tarjeta; el primer cobro es el {{ startsLabel() }}.
+                  </p>
+                }
                 @if (st.separate) {
                   <p class="note">La implementación se paga aparte, justo después de activar tu suscripción mensual.</p>
                 }
@@ -230,7 +292,9 @@ export function docValidator(group: AbstractControl): ValidationErrors | null {
             @else { <lucide-icon [img]="Lock" [size]="17" /> Pagar {{ payAmount() }} }
           </button>
           <p class="pay-hint">Te llevamos a Mercado Pago para completar el pago de forma segura.</p>
-          <app-payment-logos [cardsOnly]="quote()?.mode === 'subscription'" />
+          <app-payment-logos
+            [cardsOnly]="quote()?.mode === 'subscription' && !quote()?.setup?.first"
+          />
         </form>
       </div>
 
@@ -247,140 +311,614 @@ export function docValidator(group: AbstractControl): ValidationErrors | null {
       </div>
     </div>
   `,
-  styles: [`
-    :host { display: block; }
-    .checkout-page { min-height: 100vh; background: var(--color-bg-app); padding: 20px 16px 48px; box-sizing: border-box; }
-    .top { max-width: 1080px; margin: 0 auto 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-    .brand img { height: 34px; display: block; }
-    .secure-badge { display: inline-flex; gap: 6px; align-items: center; padding: 6px 12px; border-radius: var(--radius-pill);
-      background: var(--color-white); border: 1px solid var(--color-border); font-size: 13px; font-weight: 600; color: var(--color-text-main); }
-    .secure-badge lucide-icon { color: var(--color-success); }
+  styles: [
+    `
+      :host {
+        display: block;
+      }
+      .checkout-page {
+        min-height: 100vh;
+        background: var(--color-bg-app);
+        padding: 20px 16px 48px;
+        box-sizing: border-box;
+      }
+      .top {
+        max-width: 1080px;
+        margin: 0 auto 18px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+      .brand img {
+        height: 34px;
+        display: block;
+      }
+      .secure-badge {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+        padding: 6px 12px;
+        border-radius: var(--radius-pill);
+        background: var(--color-white);
+        border: 1px solid var(--color-border);
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--color-text-main);
+      }
+      .secure-badge lucide-icon {
+        color: var(--color-success);
+      }
 
-    .steps { max-width: 1080px; margin: 0 auto 22px; padding: 0; list-style: none; display: flex; gap: 8px; flex-wrap: wrap; }
-    .steps li { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--color-text-muted); }
-    .steps li:not(:last-child)::after { content: ''; width: 28px; height: 1px; background: var(--color-border); margin-left: 4px; }
-    .steps span { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
-      font-size: 12px; background: var(--color-white); border: 1px solid var(--color-border); }
-    .steps li.done { color: var(--color-text-main); }
-    .steps li.done span { background: var(--color-brand); border-color: var(--color-brand); color: var(--color-white); }
+      .steps {
+        max-width: 1080px;
+        margin: 0 auto 22px;
+        padding: 0;
+        list-style: none;
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .steps li {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--color-text-muted);
+      }
+      .steps li:not(:last-child)::after {
+        content: '';
+        width: 28px;
+        height: 1px;
+        background: var(--color-border);
+        margin-left: 4px;
+      }
+      .steps span {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        background: var(--color-white);
+        border: 1px solid var(--color-border);
+      }
+      .steps li.done {
+        color: var(--color-text-main);
+      }
+      .steps li.done span {
+        background: var(--color-brand);
+        border-color: var(--color-brand);
+        color: var(--color-white);
+      }
 
-    .layout { max-width: 1080px; margin: 0 auto; display: grid; gap: 20px; align-items: start;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
-      grid-template-areas: "config summary" "form summary"; }
-    .config { grid-area: config; }
-    .form { grid-area: form; }
-    .summary-col { grid-area: summary; position: sticky; top: 20px; }
-    .card { padding: 24px; min-width: 0; box-sizing: border-box; }
-    .title { font-family: var(--font-heading); font-size: 18px; font-weight: 700; margin: 0 0 16px; }
-    .form .title:not(:first-child) { margin-top: 26px; }
+      .layout {
+        max-width: 1080px;
+        margin: 0 auto;
+        display: grid;
+        gap: 20px;
+        align-items: start;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
+        grid-template-areas: 'config summary' 'form summary';
+      }
+      .config {
+        grid-area: config;
+      }
+      .form {
+        grid-area: form;
+      }
+      .summary-col {
+        grid-area: summary;
+        position: sticky;
+        top: 20px;
+      }
+      .card {
+        padding: 24px;
+        min-width: 0;
+        box-sizing: border-box;
+      }
+      .title {
+        font-family: var(--font-heading);
+        font-size: 18px;
+        font-weight: 700;
+        margin: 0 0 16px;
+      }
+      .form .title:not(:first-child) {
+        margin-top: 26px;
+      }
 
-    .group { margin-bottom: 18px; min-width: 0; }
-    .group:last-child { margin-bottom: 0; }
-    .group-row { margin-bottom: 18px; }
-    .group-label { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--color-text-muted); }
+      .group {
+        margin-bottom: 18px;
+        min-width: 0;
+      }
+      .group:last-child {
+        margin-bottom: 0;
+      }
+      .group-row {
+        margin-bottom: 18px;
+      }
+      .group-label {
+        margin: 0 0 8px;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--color-text-muted);
+      }
+      .group-hint {
+        margin: -4px 0 10px;
+        font-size: 13px;
+        color: var(--color-text-muted);
+      }
 
-    .plan-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-    .plan-opt, .setup-opt { position: relative; text-align: left; cursor: pointer; font: inherit; color: var(--color-text-main);
-      background: var(--color-white); border: 1.5px solid var(--color-border); border-radius: 16px;
-      transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background var(--transition-fast); }
-    .plan-opt { display: flex; flex-direction: column; gap: 4px; padding: 14px 40px 14px 14px; min-height: 76px; }
-    .plan-opt:hover, .setup-opt:hover { border-color: var(--color-brand); }
-    .plan-opt.active, .setup-opt.active { border-color: var(--color-brand); background: var(--color-brand-light); box-shadow: 0 0 0 3px var(--color-brand-light); }
-    .plan-opt-name { font-family: var(--font-heading); font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .plan-opt-desc { font-size: 12.5px; line-height: 1.35; color: var(--color-text-muted); }
-    .tag { padding: 2px 8px; border-radius: var(--radius-pill); background: var(--color-brand); color: var(--color-white); font: 600 10.5px var(--font-base); }
-    .radio-dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--color-border); box-sizing: border-box; flex: none; background: var(--color-white); }
-    .plan-opt .radio-dot { position: absolute; top: 14px; right: 14px; }
-    .active .radio-dot { border: 5px solid var(--color-brand); }
+      .plan-opts {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .plan-opt,
+      .setup-opt {
+        position: relative;
+        text-align: left;
+        cursor: pointer;
+        font: inherit;
+        color: var(--color-text-main);
+        background: var(--color-white);
+        border: 1.5px solid var(--color-border);
+        border-radius: 16px;
+        transition:
+          border-color var(--transition-fast),
+          box-shadow var(--transition-fast),
+          background var(--transition-fast);
+      }
+      .plan-opt {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding: 14px 40px 14px 14px;
+        min-height: 76px;
+      }
+      .plan-opt:hover,
+      .setup-opt:hover {
+        border-color: var(--color-brand);
+      }
+      .plan-opt.active,
+      .setup-opt.active {
+        border-color: var(--color-brand);
+        background: var(--color-brand-light);
+        box-shadow: 0 0 0 3px var(--color-brand-light);
+      }
+      .plan-opt-name {
+        font-family: var(--font-heading);
+        font-weight: 700;
+        font-size: 15px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .plan-opt-desc {
+        font-size: 12.5px;
+        line-height: 1.35;
+        color: var(--color-text-muted);
+      }
+      .tag {
+        padding: 2px 8px;
+        border-radius: var(--radius-pill);
+        background: var(--color-brand);
+        color: var(--color-white);
+        font: 600 10.5px var(--font-base);
+      }
+      .radio-dot {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        border: 2px solid var(--color-border);
+        box-sizing: border-box;
+        flex: none;
+        background: var(--color-white);
+      }
+      .plan-opt .radio-dot {
+        position: absolute;
+        top: 14px;
+        right: 14px;
+      }
+      .active .radio-dot {
+        border: 5px solid var(--color-brand);
+      }
 
-    .seg { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: var(--radius-pill); background: var(--color-bg-light); border: 1px solid var(--color-border); width: fit-content; max-width: 100%; box-sizing: border-box; }
-    .seg-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 0; border-radius: var(--radius-pill);
-      background: transparent; color: var(--color-text-muted); font: 600 13px var(--font-base); cursor: pointer; }
-    .seg-btn.active { background: var(--color-white); color: var(--color-text-main); box-shadow: var(--shadow-md); }
-    .save { padding: 2px 8px; border-radius: var(--radius-pill); background: var(--color-brand-light); color: var(--color-brand); font-size: 11px; font-weight: 700; }
+      .seg {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        padding: 4px;
+        border-radius: var(--radius-pill);
+        background: var(--color-bg-light);
+        border: 1px solid var(--color-border);
+        width: fit-content;
+        max-width: 100%;
+        box-sizing: border-box;
+      }
+      .seg-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 36px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: var(--radius-pill);
+        background: transparent;
+        color: var(--color-text-muted);
+        font: 600 13px var(--font-base);
+        cursor: pointer;
+      }
+      .seg-btn.active {
+        background: var(--color-white);
+        color: var(--color-text-main);
+        box-shadow: var(--shadow-md);
+      }
+      .save {
+        padding: 2px 8px;
+        border-radius: var(--radius-pill);
+        background: var(--color-brand-light);
+        color: var(--color-brand);
+        font-size: 11px;
+        font-weight: 700;
+      }
 
-    .setup-opts { display: grid; gap: 8px; }
-    .setup-opt { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; }
-    .setup-opt strong { display: block; font-size: 14px; }
-    .setup-opt small { display: block; font-size: 12.5px; color: var(--color-text-muted); margin-top: 2px; }
-    .setup-opt .radio-dot { margin-top: 1px; }
+      .setup-opts {
+        display: grid;
+        gap: 8px;
+      }
+      .setup-opt {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 12px 14px;
+      }
+      .setup-opt strong {
+        display: block;
+        font-size: 14px;
+      }
+      .setup-opt small {
+        display: block;
+        font-size: 12.5px;
+        color: var(--color-text-muted);
+        margin-top: 2px;
+      }
+      .setup-opt .radio-dot {
+        margin-top: 1px;
+      }
 
-    .lines { margin: 0 0 8px; display: grid; gap: 10px; }
-    .lines div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
-    .lines dt { color: var(--color-text-muted); margin: 0; }
-    .lines dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
-    .lines .discount dd { color: var(--color-success); }
-    .lines .total { border-top: 1px dashed var(--color-border); padding-top: 12px; font-size: 15px; }
-    .lines .total dt { color: var(--color-text-main); font-weight: 700; }
-    .lines .total dd { font-family: var(--font-heading); font-size: 22px; font-weight: 700; }
-    .setup-lines { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--color-border); }
-    .note { font-size: 13px; color: var(--color-text-muted); margin: 8px 0 0; }
-    .renew { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--color-bg-light); }
-    .renew lucide-icon { flex: none; margin-top: 2px; }
-    .skeleton { display: grid; gap: 10px; }
-    .skeleton span { height: 14px; border-radius: 8px; background: var(--color-bg-light); width: 70%; animation: pulse 1.2s ease-in-out infinite; }
-    .skeleton .wide { height: 22px; width: 100%; }
-    @keyframes pulse { 50% { opacity: .5; } }
+      .lines {
+        margin: 0 0 8px;
+        display: grid;
+        gap: 10px;
+      }
+      .lines div {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 14px;
+      }
+      .lines dt {
+        color: var(--color-text-muted);
+        margin: 0;
+      }
+      .lines dd {
+        margin: 0;
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .lines .discount dd {
+        color: var(--color-success);
+      }
+      .lines .total {
+        border-top: 1px dashed var(--color-border);
+        padding-top: 12px;
+        font-size: 15px;
+      }
+      .lines .total dt {
+        color: var(--color-text-main);
+        font-weight: 700;
+      }
+      .lines .total dd {
+        font-family: var(--font-heading);
+        font-size: 22px;
+        font-weight: 700;
+      }
+      .setup-lines {
+        margin-top: 14px;
+        padding-top: 12px;
+        border-top: 1px solid var(--color-border);
+      }
+      .note {
+        font-size: 13px;
+        color: var(--color-text-muted);
+        margin: 8px 0 0;
+      }
+      .renew {
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+        padding: 10px 12px;
+        border-radius: 12px;
+        background: var(--color-bg-light);
+      }
+      .renew lucide-icon {
+        flex: none;
+        margin-top: 2px;
+      }
+      .skeleton {
+        display: grid;
+        gap: 10px;
+      }
+      .skeleton span {
+        height: 14px;
+        border-radius: 8px;
+        background: var(--color-bg-light);
+        width: 70%;
+        animation: pulse 1.2s ease-in-out infinite;
+      }
+      .skeleton .wide {
+        height: 22px;
+        width: 100%;
+      }
+      @keyframes pulse {
+        50% {
+          opacity: 0.5;
+        }
+      }
 
-    .coupon { margin-top: 16px; }
-    .coupon-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; cursor: pointer;
-      color: var(--color-brand); font: 600 13px var(--font-base); }
-    .coupon-ok { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0; font-size: 13px; color: var(--color-text-main); }
-    .coupon-ok lucide-icon { color: var(--color-success); }
-    .coupon-row { display: flex; gap: 8px; align-items: center; }
-    .coupon-row .input { flex: 1; min-width: 0; text-transform: uppercase; }
-    .coupon-error { color: var(--color-error); margin: 6px 0 0; font-size: 13px; }
+      .coupon {
+        margin-top: 16px;
+      }
+      .coupon-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+        color: var(--color-brand);
+        font: 600 13px var(--font-base);
+      }
+      .coupon-ok {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin: 0;
+        font-size: 13px;
+        color: var(--color-text-main);
+      }
+      .coupon-ok lucide-icon {
+        color: var(--color-success);
+      }
+      .coupon-row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .coupon-row .input {
+        flex: 1;
+        min-width: 0;
+        text-transform: uppercase;
+      }
+      .coupon-error {
+        color: var(--color-error);
+        margin: 6px 0 0;
+        font-size: 13px;
+      }
 
-    .assure { list-style: none; margin: 18px 0 0; padding: 16px 0 0; border-top: 1px solid var(--color-border); display: grid; gap: 10px; }
-    .assure li { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--color-text-muted); line-height: 1.4; }
-    .assure lucide-icon { color: var(--color-success); flex: none; margin-top: 1px; }
+      .assure {
+        list-style: none;
+        margin: 18px 0 0;
+        padding: 16px 0 0;
+        border-top: 1px solid var(--color-border);
+        display: grid;
+        gap: 10px;
+      }
+      .assure li {
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+        font-size: 13px;
+        color: var(--color-text-muted);
+        line-height: 1.4;
+      }
+      .assure lucide-icon {
+        color: var(--color-success);
+        flex: none;
+        margin-top: 1px;
+      }
 
-    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-    .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; min-width: 0; }
-    .field em { font-style: normal; font-weight: 500; color: var(--color-text-muted); }
-    .check-row { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; margin: 22px 0 14px; cursor: pointer; }
-    .check-row input { margin-top: 2px; width: 16px; height: 16px; accent-color: var(--color-brand); flex: none; }
-    .check-row a { color: var(--color-brand); }
-    .form-error { color: var(--color-error); font-size: 13px; margin: 10px 0 0; }
-    .pay { width: 100%; justify-content: center; gap: 8px; }
-    .pay-main { margin-top: 14px; }
-    .pay-hint { margin: 10px 0 16px; text-align: center; font-size: 12.5px; color: var(--color-text-muted); }
-    .spin { animation: spin 1s linear infinite; }
-    @keyframes spin { to { transform: rotate(360deg); } }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 13px;
+        font-weight: 600;
+        min-width: 0;
+      }
+      .field em {
+        font-style: normal;
+        font-weight: 500;
+        color: var(--color-text-muted);
+      }
+      .check-row {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+        font-size: 13px;
+        margin: 22px 0 14px;
+        cursor: pointer;
+      }
+      .check-row input {
+        margin-top: 2px;
+        width: 16px;
+        height: 16px;
+        accent-color: var(--color-brand);
+        flex: none;
+      }
+      .check-row a {
+        color: var(--color-brand);
+      }
+      .form-error {
+        color: var(--color-error);
+        font-size: 13px;
+        margin: 10px 0 0;
+      }
+      .pay {
+        width: 100%;
+        justify-content: center;
+        gap: 8px;
+      }
+      .pay-main {
+        margin-top: 14px;
+      }
+      .pay-hint {
+        margin: 10px 0 16px;
+        text-align: center;
+        font-size: 12.5px;
+        color: var(--color-text-muted);
+      }
+      .spin {
+        animation: spin 1s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
 
-    .mobile-bar { display: none; }
-    .pay:focus-visible, .plan-opt:focus-visible, .setup-opt:focus-visible, .seg-btn:focus-visible, .coupon-toggle:focus-visible {
-      outline: 2px solid var(--color-brand); outline-offset: 2px; }
-    @media (prefers-reduced-motion: reduce) { .spin, .skeleton span { animation: none; } }
+      .mobile-bar {
+        display: none;
+      }
+      .pay:focus-visible,
+      .plan-opt:focus-visible,
+      .setup-opt:focus-visible,
+      .seg-btn:focus-visible,
+      .coupon-toggle:focus-visible {
+        outline: 2px solid var(--color-brand);
+        outline-offset: 2px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .spin,
+        .skeleton span {
+          animation: none;
+        }
+      }
 
-    @media (max-width: 900px) {
-      .layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "config" "summary" "form"; }
-      .summary-col { position: static; }
-    }
-    @media (max-width: 640px) {
-      .checkout-page { padding: 14px 12px 112px; }
-      .card { padding: 20px 16px; }
-      .steps { flex-wrap: nowrap; gap: 6px; }
-      .steps li { font-size: 11.5px; gap: 5px; white-space: nowrap; }
-      .steps li:not(:last-child)::after { width: 8px; margin-left: 0; }
-      .steps span { width: 20px; height: 20px; font-size: 11px; }
-      .plan-opts { grid-template-columns: minmax(0, 1fr); }
-      .plan-opt { min-height: 0; }
-      .seg { width: 100%; }
-      .seg { flex-wrap: nowrap; }
-      .seg-btn { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 2px; padding: 6px 4px; min-width: 0; }
-      .save { padding: 1px 6px; font-size: 10px; }
-      .grid { grid-template-columns: minmax(0, 1fr); }
-      .pay-main { display: none; }
-      .mobile-bar { display: flex; align-items: center; gap: 12px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
-        padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--color-white);
-        border-top: 1px solid var(--color-border); box-shadow: var(--shadow-lg); }
-      .mb-total { display: flex; flex-direction: column; min-width: 0; }
-      .mb-total small { font-size: 11.5px; color: var(--color-text-muted); }
-      .mb-total strong { font-family: var(--font-heading); font-size: 18px; white-space: nowrap; }
-      .mobile-bar .pay { flex: 1; width: auto; min-height: 46px; }
-    }
-  `],
+      @media (max-width: 900px) {
+        .layout {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-areas: 'config' 'summary' 'form';
+        }
+        .summary-col {
+          position: static;
+        }
+      }
+      @media (max-width: 640px) {
+        .checkout-page {
+          padding: 14px 12px 112px;
+        }
+        .card {
+          padding: 20px 16px;
+        }
+        .steps {
+          flex-wrap: nowrap;
+          gap: 6px;
+        }
+        .steps li {
+          font-size: 11.5px;
+          gap: 5px;
+          white-space: nowrap;
+        }
+        .steps li:not(:last-child)::after {
+          width: 8px;
+          margin-left: 0;
+        }
+        .steps span {
+          width: 20px;
+          height: 20px;
+          font-size: 11px;
+        }
+        .plan-opts {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .plan-opt {
+          min-height: 0;
+        }
+        .seg {
+          width: 100%;
+        }
+        .seg {
+          flex-wrap: nowrap;
+        }
+        .seg-btn {
+          flex: 1 1 0;
+          flex-direction: column;
+          justify-content: center;
+          gap: 2px;
+          padding: 6px 4px;
+          min-width: 0;
+        }
+        .save {
+          padding: 1px 6px;
+          font-size: 10px;
+        }
+        .grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .pay-main {
+          display: none;
+        }
+        .mobile-bar {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          position: fixed;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          z-index: 50;
+          padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+          background: var(--color-white);
+          border-top: 1px solid var(--color-border);
+          box-shadow: var(--shadow-lg);
+        }
+        .mb-total {
+          display: flex;
+          flex-direction: column;
+          min-width: 0;
+        }
+        .mb-total small {
+          font-size: 11.5px;
+          color: var(--color-text-muted);
+        }
+        .mb-total strong {
+          font-family: var(--font-heading);
+          font-size: 18px;
+          white-space: nowrap;
+        }
+        .mobile-bar .pay {
+          flex: 1;
+          width: auto;
+          min-height: 46px;
+        }
+      }
+    `,
+  ],
 })
 export class CheckoutComponent implements OnInit {
   private http = inject(HttpClient);
@@ -412,12 +950,36 @@ export class CheckoutComponent implements OnInit {
   quote = signal<Quote | null>(null);
   /** Cupón (HU54): lo escrito, lo aplicado y el motivo si no aplica. */
   /** Implementación (HU55): '' = autoservicio. */
-  setup = signal<'' | 'puesta' | 'pro'>('');
-  readonly setupOptions = [
-    { id: '' as const, label: 'Lo configuro yo', desc: 'Sin costo extra. Guías paso a paso y soporte.' },
-    { id: 'puesta' as const, label: 'Puesta en marcha', desc: 'Conectamos tus canales y dejamos todo listo contigo.' },
-    { id: 'pro' as const, label: 'Implementación Pro', desc: 'Lo configuramos por ti: agentes, flujos y capacitación.' },
+  setup = signal<'' | 'puesta' | 'pro'>('puesta');
+  private readonly allSetupOptions = [
+    {
+      id: '' as const,
+      label: 'Lo configuro yo',
+      desc: 'Sin costo extra. Guías paso a paso y soporte.',
+    },
+    {
+      id: 'puesta' as const,
+      label: 'Puesta en marcha',
+      desc: 'Conectamos tus canales y dejamos todo listo contigo.',
+    },
+    {
+      id: 'pro' as const,
+      label: 'Implementación Pro',
+      desc: 'Lo configuramos por ti: agentes, flujos y capacitación.',
+    },
   ];
+  /** HU98: en el alta pública la implementación es obligatoria; desde la cuenta, opcional. */
+  setupOptions = computed(() =>
+    this.loggedIn() ? this.allSetupOptions : this.allSetupOptions.filter((o) => o.id),
+  );
+  /** HU98: primer cobro del plan mensual (un mes después de hoy). */
+  startsLabel() {
+    // Igual que `addMonths` del servidor: el 31-ene pasa al último día de febrero.
+    const now = new Date();
+    const last = new Date(now.getFullYear(), now.getMonth() + 2, 0).getDate();
+    const d = new Date(now.getFullYear(), now.getMonth() + 1, Math.min(now.getDate(), last));
+    return d.toLocaleDateString('es-PE', { day: 'numeric', month: 'long' });
+  }
   /** El campo del cupón se abre a pedido para no distraer del pago. */
   couponOpen = signal(false);
   couponInput = signal('');
@@ -478,7 +1040,9 @@ export class CheckoutComponent implements OnInit {
     if (period && PERIODS.includes(period)) this.period.set(period);
     if (q.get('moneda') === 'USD') this.currency.set('USD');
     const impl = q.get('implementacion');
+    // Desde la cuenta la implementación es opcional (HU98, D4).
     if (impl === 'puesta' || impl === 'pro') this.setup.set(impl);
+    else if (this.loggedIn()) this.setup.set('');
     const cupon = q.get('cupon');
     if (cupon) { this.couponOpen.set(true); this.couponInput.set(cupon); this.appliedCoupon.set(cupon.trim().toUpperCase()); }
     this.loadQuote();

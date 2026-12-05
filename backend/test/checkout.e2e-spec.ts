@@ -44,6 +44,8 @@ describe('Checkout (HU46)', () => {
 
   beforeAll(async () => {
     process.env.MP_ACCESS_TOKEN = 'TEST-token';
+    // Mecánica de cobro previa a HU98: alta pública sin implementación obligatoria.
+    process.env.CHECKOUT_SETUP_REQUIRED = 'false';
     app = await createApp();
     mp = app.get(MercadoPagoClient);
     preference = jest.spyOn(mp, 'createPreference').mockResolvedValue({
@@ -58,6 +60,7 @@ describe('Checkout (HU46)', () => {
   });
   afterAll(async () => {
     delete process.env.MP_ACCESS_TOKEN;
+    delete process.env.CHECKOUT_SETUP_REQUIRED;
     await app.close();
   });
 

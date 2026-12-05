@@ -71,12 +71,18 @@ export class BillingNoticesService implements OnModuleInit {
       return;
     }
     if (payment.status !== 'pending' && payment.status !== 'rejected') return;
-    const session = payment.externalReference
+    // HU98: en el alta mensual pública, el pago de la implementación es la compra.
+    const ref = payment.externalReference;
+    const setupRef = !!ref?.endsWith(':setup');
+    const found = ref
       ? await this.sessions
-          .findOne({ publicId: payment.externalReference })
+          .findOne({
+            publicId: setupRef ? ref.slice(0, -':setup'.length) : ref,
+          })
           .lean()
           .exec()
       : null;
+    const session = setupRef && !found?.setup?.first ? null : found;
     // Cobro recurrente de una suscripción ya activa: lo avisa HU51 (PastDueService).
     if (payment.mpPreapprovalId) {
       const first = await this.sessions
@@ -95,8 +101,9 @@ export class BillingNoticesService implements OnModuleInit {
       planName: PLANS[session.plan].name,
       period: session.period,
       // Plan + implementación en el mismo cobro (HU55): el monto real.
-      amount:
-        session.setup && !session.setup.separate
+      amount: setupRef
+        ? session.setup!.total
+        : session.setup && !session.setup.separate
           ? Math.round((session.total + session.setup.total) * 100) / 100
           : session.total,
       currency: session.currency,

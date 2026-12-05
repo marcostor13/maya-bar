@@ -382,10 +382,12 @@ export class InvoicingService implements OnModuleInit {
     // Primer pago con cupón (HU54): el comprobante muestra el descuento; los
     // cobros mensuales siguientes no.
     // Pago único con implementación (HU55): el plan y la implementación en el mismo cobro.
+    // Con la implementación descontada entera (HU100) queda solo la línea del plan.
     const withSetup =
       !setupPayment &&
       !!session?.setup &&
       !session.setup.separate &&
+      session.setup.total > 0 &&
       Math.abs(payment.amount - (session.total + session.setup.total)) < 0.01;
     const firstTotal = session
       ? session.total + (withSetup ? session.setup!.total : 0)
@@ -393,6 +395,8 @@ export class InvoicingService implements OnModuleInit {
     const couponFirst =
       kind === 'receipt' &&
       !setupPayment &&
+      // El cupón de la implementación (HU100) va en su línea, no en la del plan.
+      session?.coupon?.appliesTo !== 'setup' &&
       !!session?.coupon?.discount &&
       Math.abs(payment.amount - firstTotal) < 0.01 &&
       !(await this.payments
@@ -439,6 +443,10 @@ export class InvoicingService implements OnModuleInit {
       // Primer pago con cupón (HU54): el comprobante muestra el descuento.
       ...(couponFirst && !withSetup
         ? { discount: session.coupon!.discount }
+        : {}),
+      // Pago aparte de la implementación con cupón (HU100 R6): muestra el descuento.
+      ...(setupPayment && session?.setup?.couponDiscount
+        ? { discount: session.setup.couponDiscount }
         : {}),
       // Plan + implementación en el mismo pago: una línea para cada uno (HU55).
       ...(withSetup
