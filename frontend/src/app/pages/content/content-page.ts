@@ -190,7 +190,12 @@ export class ContentPageComponent {
   readonly CheckCircle2 = CheckCircle2;
   readonly ChevronRight = ChevronRight;
 
-  readonly page = computed(() => pageBySlug(this.route.snapshot.data['slug'] as string));
+  readonly page = computed(
+    () =>
+      // Guía publicada desde el panel (HU104) o página estática.
+      (this.route.snapshot.data['page'] as ContentPage | null | undefined) ??
+      pageBySlug(this.route.snapshot.data['slug'] as string),
+  );
   readonly related = computed(() =>
     (this.page()?.related ?? []).map((s) => pageBySlug(s)).filter((p): p is ContentPage => !!p),
   );

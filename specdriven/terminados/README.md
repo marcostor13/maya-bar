@@ -5,6 +5,8 @@ La más reciente arriba. Cada carpeta contiene `hu.md`, `spec.md`, `plan.md`,
 
 | Fecha | Historia | Estado | Verificación |
 |---|---|---|---|
+| 2026-12-04 | [HU104 — Guía semanal en borrador con aprobación](2026-12-04-hu104-guia-semanal/cierre.md) | Terminada | 8 CUMPLE |
+| 2026-12-04 | [HU103 — Monitoreo diario de SEO y GEO](2026-12-04-hu103-seo-geo-diario/cierre.md) | Terminada (pendiente la cuenta de Search Console) | 8 CUMPLE · 1 [usuario] |
 | 2026-12-04 | [HU101 — Textos de la implementación obligatoria y "hoy pagas"](2026-12-04-hu101-textos-implementacion/cierre.md) | Terminada (pendiente pegar el prompt de ventas) | 5 CUMPLE · 1 PARCIAL [usuario] |
 | 2026-12-04 | [HU100 — Cupones sobre la implementación](2026-12-04-hu100-cupones-implementacion/cierre.md) | Terminada (pendiente crear `VERANO`) | 8 CUMPLE; hallazgos alto, medios y bajos corregidos |
 | 2026-12-04 | [HU98 — Implementación obligatoria en el alta pagada](2026-12-04-hu98-implementacion-obligatoria/cierre.md) | Terminada (pendientes del usuario) | 9 CUMPLE · 1 [usuario] · H1 corregido tras el verificador |

@@ -19,5 +19,7 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'blog', renderMode: RenderMode.Prerender },
   { path: 'herramientas/calculadora-costo-whatsapp', renderMode: RenderMode.Prerender },
   ...CONTENT_SLUGS.map((path) => ({ path, renderMode: RenderMode.Prerender as const })),
+  // Guías publicadas desde el panel SEO (HU104): se pintan en el servidor al pedirlas.
+  { path: 'guias/:slug', renderMode: RenderMode.Server },
   { path: '**', renderMode: RenderMode.Client },
 ];

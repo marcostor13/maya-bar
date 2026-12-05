@@ -1,4 +1,5 @@
 import { CONTENT_SLUGS } from './pages/content/content.slugs';
+import { guideResolver } from './pages/content/guide.resolver';
 import { Routes } from '@angular/router';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
@@ -131,6 +132,12 @@ export const routes: Routes = [
     data: { slug },
     loadComponent: () => import('./pages/content/content-page').then(m => m.ContentPageComponent),
   })),
+  {
+    // Guías publicadas desde el panel SEO, sin deploy (HU104).
+    path: 'guias/:slug',
+    resolve: { page: guideResolver },
+    loadComponent: () => import('./pages/content/content-page').then(m => m.ContentPageComponent),
+  },
   {
     // Link público de una cotización (HU68).
     path: 'q/:token',
@@ -364,6 +371,12 @@ export const routes: Routes = [
         // IA de la plataforma para las empresas sin key propia (HU85).
         path: 'admin/ai',
         loadComponent: () => import('./pages/admin/platform-ai').then(m => m.AdminPlatformAiComponent),
+        canActivate: [roleGuard('SUPERADMIN')],
+      },
+      {
+        // Monitoreo SEO/GEO diario y guías en borrador (HU103, HU104).
+        path: 'admin/seo',
+        loadComponent: () => import('./pages/admin/seo-admin').then(m => m.AdminSeoComponent),
         canActivate: [roleGuard('SUPERADMIN')],
       },
       {

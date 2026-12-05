@@ -22,6 +22,7 @@
     "e2e:server": "node test/support/e2e-server.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@aws-sdk/client-s3": "^3.1041.0",
     "@nestjs/common": "^11.0.1",
     "@nestjs/config": "^4.0.4",

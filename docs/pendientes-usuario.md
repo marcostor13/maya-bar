@@ -34,6 +34,7 @@ tarda hasta 20 días). Resultado de la primera solicitud:
 | `META_LEAD_ADS_ENABLED` | Ver 1.7 | `false` hasta que Meta apruebe |
 | `SALES_NOTIFY_EMAIL` | Aviso de cada venta (HU75). Opcional: si falta va a `admin@ignia.site`. | — |
 | `INVOICING_AUTO` | Emisión automática con Nubefact. Déjala sin poner (o `false`): facturas a mano desde Facturación > Comprobantes > Por facturar. | `false` |
+| `SEO_MONITOR_ENABLED` | Monitoreo SEO/GEO (HU103). No hace falta: en producción ya corre. Ponla en `false` para apagarlo. | — |
 | `NUBEFACT_URL`, `NUBEFACT_TOKEN` | Solo cuando quieras facturación automática. Ver `docs/facturacion-nubefact.md`. | pendiente |
 
 ## 3. Pruebas reales que solo tú puedes hacer
@@ -66,6 +67,9 @@ tarda hasta 20 días). Resultado de la primera solicitud:
 | Plan de captación con implementación (`docs/plan-clientes-implementacion.md`) | 1) Aprobar cupón `VERANO` (S/ 390). Desde la HU100 se crea en `/admin/coupons` → Nuevo cupón: código `VERANO`, Aplica a «La implementación», monto fijo S/ 100 en PEN, paquete Puesta en marcha (dura «una vez»). garantía de 7 días y Optimización mensual S/ 290. 2) Pedir permiso a Factor Élite para usar su caso. 3) Confirmar presupuesto: Meta S/ 1.500/mes desde la semana 1, Google S/ 1.500/mes desde el mes 2. 4) Decidir quién entrega si pasan de 8–10 implementaciones al mes. |
 | HU98, implementación obligatoria | **Desplegada el 2026-12-04 (72ab529) sin la prueba del sandbox. Hacerla cuanto antes, o vigilar la primera venta mensual real:**<br>1) Prueba en el sandbox de Mercado Pago: compra mensual en `/checkout` con la Puesta en marcha. Comprobar:<br>• que hoy cobra solo la implementación;<br>• que llega el correo de bienvenida con "Activa el cobro mensual";<br>• que al autorizar la suscripción Mercado Pago **no cobra ese día** y muestra el primer cobro a un mes.<br>Si Mercado Pago cobra ese día, poner `CHECKOUT_SETUP_REQUIRED=false` en Coolify y avisarme.<br>2) Ya desplegadas juntas HU98, HU100 y HU101: la landing dice que la implementación es obligatoria y que en mensual hoy se paga solo eso. Si se usa `CHECKOUT_SETUP_REQUIRED=false`, la landing queda contradiciendo al checkout: avisarme para ajustar la nota "Hoy pagas". |
 | HU101, textos de la implementación | Después de desplegar, pegar el bloque "Prompt" actualizado de `docs/agente-ventas-maya.md` en **Agentes IA > Maya — Ventas**. Hasta entonces, el agente en producción sigue ofreciendo la implementación como opcional. |
+
+| HU103, Search Console en el panel SEO | Crear la cuenta de servicio: (1) en console.cloud.google.com, un proyecto con la API «Google Search Console API» activada; (2) IAM → Cuentas de servicio → crear una (sin roles) y en «Claves» agregar una clave JSON; (3) en Search Console → Configuración → Usuarios y permisos, agregar el correo de la cuenta con permiso «Restringido» en `sc-domain:mayacrm.site`; (4) pegar el JSON en **/admin/seo → Configuración**. Mientras tanto el panel muestra «Sin configurar» y lo demás funciona. |
+| HU104, guías en borrador | Revisar cada lunes la guía nueva en **/admin/seo → Guías en borrador**: corregir los datos marcados con [VERIFICAR] (no deja publicar con ellos) y publicar o descartar. |
 
 ## 4. Fuera de lo hecho
 

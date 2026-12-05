@@ -834,6 +834,7 @@ export class ShellComponent {
           { key: 'admin-billing', label: 'Suscripciones', icon: Wallet, route: '/admin/billing' },
           { key: 'admin-onboarding', label: 'Implementaciones', icon: ClipboardCheck, route: '/admin/onboarding' },
           { key: 'admin-ai', label: 'IA de la plataforma', icon: Bot, route: '/admin/ai' },
+          { key: 'admin-seo', label: 'SEO y GEO', icon: Radar, route: '/admin/seo' },
         ],
       }];
     }

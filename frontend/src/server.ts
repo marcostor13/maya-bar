@@ -11,6 +11,7 @@ import { isPlatformHost } from './app/shared/custom-domain';
 import { eventMeta, injectMeta, type EventMeta } from './app/shared/event-meta';
 import { CONTENT_PAGES } from './app/pages/content/content.data';
 import { CONTENT_SLUGS } from './app/pages/content/content.slugs';
+import type { ContentPage } from './app/pages/content/content.model';
 import { buildLlms, buildLlmsFull, buildRss, buildSitemap } from './app/pages/content/seo-files';
 import { environment } from './environments/environment';
 
@@ -207,23 +208,54 @@ app.use(['/sitemap.xml', '/llms.txt', '/llms-full.txt', '/blog/rss.xml'], (req, 
   if (isPlatformHost(host, extraAllowedHosts)) next();
   else res.status(404).end();
 });
-app.get('/sitemap.xml', (_req, res) => {
-  res.setHeader('Cache-Control', SEO_FILES_CACHE);
-  res.type('application/xml').send(buildSitemap(environment.siteUrl, CONTENT_PAGES));
+/**
+ * Guías publicadas desde el panel SEO (HU104), con caché de 5 minutos. Si la
+ * API no responde se usa la última lista buena: el sitemap nunca las pierde
+ * por un fallo pasajero.
+ */
+let guidesCache: { at: number; pages: ContentPage[] } = { at: 0, pages: [] };
+async function publishedGuides(): Promise<ContentPage[]> {
+  if (Date.now() - guidesCache.at < META_TTL_MS) return guidesCache.pages;
+  const pages = await getJson<ContentPage[]>(`${API}/public/seo/guides`);
+  guidesCache = { at: Date.now(), pages: Array.isArray(pages) ? pages : guidesCache.pages };
+  return guidesCache.pages;
+}
+const allPages = async () => [...CONTENT_PAGES, ...(await publishedGuides())];
+
+app.get('/sitemap.xml', (_req, res, next) => {
+  allPages()
+    .then((pages) => {
+      res.setHeader('Cache-Control', SEO_FILES_CACHE);
+      res.type('application/xml').send(buildSitemap(environment.siteUrl, pages));
+    })
+    .catch(next);
 });
 let llmsBase: string | null = null;
-app.get('/llms.txt', (_req, res) => {
+app.get('/llms.txt', (_req, res, next) => {
   llmsBase ??= readFileSync(join(browserDistFolder, 'llms.txt'), 'utf8');
-  res.setHeader('Cache-Control', SEO_FILES_CACHE);
-  res.type('text/plain').send(buildLlms(llmsBase, environment.siteUrl, CONTENT_PAGES));
+  const base = llmsBase;
+  allPages()
+    .then((pages) => {
+      res.setHeader('Cache-Control', SEO_FILES_CACHE);
+      res.type('text/plain').send(buildLlms(base, environment.siteUrl, pages));
+    })
+    .catch(next);
 });
-app.get('/blog/rss.xml', (_req, res) => {
-  res.setHeader('Cache-Control', SEO_FILES_CACHE);
-  res.type('application/rss+xml').send(buildRss(environment.siteUrl, CONTENT_PAGES));
+app.get('/blog/rss.xml', (_req, res, next) => {
+  allPages()
+    .then((pages) => {
+      res.setHeader('Cache-Control', SEO_FILES_CACHE);
+      res.type('application/rss+xml').send(buildRss(environment.siteUrl, pages));
+    })
+    .catch(next);
 });
-app.get('/llms-full.txt', (_req, res) => {
-  res.setHeader('Cache-Control', SEO_FILES_CACHE);
-  res.type('text/plain').send(buildLlmsFull(environment.siteUrl, CONTENT_PAGES));
+app.get('/llms-full.txt', (_req, res, next) => {
+  allPages()
+    .then((pages) => {
+      res.setHeader('Cache-Control', SEO_FILES_CACHE);
+      res.type('text/plain').send(buildLlmsFull(environment.siteUrl, pages));
+    })
+    .catch(next);
 });
 
 // Páginas prerenderizadas (`app.routes.server.ts`): `express.static` con
@@ -250,6 +282,17 @@ app.use((req, res, next) => {
     res.status(404).type('text/plain').send('No encontrado');
     return;
   }
+  // Guía publicada desde el panel (HU104): indexable y pintada en el servidor.
+  const guide = /^\/guias\/([a-z0-9-]+)$/.exec(req.path);
+  if (guide)
+    return void publishedGuides()
+      .then((pages) => {
+        if (pages.some((p) => p.slug === `guias/${guide[1]}`))
+          res.setHeader('Cache-Control', 'public, max-age=300');
+        else res.setHeader('X-Robots-Tag', 'noindex');
+        next();
+      })
+      .catch(next);
   // El resto de rutas es la app con sesión: no se indexa.
   res.setHeader('X-Robots-Tag', 'noindex');
   next();

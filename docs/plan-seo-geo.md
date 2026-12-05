@@ -160,6 +160,21 @@ pregunte por esas herramientas.
   - "chatbot con IA para WhatsApp Business"
 - Las fuentes citadas que no son nuestras indican dónde conseguir presencia.
 
+### Automatización (HU103, HU104, 2026-12-04)
+- Cada día a las 7:00 (Lima) el backend revisa todas las URL del sitemap
+  (estado, título, descripción, canonical, noindex, JSON-LD), `robots.txt` y
+  `llms.txt`; avisa a IndexNow las URL nuevas o con `lastmod` distinto; hace 6
+  preguntas del banco de 30 a Claude y ChatGPT con búsqueda web (el banco se
+  recorre cada 5 días) y trae Search Console si hay cuenta de servicio.
+- Si algo cambia (problema técnico nuevo, un asistente empieza o deja de
+  mencionarnos o citarnos, caída de impresiones > 30 %, una parte falla) llega un
+  correo. Todo queda en el panel `/admin/seo` con tendencia de 14 días.
+- Cada lunes a las 8:00 la IA redacta una guía en borrador con los precios reales
+  del catálogo y las consultas de Search Console sin página. Solo se publica con
+  aprobación en el panel; publicada sale en `/guias/<ruta>`, el sitemap, el RSS y
+  `llms.txt`, y se avisa a IndexNow, sin deploy.
+- Costo estimado: US$ 0,5–1 al día de IA (panel GEO) y ~US$ 0,3 por guía.
+
 ### Responsables
 - Técnico (plantillas, sitemap, JSON-LD, `llms-full.txt`): desarrollo.
 - Contenido: 6 páginas de función + 4 comparativas + 4 industrias + 6 guías ≈ 20

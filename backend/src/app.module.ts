@@ -50,6 +50,7 @@ import { EmailAccountsModule } from './email-accounts/email-accounts.module';
 import { CalendarModule } from './calendar/calendar.module';
 import { BillingModule } from './billing/billing.module';
 import { BillingAdminModule } from './billing-admin/billing-admin.module';
+import { SeoModule } from './seo/seo.module';
 import { AutomationsModule } from './automations/automations.module';
 import { RoutingModule } from './routing/routing.module';
 import { AuditModule } from './audit/audit.module';
@@ -118,6 +119,7 @@ import { AgencyModule } from './agency/agency.module';
     ApiAccessModule,
     BillingModule,
     BillingAdminModule,
+    SeoModule,
     AutomationsModule,
     RoutingModule,
     AuditModule,
