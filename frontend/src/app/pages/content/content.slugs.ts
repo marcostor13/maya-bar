@@ -20,6 +20,7 @@ export const CONTENT_SLUGS = [
   'comparar/kommo',
   'comparar/leadsales',
   'comparar/wati',
+  'comparar/respondio',
   'guias/costo-mensajes-whatsapp-peru',
   'guias/whatsapp-business-a-api-oficial',
   'guias/mejores-crm-whatsapp-peru',

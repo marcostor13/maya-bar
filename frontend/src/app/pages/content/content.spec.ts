@@ -89,7 +89,9 @@ describe('Páginas de contenido (HU79–HU83)', () => {
   it('las comparativas dicen la fecha de revisión y sus fuentes', () => {
     for (const p of CONTENT_PAGES.filter((x) => x.kind === 'comparativa')) {
       expect(p.sources?.length, p.slug).toBeGreaterThan(0);
-      expect(p.sections[0].table?.note, p.slug).toContain('25 de noviembre de 2026');
+      const longDate = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+        .format(new Date(`${p.updated}T00:00:00Z`));
+      expect(p.sections[0].table?.note, p.slug).toContain(longDate);
     }
   });
 

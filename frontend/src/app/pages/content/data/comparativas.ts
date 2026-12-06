@@ -20,6 +20,19 @@ const HUBSPOT_SEAT = 20;
 const KOMMO = { base: 25, advanced: 35, pro: 45 };
 const LEADSALES = { basico: { usd: 97, users: 3 }, profesional: { usd: 133, users: 4 }, ai: 87 };
 const WATI = { growth: { usd: 59, users: 3, active: 500 }, pro: { usd: 119, users: 5, active: 1000 } };
+/**
+ * Respond.io, pago mensual (respond.io/pricing, revisado el 6-dic-2026). Con
+ * pago anual: US$ 79, 159 y 279. Growth y Advanced incluyen 1.000 contactos
+ * activos al mes; el excedente se cobra por bloques de 100.
+ */
+const RESPONDIO_REVIEWED = '2026-12-06';
+const RESPONDIO_NOTE = 'Datos de Respond.io tomados de su página oficial de precios el 6 de diciembre de 2026 (pago mensual). Los precios pueden cambiar; confirma en su web antes de decidir.';
+const RESPONDIO = {
+  starter: { usd: 99, annual: 79, users: 5, extraUser: 15 },
+  growth: { usd: 199, annual: 159, users: 10, extraUser: 25, mac: 1000, mac100: 12 },
+  advanced: { usd: 349, annual: 279, users: 10, extraUser: 30, mac: 1000, mac100: 15 },
+};
+const respondioFor = (p: { usd: number; users: number; extraUser: number }, n: number) => p.usd + Math.max(0, n - p.users) * p.extraUser;
 
 /** Tamaños de equipo de los ejemplos de costo. */
 const TEAMS = [3, 5, 10];
@@ -495,7 +508,129 @@ export const COMPARISON_PAGES: ContentPage[] = [
       { q: '¿Maya CRM sirve si solo quiero WhatsApp?', a: 'Sí. Puedes empezar solo con la bandeja de WhatsApp y sumar formularios, eventos o campañas cuando quieras.' },
       { q: '¿Puedo verlo antes de pagar?', a: 'Maya CRM te muestra una demo en vivo por WhatsApp antes de contratar; Wati ofrece una prueba de 7 días.' },
     ],
-    related: ['crm-whatsapp', 'campanas-whatsapp', 'comparar/leadsales', 'bandeja-unificada', 'guias/mejores-crm-whatsapp-peru'],
+    related: ['crm-whatsapp', 'campanas-whatsapp', 'comparar/leadsales', 'comparar/respondio', 'bandeja-unificada', 'guias/mejores-crm-whatsapp-peru'],
     sources: [{ label: 'Wati: precios', url: 'https://www.wati.io/es/pricing/' }, META_PRICING],
+  },
+  {
+    slug: 'comparar/respondio',
+    kind: 'comparativa',
+    title: 'Maya CRM vs Respond.io: precio, IA y campañas por WhatsApp',
+    description: 'Maya CRM y Respond.io comparados: precio por equipo, contactos activos, IA, campañas, email marketing, formularios y eventos.',
+    h1: 'Maya CRM vs Respond.io: qué conviene para vender por WhatsApp',
+    answer: `Respond.io es una bandeja omnicanal fuerte, pero sus campañas, automatizaciones y agentes de IA empiezan en Growth, a US$ ${RESPONDIO.growth.usd} al mes. Maya CRM trae agentes de IA en todos los planes, email marketing, formularios y eventos desde ${maya(inicia)}.`,
+    updated: RESPONDIO_REVIEWED,
+    sections: [
+      {
+        h2: 'Comparación rápida',
+        table: {
+          head: ['', 'Maya CRM', 'Respond.io'],
+          rows: [
+            ['Precio (pago mensual)', `${maya(inicia)} · ${maya(crece)}`, `Starter US$ ${RESPONDIO.starter.usd} (${RESPONDIO.starter.users} usuarios), Growth US$ ${RESPONDIO.growth.usd} (${RESPONDIO.growth.users} usuarios), Advanced US$ ${RESPONDIO.advanced.usd} (${RESPONDIO.advanced.users} usuarios)`],
+            ['Límite de contactos', `${inicia.contacts} a ${escala.contacts} contactos guardados según plan`, `Starter sin límite de contactos activos; Growth y Advanced incluyen ${fmtNum(RESPONDIO.growth.mac)} contactos activos al mes y cobran el excedente`],
+            ['Mensajes de WhatsApp', 'Los cobra Meta, sin recargo de Maya', 'Los cobra Meta, sin recargo de Respond.io'],
+            ['Agentes de IA', 'En todos los planes', 'Desde Growth (Starter trae asistencia con IA, sin agentes)'],
+            ['Campañas masivas y automatizaciones', `Campañas de WhatsApp desde ${crece.name}; secuencias desde ${crece.name}`, 'Broadcasts y Workflows desde Growth'],
+            ['Email marketing', 'Sí, en todos los planes', NV],
+            ['Formularios web y eventos', 'Sí', NV],
+            ['Canales', 'WhatsApp, Instagram, Messenger y correo', 'WhatsApp, Instagram, Facebook, TikTok, correo y llamadas, según su web'],
+            ['Antes de contratar', 'Demo en vivo por WhatsApp', 'Prueba de 7 días sin tarjeta (sin broadcasts)'],
+          ],
+          note: RESPONDIO_NOTE,
+        },
+      },
+      {
+        h2: '¿Cuánto cuesta Respond.io frente a Maya CRM según el tamaño del equipo?',
+        paragraphs: [
+          `Respond.io cobra por plan con usuarios incluidos y suma usuarios adicionales: US$ ${RESPONDIO.starter.extraUser} al mes en Starter, US$ ${RESPONDIO.growth.extraUser} en Growth y US$ ${RESPONDIO.advanced.extraUser} en Advanced, con pago mensual. Con pago anual los planes bajan a US$ ${RESPONDIO.starter.annual}, US$ ${RESPONDIO.growth.annual} y US$ ${RESPONDIO.advanced.annual} al mes.`,
+          `La comparación justa depende de lo que necesites. Si quieres campañas masivas o automatizaciones, en Respond.io el plan mínimo es Growth (${usd(RESPONDIO.growth.usd)}) y en Maya es ${crece.name} (${usd(crece.usd)}). Si solo quieres la bandeja compartida, Respond.io Starter cuesta ${usd(RESPONDIO.starter.usd)} y Maya ${inicia.name} ${usd(inicia.usd)}, que además trae agentes de IA.`,
+        ],
+        table: {
+          head: ['Usuarios', 'Respond.io Starter', 'Respond.io Growth', `Maya ${inicia.name}`, `Maya ${crece.name}`],
+          rows: TEAMS.map((n) => [
+            String(n),
+            usd(respondioFor(RESPONDIO.starter, n)),
+            `${usd(respondioFor(RESPONDIO.growth, n))} + contactos activos sobre ${fmtNum(RESPONDIO.growth.mac)}`,
+            mayaFor(inicia, n),
+            mayaFor(crece, n),
+          ]),
+          note: `${RESPONDIO_NOTE} ${PRICING_NOTE}`,
+        },
+      },
+      {
+        h2: '¿Qué son los contactos activos de Respond.io y cuánto cuestan?',
+        paragraphs: [
+          'Respond.io llama contacto activo a toda persona con la que conversaste por chat o llamada en el mes de facturación. Growth y Advanced incluyen 1.000 al mes; si te pasas, cobra el excedente por bloques de 100 al cierre del mes.',
+          `El bloque de 100 contactos activos extra cuesta US$ ${RESPONDIO.growth.mac100} en Growth y US$ ${RESPONDIO.advanced.mac100} en Advanced. Por ejemplo, un mes con 3.000 contactos activos en Growth suma 20 bloques: ${usd(20 * RESPONDIO.growth.mac100)} sobre el precio del plan. Respond.io recomienda subir de plan si el aumento es permanente.`,
+          `Maya CRM no cobra por contactos activos: limita cuántos contactos guardas en tu base (${PLAN_FACTS.map((p) => `${p.name}, ${p.contacts}`).join('; ')}), sin importar cuántos te escriban cada mes. Si haces campañas grandes o recibes muchos leads de anuncios, esta diferencia pesa en la factura.`,
+        ],
+      },
+      {
+        h2: '¿Cuánto pagas por los mensajes de WhatsApp?',
+        paragraphs: [
+          'En las dos plataformas pagas a Meta los mensajes de la API oficial, y ninguna suma recargo propio: Respond.io lo indica en su calculadora de precios de WhatsApp y Maya CRM tampoco añade margen.',
+          `La tarifa de lista de Meta para Perú, vigente desde el ${WA_PERU.effective}, es de ${fmtUsd(WA_PERU.marketing)} por mensaje de marketing, ${fmtUsd(WA_PERU.utility)} por mensaje de utilidad y ${fmtUsd(WA_PERU.authentication)} por mensaje de autenticación. Una campaña de 1.000 mensajes de marketing a Perú cuesta ${THOUSAND_MARKETING} con esa tarifa, en cualquiera de las dos.`,
+        ],
+      },
+      {
+        h2: '¿Qué IA trae cada uno?',
+        paragraphs: [
+          'Respond.io incluye en Starter herramientas de IA para ayudar al agente humano (redactar y mejorar respuestas). Los agentes de IA que responden solos llegan desde Growth, y todos los planes consumen créditos de IA: 5.000 en Starter y desde 10.000 en Growth, con excedente de US$ 15 por cada 1.000 créditos.',
+          `En Maya CRM los agentes de IA están en todos los planes (${PLAN_FACTS.map((p) => `${p.name}, ${p.aiAgents}`).join('; ')}). Responden por WhatsApp e Instagram con tus documentos PDF, y eliges el modelo: Claude, OpenAI, Gemini o DeepSeek. Un vendedor puede tomar la conversación cuando quiera.`,
+        ],
+      },
+      {
+        h2: 'Qué tiene Maya CRM además de la bandeja',
+        paragraphs: [
+          'Respond.io se centra en la bandeja omnicanal, las automatizaciones y las llamadas. Maya CRM cubre también la parte de marketing y el seguimiento comercial en el mismo lugar:',
+        ],
+        items: [
+          ...MAYA_EXTRAS,
+          'Campañas de email en todos los planes, además de campañas masivas de WhatsApp desde Crece.',
+          `Secuencias automáticas de WhatsApp y email, y reparto automático de leads entre vendedores, desde ${crece.name}.`,
+          'Precios en dólares o en soles y atención en español.',
+        ],
+      },
+      {
+        h2: '¿Puedo usar el mismo número de WhatsApp si me cambio de Respond.io?',
+        paragraphs: [
+          'Sí. El número es tuyo: lo desconectas de la API en Respond.io y lo conectas en Maya CRM con el registro guiado de Meta, porque un número solo puede estar en la API desde una plataforma a la vez.',
+          'Tus clientes siguen escribiendo al mismo número. Las plantillas aprobadas por Meta pertenecen a tu cuenta de WhatsApp Business; si cambias de cuenta, tendrás que enviarlas otra vez a aprobación.',
+        ],
+      },
+      {
+        h2: 'Cómo pasar de Respond.io a Maya CRM',
+        steps: migrationSteps('Respond.io'),
+      },
+      {
+        h2: 'Para quién puede convenir Respond.io',
+        items: [
+          'Si atiendes por TikTok o necesitas llamadas y agentes de IA de voz dentro de la misma bandeja.',
+          'Si tu equipo es grande y necesita varios espacios de trabajo, SSO o webhooks avanzados (plan Advanced).',
+          'Si solo quieres una bandeja compartida sin campañas: Starter no limita los contactos activos.',
+        ],
+      },
+      {
+        h2: 'Checklist antes de decidir',
+        items: [
+          '¿Cuántas personas distintas te escriben al mes? En Growth y Advanced cada bloque de 100 sobre 1.000 se paga aparte.',
+          '¿Necesitas campañas masivas y automatizaciones desde el primer mes?',
+          '¿Quieres que un agente de IA responda solo o te basta con ayuda para redactar?',
+          '¿Necesitas email marketing, formularios web o eventos en el mismo sistema?',
+          '¿Cuántos usuarios tendrá tu equipo en un año y cuánto suma cada usuario adicional?',
+        ],
+      },
+    ],
+    faqs: [
+      { q: '¿Respond.io cobra recargo sobre los mensajes de WhatsApp?', a: 'No. Según su web, solo pagas lo que cobra Meta. Maya CRM tampoco suma recargo.' },
+      { q: '¿Respond.io tiene agentes de IA en todos los planes?', a: 'No. Los agentes de IA están desde Growth; Starter trae herramientas de IA para ayudar al agente humano. En Maya CRM los agentes están en todos los planes.' },
+      { q: '¿Qué pasa si paso los 1.000 contactos activos en Respond.io?', a: `En Growth y Advanced se cobra el excedente por bloques de 100: US$ ${RESPONDIO.growth.mac100} en Growth y US$ ${RESPONDIO.advanced.mac100} en Advanced, al cierre del mes.` },
+      { q: '¿Puedo verlo antes de pagar?', a: 'Maya CRM te muestra una demo en vivo por WhatsApp antes de contratar; Respond.io ofrece una prueba de 7 días sin tarjeta, sin broadcasts.' },
+    ],
+    related: ['crm-whatsapp', 'agentes-ia-whatsapp', 'comparar/wati', 'comparar/kommo', 'guias/mejores-crm-whatsapp-peru'],
+    sources: [
+      { label: 'Respond.io: precios', url: 'https://respond.io/pricing' },
+      { label: 'Respond.io: calculadora de precios de WhatsApp', url: 'https://respond.io/whatsapp-pricing-calculator' },
+      META_PRICING,
+    ],
   },
 ];
