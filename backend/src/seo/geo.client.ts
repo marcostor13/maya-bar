@@ -64,9 +64,12 @@ export class GeoClient {
             type: 'web_search_20260318',
             name: 'web_search',
             max_uses: 3,
+            // La búsqueda de Claude rechaza `country: 'PE'` ("Country code PE
+            // is not supported"); ciudad y zona horaria sí se aceptan.
             user_location: {
               type: 'approximate',
-              country: 'PE',
+              city: 'Lima',
+              region: 'Lima',
               timezone: 'America/Lima',
             },
           },

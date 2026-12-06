@@ -64,13 +64,38 @@ export class ResourcesComponent {
     .filter((g) => g.pages.length);
 
   constructor() {
-    inject(SeoService).apply({
-      title: 'Recursos: funciones, comparativas y guías — Maya CRM',
-      description:
-        'Guías, comparativas y casos por industria para vender por WhatsApp con un CRM: costos de mensajes, IA, campañas y formularios.',
-      path: '/recursos',
-      image: '/og-image.png',
-      siteUrl: environment.siteUrl,
+    const seo = inject(SeoService);
+    const site = environment.siteUrl.replace(/\/$/, '');
+    const title = 'Recursos: funciones, comparativas y guías — Maya CRM';
+    const description =
+      'Guías, comparativas y casos por industria para vender por WhatsApp con un CRM: costos de mensajes, IA, campañas y formularios.';
+    seo.apply({ title, description, path: '/recursos', image: '/og-image.png', siteUrl: environment.siteUrl });
+    const items = [
+      { name: 'Calculadora del costo de WhatsApp Business API', url: `${site}/herramientas/calculadora-costo-whatsapp` },
+      { name: 'Blog de Maya CRM', url: `${site}/blog` },
+      ...this.groups.flatMap((g) => g.pages.map((p) => ({ name: p.h1, url: `${site}/${p.slug}` }))),
+    ];
+    seo.setJsonLd('collection', {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: title,
+      description,
+      url: `${site}/recursos`,
+      inLanguage: 'es',
+      publisher: { '@type': 'Organization', name: 'Maya CRM', url: site },
+      mainEntity: {
+        '@type': 'ItemList',
+        numberOfItems: items.length,
+        itemListElement: items.map((it, i) => ({ '@type': 'ListItem', position: i + 1, name: it.name, url: it.url })),
+      },
+    });
+    seo.setJsonLd('breadcrumb', {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Inicio', item: `${site}/` },
+        { '@type': 'ListItem', position: 2, name: 'Recursos', item: `${site}/recursos` },
+      ],
     });
   }
 }

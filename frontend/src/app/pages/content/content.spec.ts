@@ -6,6 +6,7 @@ import { FUNCTION_LINKS, SOLUTION_LINKS } from './content.links';
 import { buildLlms, buildLlmsFull, buildRss, buildSitemap } from './seo-files';
 import { blogPosts, publishedOf } from './content.model';
 import { BlogComponent } from './blog';
+import { ResourcesComponent } from './resources';
 import { COMPETITORS, COMPETITORS_REVIEWED } from './facts';
 import { LATEST_GUIDES } from './content.latest';
 import { PLAN_FACTS, fmtUsd } from './facts';
@@ -138,6 +139,18 @@ describe('Páginas de contenido (HU79–HU83)', () => {
     expect(ld).toEqual(expect.arrayContaining(['Article', 'BreadcrumbList', 'FAQPage']));
     expect(document.head.querySelector("link[rel='canonical']")?.getAttribute('href')).toContain('/comparar/kommo');
     expect(document.title).toBe(p.title);
+  });
+
+  it('/recursos deja JSON-LD CollectionPage con la lista de páginas y migas', async () => {
+    await TestBed.configureTestingModule({ imports: [ResourcesComponent], providers: [provideRouter([])] }).compileComponents();
+    TestBed.createComponent(ResourcesComponent).detectChanges();
+    const ld = [...document.head.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent!));
+    const col = ld.find((x) => x['@type'] === 'CollectionPage');
+    expect(col.url).toMatch(/\/recursos$/);
+    expect(col.mainEntity.numberOfItems).toBe(CONTENT_PAGES.length + 2);
+    const urls: string[] = col.mainEntity.itemListElement.map((i: { url: string }) => i.url);
+    for (const p of CONTENT_PAGES) expect(urls.some((u) => u.endsWith(`/${p.slug}`))).toBe(true);
+    expect(ld.some((x) => x['@type'] === 'BreadcrumbList')).toBe(true);
   });
 
   describe('HU91: blog', () => {
