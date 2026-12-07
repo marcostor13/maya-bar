@@ -21,6 +21,7 @@ const planFor = (n: number) => PRICED.find((p) => p.limits.users === null || p.l
 const ROUTING_PLAN = planWith('lead-routing');
 const AUTOMATIONS_PLAN = planWith('automations');
 const CAMPAIGNS_PLAN = planWith('whatsapp-campaigns');
+const RECOVERY_PLAN = planWith('recovery');
 /** Recarga de créditos de IA más pequeña del catálogo: "1.000 créditos de IA por US$ 15". */
 const CREDITS_TOPUP = (() => {
   const a = CATALOG.addons.find((x) => x.id === 'credits_1000');
@@ -927,5 +928,138 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
       { q: `¿Cuántos agentes puedo tener?`, a: `Depende del plan: ${inicia.name}, ${inicia.aiAgents}; ${crece.name}, ${crece.aiAgents}; ${escala.name}, ${escala.aiAgents}.` },
     ],
     related: ['agentes-ia-whatsapp', 'guias/responder-leads-rapido', 'industrias/clinicas', 'guias/ventana-24-horas-whatsapp'],
+  },
+  {
+    slug: 'guias/recuperar-clientes-whatsapp',
+    kind: 'guia',
+    title: 'Cómo recuperar clientes antiguos por WhatsApp, paso a paso',
+    description: 'Cómo volver a escribir a clientes que dejaron de responder por WhatsApp: a quién escribir, ejemplos de mensajes, plantillas, costo y cómo evitar bloqueos.',
+    h1: 'Cómo recuperar clientes antiguos por WhatsApp',
+    answer: 'Para recuperar clientes antiguos por WhatsApp, revisa sus conversaciones pasadas, sepáralos según dónde se quedaron, excluye a quienes ya compraron o pidieron no ser contactados y envía a cada grupo una plantilla aprobada por Meta con un motivo concreto para volver, en tandas pequeñas.',
+    updated: '2026-12-06',
+    published: '2026-12-06',
+    sections: [
+      {
+        h2: '¿Por qué vale la pena escribirle a un cliente antiguo?',
+        paragraphs: [
+          'Quien ya te escribió por WhatsApp conoce tu negocio, preguntó por algo concreto y dejó su número. Muchas de esas conversaciones se cortan por motivos que no tienen que ver con tu oferta: el cliente estaba ocupado, esperaba una fecha de pago, comparaba precios o simplemente nadie le volvió a escribir. Volver a escribirle cuesta menos que conseguir un contacto nuevo con anuncios, porque el contacto ya lo tienes.',
+          'El riesgo es escribirle a todos con el mismo mensaje. Un texto genérico como "¡Hola! ¿Sigues interesado?" no le da al cliente un motivo para responder, y si llega a personas que ya compraron o que pidieron no ser contactadas, provoca bloqueos y reportes que bajan la calidad de tu número. Por eso una campaña de recuperación empieza leyendo, no enviando.',
+        ],
+      },
+      {
+        h2: 'Paso a paso',
+        steps: [
+          'Junta las conversaciones que se cortaron: las que no tienen respuesta del cliente desde hace semanas o meses.',
+          'Lee cada conversación y anota en qué punto se quedó: preguntó y no siguió, puso una objeción, recibió el precio y no respondió, o casi no hubo conversación.',
+          'Saca de la lista a quien ya compró, a quien no es tu público, a quien pidió no ser contactado y a quien tiene una conversación abierta ahora mismo.',
+          'Escribe un mensaje distinto para cada grupo, con un motivo concreto para volver: una novedad, una fecha, una condición especial o la respuesta a su objeción.',
+          'Crea cada mensaje como plantilla de marketing y espera la aprobación de Meta antes de programar el envío.',
+          'Programa el envío a la hora en que tus clientes más escriben y hazlo por tandas, no a todos a la vez.',
+          'Ten listo al equipo o al agente de IA para responder en cuanto lleguen las respuestas.',
+          'Mide quién respondió, quién compró y quién pidió no recibir más mensajes, y agrega a estos últimos a tu lista de no contactar.',
+        ],
+      },
+      {
+        h2: '¿A quién escribirle y a quién no?',
+        paragraphs: [
+          'Clasifica cada conversación según dónde se quedó. Cada grupo necesita un mensaje distinto, y algunos no deben recibir ninguno.',
+        ],
+        table: {
+          head: ['Grupo', 'Qué pasó en la conversación', 'Qué decirle'],
+          rows: [
+            ['Interesado', 'Preguntó por un producto o servicio y la conversación se cortó', 'Retomar lo que pidió y proponer el siguiente paso: una cita, una visita o el link de compra'],
+            ['Con objeción', 'Dijo que era caro, que lo pensaría o que no era el momento', 'Responder a esa objeción: cuotas, una opción más simple o una fecha nueva'],
+            ['Vio el precio', 'Recibió precios o una cotización y no respondió', 'Recordar la oferta con un motivo para decidir ahora: cupos, fecha o condición vigente'],
+            ['Sin conversación', 'Escribió un saludo o vino de un anuncio y no siguió', 'Presentarte en una frase y hacer una pregunta fácil de responder'],
+            ['No escribirle', 'Ya es cliente, no es tu público, pidió no ser contactado o tiene una conversación activa', 'Nada: al cliente actual se le habla de otra cosa y a la conversación activa se le responde desde la bandeja'],
+          ],
+        },
+      },
+      {
+        h2: 'Ejemplos de mensajes para recuperar clientes',
+        paragraphs: [
+          'Cada ejemplo usa variables entre llaves, como las plantillas de WhatsApp: {{1}} es el nombre del cliente y {{2}} el producto o servicio que pidió. Son cortos, dicen quién escribe y terminan en una pregunta.',
+        ],
+        items: [
+          'Interesado: "Hola {{1}}, te escribe Ana de la academia. Hace un tiempo preguntaste por el curso de {{2}}. Abrimos un nuevo grupo en enero, ¿te paso los horarios?"',
+          'Con objeción: "Hola {{1}}, la vez pasada nos comentaste que {{2}} se te hacía caro. Ahora puedes pagarlo en tres cuotas sin intereses. ¿Quieres que te envíe el detalle?"',
+          'Vio el precio: "Hola {{1}}, te enviamos la cotización de {{2}}. Los precios cambian el 1 de febrero; si separas antes, se mantiene. ¿Te ayudo a separarlo?"',
+          'Sin conversación: "Hola {{1}}, somos la clínica de la av. Arequipa. Nos escribiste hace un tiempo y no llegamos a atenderte. ¿Sigues buscando un tratamiento facial?"',
+        ],
+      },
+      {
+        h2: '¿Necesito una plantilla aprobada para escribirle a un cliente antiguo?',
+        paragraphs: [
+          'Sí, en casi todos los casos. Con la API oficial de WhatsApp puedes enviar texto libre solo dentro de las 24 horas siguientes al último mensaje del cliente. Un cliente antiguo, por definición, no te escribió en ese plazo, así que el primer mensaje debe ser una plantilla aprobada por Meta.',
+          'Un mensaje que busca reactivar una venta es de categoría marketing: Meta revisa el contenido y lo clasifica aunque lo hayas creado como utilidad. La aprobación suele tardar poco, pero conviene crear las plantillas al menos un día antes del envío. Cuando el cliente responde, se abre la ventana de 24 horas y la conversación sigue con texto libre.',
+          'Con WhatsApp Business, la aplicación, no hay plantillas: los mensajes se envían a mano, uno por uno, y las listas de difusión solo llegan a quien tiene guardado tu número.',
+        ],
+      },
+      {
+        h2: '¿Cuánto cuesta una campaña de recuperación por WhatsApp?',
+        paragraphs: [
+          `Meta cobra cada plantilla de marketing entregada. En Perú, la tarifa de lista vigente desde el ${WA_PERU.effective} es de ${usd(WA_PERU.marketing)} por mensaje. Las respuestas que envías después, dentro de la ventana de 24 horas que abre el cliente al contestar, son mensajes de servicio, y cada número tiene 1.000 mensajes de servicio gratis al mes.`,
+        ],
+        table: {
+          head: ['Contactos a recuperar', 'Costo de las plantillas en Perú'],
+          rows: [100, 300, 1000].map((n) => [`${fmtNum(n)} contactos`, usd(Math.round(n * WA_PERU.marketing * 100) / 100)]),
+          note: `Tarifa de lista de Meta para Perú, vigente desde el ${WA_PERU.effective}. Es lo que cobra Meta, aparte del precio del CRM; si excluyes a quienes no deben recibir el mensaje, el costo baja.`,
+        },
+      },
+      {
+        h2: '¿Cómo evitar que bloqueen tu número al recuperar clientes?',
+        paragraphs: [
+          'Meta mide la calidad de cada plantilla según cómo reaccionan quienes la reciben: si muchos bloquean o reportan el mensaje, la calidad baja y Meta puede pausar la plantilla. Además, cada número tiene un límite de personas a las que puede escribir por primera vez en 24 horas.',
+        ],
+        items: [
+          'Escribe solo a quien te escribió antes y no pidió que lo dejaras de contactar.',
+          'Da un motivo concreto en cada mensaje; un "¿sigues interesado?" sin más se siente como spam.',
+          'Envía por tandas: una primera tanda pequeña, una pausa para ver cómo responden y luego el resto.',
+          'Envía a la hora en que tus clientes suelen escribirte, no de madrugada ni en horario de oficina si tu público escribe de noche.',
+          'Responde rápido: si alguien contesta y nadie le responde en horas, la recuperación se pierde.',
+          'Mantén una lista de no contactar y respétala en todas tus campañas.',
+        ],
+      },
+      {
+        h2: 'Qué medir después del envío',
+        items: [
+          'Cuántos mensajes se entregaron y cuántos fallaron, por ejemplo porque el número ya no usa WhatsApp.',
+          'Cuántos respondieron en cada grupo: así sabes qué mensaje funcionó y cuál conviene reescribir.',
+          'Cuántos terminaron en una venta, una cita o un pago.',
+          'Cuántos pidieron no recibir más mensajes o bloquearon el número.',
+          'Cuánto costaron las plantillas frente a lo que se vendió.',
+        ],
+      },
+      {
+        h2: 'El asistente de recuperación de clientes de Maya CRM',
+        paragraphs: [
+          `Maya CRM tiene un asistente que hace este proceso en cuatro pasos, incluido en el plan ${RECOVERY_PLAN} y superiores. Funciona con un número conectado a la API oficial de WhatsApp (Cloud API).`,
+        ],
+        steps: [
+          'Analizar chats: la IA lee tus conversaciones antiguas y clasifica cada una: interesado, con objeción, vio el precio o sin conversación. Deja fuera a quien ya es cliente, no es tu público, pidió no ser contactado, tiene una conversación activa o está en tu lista de no contactar, y te dice el motivo de cada exclusión.',
+          'Revisar el plan: ves los grupos con sus personas y lo que la IA entendió de cada conversación, y puedes mover o quitar a quien quieras. La IA propone un mensaje por grupo y, si no te convence, pides otra versión.',
+          'Aprobar plantillas: el asistente crea las plantillas de marketing en tu cuenta de WhatsApp y te muestra cuándo Meta las aprueba.',
+          'Programar envío: propone una fecha por grupo a la hora en que más te escriben tus clientes, con al menos un día de margen para la aprobación, y envía por tandas: 10 mensajes, una pausa de 30 minutos y luego 15 cada 10 minutos.',
+        ],
+      },
+      {
+        h2: 'Errores comunes',
+        items: [
+          'Mandar el mismo mensaje a todos: el cliente que reclamó recibe la misma oferta que el que estaba por pagar.',
+          'Escribirle a quien ya compró como si fuera un contacto nuevo.',
+          'Enviar a toda la lista a la vez y descubrir un error en el mensaje cuando ya salió.',
+          'No preparar al equipo para responder el mismo día.',
+          'Olvidar a quien pidió no ser contactado: ese mensaje termina en un bloqueo o un reporte.',
+        ],
+      },
+    ],
+    faqs: [
+      { q: '¿Cada cuánto puedo volver a escribirle a un cliente antiguo?', a: 'No hay una regla de Meta, pero si no respondió a un mensaje con un motivo concreto, espera semanas antes de intentarlo de nuevo y con otro motivo. Si pidió no ser contactado, no le escribas más.' },
+      { q: '¿Puedo recuperar clientes con WhatsApp Business, la aplicación?', a: 'Sí, pero a mano: escribes a cada cliente uno por uno. Para enviar a cientos de personas con plantillas, programar el envío y medir resultados necesitas la API oficial de WhatsApp.' },
+      { q: '¿Qué pasa si el cliente responde?', a: 'Se abre la ventana de 24 horas y puedes conversar con texto libre. En Maya CRM la respuesta llega a la bandeja de conversaciones, donde la atiende un vendedor o el agente de IA.' },
+      { q: '¿Cuánto tarda Meta en aprobar una plantilla de recuperación?', a: 'Suele ser rápido, pero no es inmediato y puede rechazarla. Crea las plantillas al menos un día antes de la fecha de envío.' },
+    ],
+    related: ['campanas-whatsapp', 'guias/plantillas-whatsapp-aprobadas', 'guias/ventana-24-horas-whatsapp', 'guias/limites-envio-whatsapp-api', 'guias/costo-mensajes-whatsapp-peru'],
+    sources: [META_TEMPLATES, META_CATEGORIES, META_QUALITY, META_LIMITS, META_PRICING],
   },
 ];

@@ -31,4 +31,5 @@ export const CONTENT_SLUGS = [
   'guias/agente-ia-whatsapp-ventas',
   'guias/glosario-whatsapp-business',
   'guias/alternativas-kommo',
+  'guias/recuperar-clientes-whatsapp',
 ] as const;

@@ -147,7 +147,7 @@ export const FUNCTION_PAGES: ContentPage[] = [
       { q: '¿Puedo adjuntar imágenes o documentos?', a: 'Sí. Las plantillas admiten cabecera con imagen, video o documento.' },
       { q: '¿Qué pasa con quien pidió no recibir mensajes?', a: 'Los contactos en la lista de no contactar se excluyen de los envíos.' },
     ],
-    related: ['crm-whatsapp', 'guias/costo-mensajes-whatsapp-peru', 'guias/whatsapp-business-a-api-oficial', 'formularios', 'guias/plantillas-whatsapp-aprobadas', 'guias/limites-envio-whatsapp-api'],
+    related: ['crm-whatsapp', 'guias/costo-mensajes-whatsapp-peru', 'guias/whatsapp-business-a-api-oficial', 'formularios', 'guias/plantillas-whatsapp-aprobadas', 'guias/limites-envio-whatsapp-api', 'guias/recuperar-clientes-whatsapp'],
     sources: [META_PRICING],
   },
   {
