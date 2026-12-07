@@ -1,5 +1,6 @@
 import { CONTENT_SLUGS } from './pages/content/content.slugs';
 import { guideResolver } from './pages/content/guide.resolver';
+import { deletionStatusResolver, tenantLegalResolver } from './pages/legal/tenant-legal.resolver';
 import { Routes } from '@angular/router';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
@@ -114,6 +115,19 @@ export const routes: Routes = [
     data: { doc },
     loadComponent: () => import('./pages/legal/legal').then(m => m.LegalComponent),
   })),
+  // Legales de cada empresa para su propia app de Meta (HU105).
+  ...(['privacy', 'terms', 'deletion'] as const).map((doc) => ({
+    path: `l/:slug/${{ privacy: 'privacidad', terms: 'terminos', deletion: 'eliminacion-datos' }[doc]}`,
+    data: { doc },
+    resolve: { profile: tenantLegalResolver },
+    loadComponent: () => import('./pages/legal/tenant-legal').then(m => m.TenantLegalComponent),
+  })),
+  {
+    path: 'l/:slug/eliminacion-datos/estado/:code',
+    data: { doc: 'deletion', statusPage: true },
+    resolve: { profile: tenantLegalResolver, status: deletionStatusResolver },
+    loadComponent: () => import('./pages/legal/tenant-legal').then(m => m.TenantLegalComponent),
+  },
   // Contenido indexable (HU79–HU83): funciones, industrias, comparativas y guías.
   {
     path: 'herramientas/calculadora-costo-whatsapp',
@@ -337,6 +351,12 @@ export const routes: Routes = [
         // Registro de actividad (HU63): solo el administrador de la empresa.
         path: 'settings/activity',
         loadComponent: () => import('./pages/settings/activity-log').then(m => m.ActivityLogComponent),
+        canActivate: [moduleGuard('settings'), roleGuard('TENANT_ADMIN')],
+      },
+      {
+        // Páginas legales para la app de Meta de la empresa (HU105).
+        path: 'settings/legal',
+        loadComponent: () => import('./pages/settings/legal-settings').then(m => m.LegalSettingsComponent),
         canActivate: [moduleGuard('settings'), roleGuard('TENANT_ADMIN')],
       },
       {

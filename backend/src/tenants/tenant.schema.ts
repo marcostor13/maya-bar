@@ -190,6 +190,23 @@ export class Tenant extends Document {
   /** De qué campaña llegó la empresa al registrarse (HU84). */
   @Prop({ type: Object })
   acquisition?: TenantAcquisition;
+
+  /** Ficha legal de sus páginas públicas para su app de Meta (HU105). */
+  @Prop({ type: Object })
+  legalProfile?: TenantLegalProfile;
+}
+
+/** Datos con los que se generan sus páginas de privacidad, términos y borrado (HU105). */
+export interface TenantLegalProfile {
+  legalName: string;
+  ruc?: string;
+  address: string;
+  privacyEmail: string;
+  website?: string;
+  retentionMonths: number;
+  enabled: boolean;
+  acceptedAt?: Date;
+  updatedAt: Date;
 }
 
 /**

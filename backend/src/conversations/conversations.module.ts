@@ -140,6 +140,7 @@ import {
     BlockedContactsService,
     MessageEvents,
     WebChatHub,
+    ConversationTrashService,
   ],
 })
 export class ConversationsModule {}

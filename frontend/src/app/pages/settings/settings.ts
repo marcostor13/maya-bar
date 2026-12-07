@@ -1,7 +1,7 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
-  LucideAngularModule, Save, Eye, EyeOff, Sparkles, Radar, CreditCard, ScrollText } from 'lucide-angular';
+  LucideAngularModule, Save, Eye, EyeOff, Sparkles, Radar, CreditCard, ScrollText, ShieldCheck } from 'lucide-angular';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../auth/auth.service';
 import { ToastService } from '../../shared/toast';
@@ -52,6 +52,10 @@ type ProspectingKey = 'googlePlacesApiKey' | 'pageSpeedApiKey' | 'serperApiKey' 
         <a class="plan-link card" routerLink="/settings/activity">
           <lucide-icon [img]="ScrollText" [size]="18" />
           <span><strong>Registro de actividad</strong> · quién hizo qué y cuándo: accesos, exportaciones, usuarios y canales</span>
+        </a>
+        <a class="plan-link card" routerLink="/settings/legal">
+          <lucide-icon [img]="ShieldCheck" [size]="18" />
+          <span><strong>Páginas legales</strong> · URL de privacidad, términos y eliminación de datos para tu app de Meta</span>
         </a>
       }
 
@@ -301,6 +305,7 @@ export class SettingsComponent implements OnInit {
   private auth = inject(AuthService);
   readonly CreditCard = CreditCard;
   readonly ScrollText = ScrollText;
+  readonly ShieldCheck = ShieldCheck;
   /** Mi plan solo para el administrador de la empresa (HU44). */
   isAdmin = () => this.auth.currentUser()?.role === 'TENANT_ADMIN';
   canRoute = () => ['TENANT_ADMIN', 'MANAGER'].includes(this.auth.currentUser()?.role ?? '');

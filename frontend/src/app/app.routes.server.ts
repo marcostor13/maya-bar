@@ -21,5 +21,10 @@ export const serverRoutes: ServerRoute[] = [
   ...CONTENT_SLUGS.map((path) => ({ path, renderMode: RenderMode.Prerender as const })),
   // Guías publicadas desde el panel SEO (HU104): se pintan en el servidor al pedirlas.
   { path: 'guias/:slug', renderMode: RenderMode.Server },
+  // Legales de cada empresa (HU105): Meta las lee sin JavaScript.
+  { path: 'l/:slug/privacidad', renderMode: RenderMode.Server },
+  { path: 'l/:slug/terminos', renderMode: RenderMode.Server },
+  { path: 'l/:slug/eliminacion-datos', renderMode: RenderMode.Server },
+  { path: 'l/:slug/eliminacion-datos/estado/:code', renderMode: RenderMode.Server },
   { path: '**', renderMode: RenderMode.Client },
 ];

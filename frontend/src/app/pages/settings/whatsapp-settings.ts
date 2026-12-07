@@ -1,4 +1,5 @@
-import { Component, inject, signal, OnInit, OnDestroy, HostListener } from '@angular/core';
+import { Component, computed, inject, signal, OnInit, OnDestroy, HostListener } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
@@ -10,13 +11,15 @@ import { ToastService } from '../../shared/toast';
 import { ConfirmService } from '../../shared/confirm';
 import { AccountsApiService } from '../../core/api/accounts-api.service';
 import { WaAccount, WaStatus, WaTestResult, WebhookConfig, blankWaAccount } from '../../shared/models/accounts.model';
+import { AuthService } from '../../auth/auth.service';
+import { LegalPagesApiService, LegalPagesState } from '../../core/api/legal-pages-api.service';
 
 declare const FB: any;
 
 @Component({
   selector: 'app-whatsapp-settings',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule, DatePipe, CallSettingsComponent],
+  imports: [FormsModule, LucideAngularModule, DatePipe, RouterLink, CallSettingsComponent],
   template: `
     <!-- WhatsApp Accounts Card -->
     <div class="section-card">
@@ -139,6 +142,28 @@ declare const FB: any;
                   </button>
                 </div>
 
+                <!-- Cuenta con app de Meta propia: URLs legales que pide Meta (HU105) -->
+                @if (isAdmin() && !acc.tokenExpiresAt && legal()) {
+                  <div class="legal-urls" [attr.data-testid]="'legal-urls-' + acc._id">
+                    @if (legalPublished()) {
+                      @for (u of legalRows(); track u.label) {
+                        <div class="webhook-hint">
+                          <span>{{ u.label }}:</span>
+                          <code>{{ u.url }}</code>
+                          <button class="btn btn-sm btn-ghost btn-icon" (click)="copy(u.url, u.label + ' copiada')" [attr.aria-label]="'Copiar ' + u.label" [title]="'Copiar ' + u.label">
+                            <lucide-icon [img]="Copy" [size]="13"></lucide-icon>
+                          </button>
+                        </div>
+                      }
+                    } @else {
+                      <div class="webhook-hint legal-warn">
+                        Tu app de Meta necesita URL de privacidad, términos y eliminación de datos.
+                        <a routerLink="/settings/legal">Genéralas en Páginas legales</a>
+                      </div>
+                    }
+                  </div>
+                }
+
                 @if (acc.waVerifyToken) {
                   <div class="webhook-hint">
                     <span>Verify token:</span>
@@ -248,6 +273,8 @@ declare const FB: any;
     .test-row { display: flex; align-items: center; gap: 8px; }
 
     .webhook-hint { margin-top: 14px; font-size: 11px; color: var(--color-text-muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .legal-warn { color: var(--color-text-main); }
+    .legal-warn a { color: var(--color-brand); font-weight: 600; }
     .webhook-hint code { background: var(--color-bg-app); padding: 3px 8px; border-radius: 6px; font-size: 11px; word-break: break-all; }
 
     .error-box { padding: 12px 16px; background: #FEF2F2; border: 1px solid #FECACA; border-radius: var(--radius-lg); font-size: 13px; color: var(--color-error); }
@@ -344,9 +371,29 @@ export class WhatsappSettingsComponent implements OnInit, OnDestroy {
   webhookLoading = signal('');
   waWebhookConfig = signal<WebhookConfig>({});
 
+  // Páginas legales de la empresa (HU105): solo las ve y genera el admin.
+  private auth = inject(AuthService);
+  private legalApi = inject(LegalPagesApiService);
+  legal = signal<LegalPagesState | null>(null);
+  legalPublished = computed(() => !!this.legal()?.profile?.enabled);
+  legalRows = computed(() => {
+    const u = this.legal()?.urls;
+    return u
+      ? [
+          { label: 'URL de política de privacidad', url: u.privacy },
+          { label: 'URL de términos del servicio', url: u.terms },
+          { label: 'URL de eliminación de datos', url: u.deletion },
+        ]
+      : [];
+  });
+  isAdmin = () => this.auth.currentUser()?.role === 'TENANT_ADMIN';
+
   ngOnInit() {
     this.loadAccounts();
     this.loadWaWebhookConfig();
+    if (this.isAdmin()) {
+      this.legalApi.getMine().subscribe({ next: (l) => this.legal.set(l), error: () => this.legal.set(null) });
+    }
     window.addEventListener('message', this.waMessageListener);
   }
 

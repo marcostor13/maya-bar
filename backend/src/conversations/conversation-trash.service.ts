@@ -295,6 +295,24 @@ export class ConversationTrashService implements OnModuleInit {
     return { deleted: convs.length };
   }
 
+  /**
+   * Borra ya, estén o no en la papelera, las conversaciones de la empresa con
+   * estos contactos (dígitos del teléfono o correo). Lo usa la solicitud de
+   * eliminación de datos aprobada (HU105).
+   */
+  async purgeContacts(tenantId: string, contacts: string[]): Promise<number> {
+    const list = contacts.filter(Boolean);
+    if (!list.length) return 0;
+    const convs = await this.convModel
+      .find({
+        tenantId: new Types.ObjectId(tenantId),
+        contact: { $in: list },
+      })
+      .exec();
+    for (const c of convs) await this.destroy(c);
+    return convs.length;
+  }
+
   /** Borra lo que lleva más de 30 días en la papelera, por lotes. */
   @Cron(CronExpression.EVERY_HOUR)
   async purgeExpired(now = new Date()): Promise<number> {

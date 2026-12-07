@@ -1,15 +1,34 @@
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { of } from 'rxjs';
+import { provideRouter } from '@angular/router';
 import { WhatsappSettingsComponent } from './whatsapp-settings';
 import { AccountsApiService } from '../../core/api/accounts-api.service';
 import { ToastService } from '../../shared/toast';
 import { ConfirmService } from '../../shared/confirm';
 import { WaAccount } from '../../shared/models/accounts.model';
+import { AuthService } from '../../auth/auth.service';
+import { LegalPagesApiService, LegalPagesState } from '../../core/api/legal-pages-api.service';
 
 const accounts: WaAccount[] = [
   { _id: 'wa-1', label: 'Línea Reservas', provider: 'cloudapi', phoneNumber: '+51 999', active: true, isDefault: true },
-  { _id: 'wa-2', label: 'Línea Ventas', provider: 'cloudapi', active: true },
+  { _id: 'wa-2', label: 'Línea Ventas', provider: 'cloudapi', active: true, tokenExpiresAt: '2027-01-01' },
 ];
+
+const legalState = (enabled: boolean): LegalPagesState => ({
+  slug: 'sol',
+  profile: enabled
+    ? { legalName: 'Sol SAC', address: 'Lima', privacyEmail: 'p@sol.pe', retentionMonths: 24, enabled: true }
+    : null,
+  urls: {
+    privacy: 'https://mayacrm.site/l/sol/privacidad',
+    terms: 'https://mayacrm.site/l/sol/terminos',
+    deletion: 'https://mayacrm.site/l/sol/eliminacion-datos',
+  },
+  suggested: {},
+});
+let role = 'MANAGER';
+const mockAuth = { currentUser: () => ({ role }) };
+const mockLegal = { getMine: vi.fn() };
 
 const mockApi = {
   getWaAccounts: vi.fn(),
@@ -31,6 +50,7 @@ describe('WhatsappSettingsComponent', () => {
     mockApi.setDefaultWaAccount.mockReturnValue(of({}));
     mockApi.getWaStatus.mockReturnValue(of({ connected: true }));
     mockApi.getWaWebhookConfig.mockReturnValue(of({ url: 'https://api.test/wa/webhook/cloud', verifyToken: 'vtok' }));
+    mockLegal.getMine.mockReturnValue(of(legalState(true)));
 
     await TestBed.configureTestingModule({
       imports: [WhatsappSettingsComponent],
@@ -38,12 +58,50 @@ describe('WhatsappSettingsComponent', () => {
         { provide: AccountsApiService, useValue: mockApi },
         { provide: ToastService, useValue: mockToast },
         { provide: ConfirmService, useValue: mockConfirm },
+        { provide: AuthService, useValue: mockAuth },
+        { provide: LegalPagesApiService, useValue: mockLegal },
+        provideRouter([]),
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(WhatsappSettingsComponent);
     component = fixture.componentInstance;
     fixture.detectChanges(); // ngOnInit
+  });
+
+  describe('URLs legales de la app propia (HU105)', () => {
+    const render = () => {
+      fixture = TestBed.createComponent(WhatsappSettingsComponent);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+    afterEach(() => (role = 'MANAGER'));
+
+    it('C1: el admin ve las 3 URLs solo en la cuenta manual (sin token de OAuth)', () => {
+      role = 'TENANT_ADMIN';
+      const el = render();
+      const manual = el.querySelector('[data-testid="legal-urls-wa-1"]')?.textContent ?? '';
+      expect(manual).toContain('https://mayacrm.site/l/sol/privacidad');
+      expect(manual).toContain('https://mayacrm.site/l/sol/terminos');
+      expect(manual).toContain('https://mayacrm.site/l/sol/eliminacion-datos');
+      expect(el.querySelector('[data-testid="legal-urls-wa-2"]')).toBeNull();
+    });
+
+    it('sin ficha publicada muestra el aviso con enlace a Páginas legales', () => {
+      role = 'TENANT_ADMIN';
+      mockLegal.getMine.mockReturnValue(of(legalState(false)));
+      const el = render();
+      const manual = el.querySelector('[data-testid="legal-urls-wa-1"]') as HTMLElement;
+      expect(manual.textContent).toContain('Genéralas en Páginas legales');
+      expect(manual.querySelector('a')?.getAttribute('href')).toBe('/settings/legal');
+    });
+
+    it('quien no es admin no las pide ni las ve', () => {
+      mockLegal.getMine.mockClear();
+      const el = render();
+      expect(mockLegal.getMine).not.toHaveBeenCalled();
+      expect(el.querySelector('[data-testid^="legal-urls-"]')).toBeNull();
+    });
   });
 
   it('carga las cuentas al iniciar y las renderiza', () => {
