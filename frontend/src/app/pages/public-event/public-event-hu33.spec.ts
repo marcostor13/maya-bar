@@ -65,7 +65,8 @@ describe('PublicEventComponent: invitado en el móvil (HU33)', () => {
     load();
     expect(el().querySelectorAll('.pe-description p').length).toBe(2);
     const venue = el().querySelector('.pe-venue') as HTMLAnchorElement;
-    expect(venue.textContent).toContain('Bar Centro · Av. Larco 123');
+    expect(venue.textContent).toContain('Av. Larco 123');
+    expect(venue.textContent).not.toContain('Bar Centro');
     expect(venue.textContent).toContain('Cómo llegar');
     expect(venue.href).toContain('google.com/maps');
   });

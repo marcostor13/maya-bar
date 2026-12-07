@@ -1122,11 +1122,12 @@ export class PublicEventComponent implements OnInit, OnDestroy {
   venueText = computed(() => {
     const v = this.venue();
     if (!v) return '';
-    return v.address && v.address !== v.name ? `${v.name} · ${v.address}` : v.name;
+    // Solo la ubicación: el nombre de la sede suele repetir el del evento.
+    return v.address || v.name;
   });
   mapsLink = computed(() => {
     const v = this.venue();
-    return v ? mapsUrl(v.address ? `${v.name}, ${v.address}` : v.name) : '';
+    return v ? mapsUrl(v.address || v.name) : '';
   });
   /** Texto de la hoja "Detalles": el propio del diseño o la descripción del evento (HU96). */
   detailsParagraphs = computed(() => {
