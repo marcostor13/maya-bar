@@ -103,6 +103,7 @@ export class EventDetailStore {
     title:       ['', Validators.required],
     description: [''],
     location:    [''],
+    mapsLink:    ['', Validators.pattern(/^(https:\/\/\S+)?$/)],
     date:        ['', Validators.required],
     startTime:   [''],
     endTime:     [''],

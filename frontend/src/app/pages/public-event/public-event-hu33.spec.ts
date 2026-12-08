@@ -71,6 +71,21 @@ describe('PublicEventComponent: invitado en el móvil (HU33)', () => {
     expect(venue.href).toContain('google.com/maps');
   });
 
+  it('C1: "Cómo llegar" usa el link de Google Maps del evento si lo tiene', () => {
+    fixture = TestBed.createComponent(PublicEventComponent);
+    fixture.detectChanges();
+    http.expectOne((r) => r.url.endsWith('/public/events/fiesta')).flush({
+      event: { _id: 'e1', title: 'Fiesta 2030', date: '2030-01-01', capacity: 0, price: 0, status: 'published', mapsLink: 'https://maps.app.goo.gl/in1kk19Sr27a75E19' },
+      registrationsCount: 0,
+      brand: null,
+      venue: { name: 'Bar Centro', address: 'Av. Larco 123' },
+    });
+    fixture.detectChanges();
+    const venue = el().querySelector('.pe-venue') as HTMLAnchorElement;
+    expect(venue.textContent).toContain('Av. Larco 123');
+    expect(venue.href).toBe('https://maps.app.goo.gl/in1kk19Sr27a75E19');
+  });
+
   it('C2: autocompletado y sin autofocus al cargar', () => {
     load();
     const name = el().querySelector('#pe-name') as HTMLInputElement;

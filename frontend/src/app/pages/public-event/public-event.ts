@@ -121,6 +121,7 @@ interface PublicEvent {
   status: string;
   slug?: string;
   location?: string;
+  mapsLink?: string;
   formFields?: EventFormField[];
   invitationDesign?: InvitationDesign;
   onlinePayment?: boolean;
@@ -1121,11 +1122,13 @@ export class PublicEventComponent implements OnInit, OnDestroy {
 
   venueText = computed(() => {
     const v = this.venue();
-    if (!v) return '';
+    if (!v) return this.ev()?.mapsLink ? 'Ver ubicación en el mapa' : '';
     // Solo la ubicación: el nombre de la sede suele repetir el del evento.
     return v.address || v.name;
   });
   mapsLink = computed(() => {
+    const own = this.ev()?.mapsLink;
+    if (own) return own;
     const v = this.venue();
     return v ? mapsUrl(v.address || v.name) : '';
   });

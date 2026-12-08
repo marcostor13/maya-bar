@@ -411,7 +411,7 @@ export class EventDetailComponent implements OnInit {
         this.store.ticketTypes.set((ev.ticketTypes ?? []).map(t => ({ ...t, salesEndAt: t.salesEndAt ? t.salesEndAt.slice(0, 10) : null })));
         this.store.design.set(ev.invitationDesign ?? null);
         this.store.form.patchValue({
-          title: ev.title, description: ev.description ?? '', location: ev.location ?? '',
+          title: ev.title, description: ev.description ?? '', location: ev.location ?? '', mapsLink: ev.mapsLink ?? '',
           date: ev.date ? ev.date.slice(0, 10) : '',
           startTime: ev.startTime ?? '', endTime: ev.endTime ?? '',
           price: ev.price, capacity: ev.capacity, status: ev.status,

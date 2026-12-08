@@ -59,6 +59,10 @@ export class Event extends Document {
   @Prop()
   location?: string;
 
+  /** Link propio de "Cómo llegar" (p. ej. maps.app.goo.gl); vacío = se busca la dirección. */
+  @Prop()
+  mapsLink?: string;
+
   @Prop({ required: true })
   date: Date;
 

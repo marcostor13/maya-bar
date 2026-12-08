@@ -70,6 +70,17 @@ const LOGO_MAX_BYTES = 5 * 1024 * 1024;
           <span class="field-hint">Los invitados lo ven con un botón "Cómo llegar".</span>
         </div>
 
+        <div class="field mb-5">
+          <label class="field-label" for="ev-maps-link">Link de Google Maps (opcional)</label>
+          <input id="ev-maps-link" class="input" formControlName="mapsLink" maxlength="500" type="url" inputmode="url"
+            placeholder="https://maps.app.goo.gl/..." />
+          @if (store.form.controls.mapsLink.invalid && store.form.controls.mapsLink.touched) {
+            <span class="field-error">El link debe empezar con https://</span>
+          } @else {
+            <span class="field-hint">En Google Maps toca "Compartir" y pega el link. "Cómo llegar" abre este link; vacío = se busca el lugar.</span>
+          }
+        </div>
+
         <div class="field-row mb-5">
           <div class="field">
             <label class="field-label">Fecha *</label>

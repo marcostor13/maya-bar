@@ -46,6 +46,7 @@ export interface AppEvent {
   title: string;
   description?: string;
   location?: string;
+  mapsLink?: string;
   date: string;
   startTime?: string;
   endTime?: string;
@@ -111,6 +112,7 @@ export interface EventPayload {
   title?: string | null;
   description?: string | null;
   location?: string | null;
+  mapsLink?: string | null;
   date?: string | null;
   startTime?: string | null;
   endTime?: string | null;

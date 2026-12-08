@@ -105,6 +105,14 @@ export class CreateEventDto {
   @MaxLength(200)
   location?: string;
 
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  @Matches(/^(https:\/\/\S+)?$/, {
+    message: 'El link de Google Maps debe empezar con https://',
+  })
+  mapsLink?: string;
+
   @IsString()
   @IsNotEmpty()
   date!: string;
@@ -183,6 +191,14 @@ export class UpdateEventDto {
   @IsString()
   @MaxLength(200)
   location?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  @Matches(/^(https:\/\/\S+)?$/, {
+    message: 'El link de Google Maps debe empezar con https://',
+  })
+  mapsLink?: string;
 
   @IsOptional()
   @IsString()
