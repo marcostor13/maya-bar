@@ -1,6 +1,13 @@
 import { BadRequestException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { ProspectingService } from './prospecting.service';
+import * as osm from './prospecting-osm';
+
+jest.mock('./prospecting-osm', () => {
+  const actual = jest.requireActual<typeof osm>('./prospecting-osm');
+  return { ...actual, geocode: jest.fn() };
+});
+const osmSrc = osm as jest.Mocked<typeof osm>;
 
 const exec = <T>(value: T) => ({ exec: () => Promise.resolve(value) });
 const TENANT = new Types.ObjectId().toString();
@@ -221,5 +228,84 @@ describe('ProspectingService', () => {
     await expect(
       service.toLead(id, TENANT, USER, 'TENANT_ADMIN', {}),
     ).rejects.toThrow('ya tiene un seguimiento');
+  });
+});
+
+describe('ProspectingService — canales y zona (HU106)', () => {
+  function build(models: { prospect?: object; search?: object }) {
+    return new ProspectingService(
+      (models.search ?? {}) as never,
+      (models.prospect ?? {}) as never,
+      {} as never,
+      {} as never,
+      { kick: jest.fn(() => Promise.resolve()) } as never,
+      { keys: jest.fn(() => ({})), hasAi: jest.fn(() => true) } as never,
+    );
+  }
+
+  it('C8: filtra los prospectos por canal dentro de la empresa', async () => {
+    const find = jest.fn(() => ({
+      sort: () => ({ limit: () => ({ lean: () => exec([]) }) }),
+    }));
+    await build({ prospect: { find } }).listProspects(TENANT, {
+      channel: 'email',
+    });
+    const filter = (find.mock.calls[0] as unknown[])[0] as Record<
+      string,
+      unknown
+    >;
+    expect(filter.channels).toBe('email');
+    expect(String(filter.tenantId)).toBe(TENANT);
+  });
+
+  it('guarda canales, fuente, zona e indicaciones al crear la búsqueda', async () => {
+    const create = jest.fn((doc: object) => Promise.resolve(doc));
+    const geo = { lat: -12, lng: -77, radiusKm: 5 };
+    await build({ search: { create } }).createSearch(TENANT, USER, {
+      services: 'CRM',
+      channels: ['whatsapp'],
+      source: 'osm',
+      instructions: '  solo clínicas  ',
+      geo,
+    });
+    expect(create.mock.calls[0][0]).toMatchObject({
+      channels: ['whatsapp'],
+      source: 'osm',
+      instructions: 'solo clínicas',
+      geo,
+      status: 'searching',
+    });
+  });
+
+  it('un prospecto manual nace con sus canales', async () => {
+    const create = jest.fn((doc: object) => Promise.resolve(doc));
+    await build({ prospect: { create } }).createProspect(TENANT, USER, {
+      name: 'Alfa',
+      phone: '987654321',
+      email: 'a@alfa.pe',
+    });
+    expect(create.mock.calls[0][0]).toMatchObject({
+      whatsapp: '+51987654321',
+      channels: ['email', 'whatsapp', 'phone'],
+    });
+  });
+
+  it('C7: geocodifica la zona, exige 3 letras y da un error accionable si el mapa falla', async () => {
+    const service = build({});
+    osmSrc.geocode.mockResolvedValueOnce([
+      { label: 'Lima', lat: -12, lng: -77, radiusKm: 20 },
+    ]);
+    await expect(service.geocode(' Lima ')).resolves.toHaveLength(1);
+    expect(osmSrc.geocode).toHaveBeenCalledWith('Lima');
+    await expect(service.geocode('li')).rejects.toThrow(BadRequestException);
+    osmSrc.geocode.mockRejectedValueOnce(new Error('timeout'));
+    await expect(service.geocode('Lima')).rejects.toThrow(/mapa no respondió/);
+  });
+
+  it('OpenStreetMap siempre figura como fuente disponible', async () => {
+    await expect(build({}).integrations(TENANT)).resolves.toMatchObject({
+      osm: true,
+      places: false,
+    });
   });
 });

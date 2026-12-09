@@ -184,6 +184,44 @@ describe('AiService', () => {
     });
   });
 
+  // ─── onUsage (HU107) ───────────────────────────────────────────────────────
+
+  describe('onUsage', () => {
+    it('avisa al llamador de proveedor, modelo y tokens reales, sin medidor de créditos', async () => {
+      mockProvider.chat.mockImplementation(
+        (req: { onUsage?: (u: Record<string, unknown>) => void }) => {
+          req.onUsage?.({
+            inputTokens: 120,
+            outputTokens: 30,
+            model: 'deepseek-chat',
+          });
+          return Promise.resolve('ok');
+        },
+      );
+      const service = await makeService();
+      const seen: unknown[] = [];
+      await service.chatMessages([{ role: 'user', content: 'hola' }], {
+        apiKeys: { deepseek: 'tenant-dk' },
+        onUsage: (u) => seen.push(u),
+      });
+      expect(seen).toEqual([
+        {
+          provider: 'deepseek',
+          model: 'deepseek-chat',
+          inputTokens: 120,
+          outputTokens: 30,
+        },
+      ]);
+    });
+
+    it('sin onUsage ni medidor la llamada va directa al proveedor', async () => {
+      const service = await makeService({ DEEPSEEK_API_KEY: 'dk' });
+      await service.chatMessages([{ role: 'user', content: 'hola' }]);
+      const req = mockProvider.chat.mock.calls[0][0] as { onUsage?: unknown };
+      expect(req.onUsage).toBeUndefined();
+    });
+  });
+
   // ─── parseJson ─────────────────────────────────────────────────────────────
 
   describe('parseJson', () => {

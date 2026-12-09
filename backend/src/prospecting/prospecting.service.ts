@@ -17,6 +17,13 @@ import { ProspectingWorker } from './prospecting-worker.service';
 import { ProspectingResearchService } from './prospecting-research.service';
 import { domainOf, normalizeUrl } from './prospecting-sources';
 import {
+  CHANNELS,
+  type Channel,
+  detectChannels,
+  whatsappFromPhone,
+} from './prospecting-channels';
+import { geocode, type GeoPlace } from './prospecting-osm';
+import {
   ConvertToCustomerDto,
   ConvertToLeadDto,
   CreateProspectDto,
@@ -60,8 +67,25 @@ export class ProspectingService {
       pageSpeed: !!keys.pageSpeed,
       serper: !!keys.serper,
       hunter: !!keys.hunter,
+      // OpenStreetMap no necesita key: siempre está disponible (HU106).
+      osm: true,
       ai: await this.research.hasAi(keys),
     };
+  }
+
+  /** Lugares que coinciden con un texto, para elegir la zona (HU106). */
+  async geocode(query: string): Promise<GeoPlace[]> {
+    // Un parámetro repetido (?q=a&q=b) llega como lista: no es una zona.
+    const q = typeof query === 'string' ? query.trim() : '';
+    if (q.length < 3)
+      throw new BadRequestException('Escribe al menos 3 letras de la zona');
+    try {
+      return await geocode(q.slice(0, 200));
+    } catch {
+      throw new BadRequestException(
+        'El mapa no respondió. Inténtalo de nuevo en unos segundos.',
+      );
+    }
   }
 
   // ── Búsquedas ──────────────────────────────────────────────────────────
@@ -122,6 +146,10 @@ export class ProspectingService {
       location: dto.location?.trim() ?? '',
       industries: (dto.industries ?? []).map((i) => i.trim()).filter(Boolean),
       maxResults: dto.maxResults ?? 20,
+      channels: dto.channels ?? [],
+      instructions: dto.instructions?.trim() ?? '',
+      source: dto.source ?? 'auto',
+      geo: dto.geo ?? undefined,
       status: 'searching',
       progress: 'En cola…',
     });
@@ -199,9 +227,11 @@ export class ProspectingService {
 
   async listProspects(
     tenantId: string,
-    query: { status?: string; q?: string; searchId?: string },
+    query: { status?: string; q?: string; searchId?: string; channel?: string },
   ) {
     const filter: QueryFilter<Prospect> = { tenantId: this.oid(tenantId) };
+    if (CHANNELS.includes(query.channel as Channel))
+      filter.channels = query.channel;
     if (query.status) filter.status = query.status as ProspectStatus;
     if (query.searchId) filter.searchId = this.oid(query.searchId);
     if (query.q?.trim()) {
@@ -246,7 +276,12 @@ export class ProspectingService {
       if (!exists) throw new NotFoundException('Búsqueda no encontrada');
     }
     const website = normalizeUrl(dto.website);
+    const phone = dto.phone?.trim() || undefined;
+    const email = dto.email?.trim() || undefined;
+    const whatsapp = whatsappFromPhone(phone, true);
     return this.prospectModel.create({
+      whatsapp,
+      channels: detectChannels({ email, phone, whatsapp }),
       tenantId: tid,
       searchId: dto.searchId ? this.oid(dto.searchId) : undefined,
       createdBy: this.oid(userId),
@@ -277,6 +312,31 @@ export class ProspectingService {
       )
       .exec();
     if (!res) throw new NotFoundException('Prospecto no encontrado');
+    if (dto.email !== undefined || dto.phone !== undefined) {
+      // Los canales siguen a los datos de contacto editados a mano (HU106).
+      // Si cambia el teléfono, el WhatsApp probable se recalcula con él.
+      const whatsapp =
+        dto.phone !== undefined
+          ? whatsappFromPhone(res.phone, true)
+          : res.whatsapp;
+      await this.prospectModel
+        .updateOne(
+          { _id: res._id },
+          {
+            ...(whatsapp ? {} : { $unset: { whatsapp: 1 } }),
+            $set: {
+              ...(whatsapp ? { whatsapp } : {}),
+              channels: detectChannels({
+                email: res.email,
+                phone: res.phone,
+                whatsapp,
+                instagram: res.instagram,
+              }),
+            },
+          },
+        )
+        .exec();
+    }
     return res;
   }
 

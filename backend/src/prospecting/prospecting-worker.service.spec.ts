@@ -43,13 +43,19 @@ function setup(claims: {
     runResearch: jest.fn(),
     runMaterial: jest.fn(),
   };
+  const schedules = {
+    runDue: jest.fn(() => Promise.resolve(0)),
+    recordFailure: jest.fn(() => Promise.resolve()),
+  };
   const worker = new ProspectingWorker(
     searchModel as never,
     prospectModel as never,
     research as never,
+    schedules as never,
   );
   return {
     worker,
+    schedules,
     research,
     searchModel,
     prospectModel,
@@ -138,5 +144,33 @@ describe('ProspectingWorker', () => {
     const { worker, searchModel } = setup({});
     await Promise.all([worker.kick(), worker.kick()]);
     expect(searchModel.findOneAndUpdate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ProspectingWorker — programaciones (HU108)', () => {
+  it('lanza las programaciones vencidas antes de reclamar búsquedas', async () => {
+    const { worker, schedules } = setup({});
+    await worker.kick();
+    expect(schedules.runDue).toHaveBeenCalledTimes(1);
+  });
+
+  it('avisa a la programación solo cuando su búsqueda falla del todo', async () => {
+    const scheduleId = new Types.ObjectId();
+    const retry = doc({ scheduleId, attempts: 0 });
+    const { worker, research, schedules } = setup({ search: [retry] });
+    research.runSearch.mockRejectedValue(new Error('IA sin saldo'));
+    await worker.kick();
+    await flush();
+    expect(schedules.recordFailure).not.toHaveBeenCalled();
+
+    const final = doc({ scheduleId, attempts: MAX_ATTEMPTS - 1 });
+    const second = setup({ search: [final] });
+    second.research.runSearch.mockRejectedValue(new Error('IA sin saldo'));
+    await second.worker.kick();
+    await flush();
+    expect(second.schedules.recordFailure).toHaveBeenCalledWith(
+      scheduleId,
+      'IA sin saldo',
+    );
   });
 });

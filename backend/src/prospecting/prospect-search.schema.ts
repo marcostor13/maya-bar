@@ -1,5 +1,10 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Types } from 'mongoose';
+import type { RunCost } from './prospecting-cost';
+import type { GeoArea } from './prospecting-osm';
+
+export const SEARCH_SOURCES = ['auto', 'google_places', 'osm'] as const;
+export type SearchSource = (typeof SEARCH_SOURCES)[number];
 
 export const SEARCH_STATUSES = ['searching', 'done', 'failed'] as const;
 export type SearchStatus = (typeof SEARCH_STATUSES)[number];
@@ -38,6 +43,30 @@ export class ProspectSearch extends Document {
   @Prop({ default: 20 })
   maxResults: number;
 
+  /** Canales pedidos (HU106): vacío = todos, con lo que se encuentre. */
+  @Prop({ type: [String], default: [] })
+  channels: string[];
+
+  /** Indicaciones del usuario para el agente de IA. */
+  @Prop({ default: '' })
+  instructions: string;
+
+  /** Fuente preferida; `auto` usa Google Places si hay key y si no OpenStreetMap. */
+  @Prop({ type: String, enum: SEARCH_SOURCES, default: 'auto' })
+  source: SearchSource;
+
+  /** Zona elegida en el mapa: centro y radio. */
+  @Prop({ type: Object })
+  geo?: GeoArea;
+
+  /** Programación que la lanzó (HU108). */
+  @Prop({ type: Types.ObjectId, ref: 'ProspectSchedule', index: true })
+  scheduleId?: Types.ObjectId;
+
+  /** Costo estimado acumulado de la búsqueda (HU107). */
+  @Prop({ type: Object })
+  cost?: RunCost;
+
   @Prop({
     type: String,
     enum: SEARCH_STATUSES,
@@ -54,7 +83,7 @@ export class ProspectSearch extends Document {
   @Prop({ default: '' })
   idealProfile: string;
 
-  /** Fuentes que respondieron: google_places, serper, ai. */
+  /** Fuentes que respondieron: google_places, serper, osm, ai. */
   @Prop({ type: [String], default: [] })
   sources: string[];
 
@@ -78,3 +107,14 @@ export class ProspectSearch extends Document {
 export const ProspectSearchSchema =
   SchemaFactory.createForClass(ProspectSearch);
 ProspectSearchSchema.index({ tenantId: 1, createdAt: -1 });
+// Una programación no tiene dos ejecuciones buscando a la vez (HU108).
+ProspectSearchSchema.index(
+  { scheduleId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      status: 'searching',
+      scheduleId: { $exists: true },
+    },
+  },
+);

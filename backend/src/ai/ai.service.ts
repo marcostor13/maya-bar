@@ -47,6 +47,15 @@ interface AiOptions {
   runTool?: (call: AiToolCall) => Promise<unknown>;
   /** Mide la llamada en créditos de la empresa (HU43). */
   meter?: { tenantId: string; action: AiAction; units?: number };
+  /** Avisa al llamador de los tokens reales de la llamada (HU107). */
+  onUsage?: (u: AiCallUsage) => void;
+}
+
+export interface AiCallUsage {
+  provider: string;
+  model?: string;
+  inputTokens: number;
+  outputTokens: number;
 }
 
 type ChatReq = Parameters<AiChatProvider['chat']>[0];
@@ -139,14 +148,12 @@ export class AiService {
     meter: AiOptions['meter'],
     source: KeySource,
     run: (req: ChatReq) => Promise<string>,
+    onUsage?: AiOptions['onUsage'],
   ): Promise<string> {
-    if (!meter || !this.credits) return run(req);
-    if (source === 'credits')
-      await this.credits.assertCanSpend(
-        meter.tenantId,
-        meter.action,
-        meter.units,
-      );
+    const credits = meter ? this.credits : undefined;
+    if (!credits && !onUsage) return run(req);
+    if (meter && credits && source === 'credits')
+      await credits.assertCanSpend(meter.tenantId, meter.action, meter.units);
     const usage = { inputTokens: 0, outputTokens: 0, model: req.model };
     const out = await run({
       ...req,
@@ -156,17 +163,19 @@ export class AiService {
         usage.model = u.model ?? usage.model;
       },
     });
-    await this.credits.record(
-      meter.tenantId,
-      meter.action,
-      {
-        byok: source === 'byok',
-        platform: source === 'platform',
-        provider: req.provider,
-        ...usage,
-      },
-      meter.units,
-    );
+    if (meter && credits)
+      await credits.record(
+        meter.tenantId,
+        meter.action,
+        {
+          byok: source === 'byok',
+          platform: source === 'platform',
+          provider: req.provider,
+          ...usage,
+        },
+        meter.units,
+      );
+    onUsage?.({ provider: req.provider, ...usage });
     return out;
   }
 
@@ -312,11 +321,19 @@ export class AiService {
     }
     const { tools, runTool } = options;
     if (tools?.length && runTool)
-      return this.metered(req, options.meter, source, (r) =>
-        this.chatProvider.chatWithTools({ ...r, tools, runTool }),
+      return this.metered(
+        req,
+        options.meter,
+        source,
+        (r) => this.chatProvider.chatWithTools({ ...r, tools, runTool }),
+        options.onUsage,
       );
-    return this.metered(req, options.meter, source, (r) =>
-      this.chatProvider.chat(r),
+    return this.metered(
+      req,
+      options.meter,
+      source,
+      (r) => this.chatProvider.chat(r),
+      options.onUsage,
     );
   }
 

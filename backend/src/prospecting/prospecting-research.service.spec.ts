@@ -7,6 +7,13 @@ import {
 import * as sources from './prospecting-sources';
 import type { Prospect } from './prospect.schema';
 import type { ProspectSearch } from './prospect-search.schema';
+import * as osm from './prospecting-osm';
+
+jest.mock('./prospecting-osm', () => {
+  const actual = jest.requireActual<typeof osm>('./prospecting-osm');
+  return { ...actual, geocode: jest.fn(), overpassSearch: jest.fn() };
+});
+const osmSrc = osm as jest.Mocked<typeof osm>;
 
 jest.mock('./prospecting-sources', () => {
   const actual = jest.requireActual<typeof sources>('./prospecting-sources');
@@ -30,11 +37,17 @@ function setup(opts: {
   ai?: ((prompt: string) => unknown)[];
   known?: { placeId?: string; domain?: string; name: string }[];
   count?: number;
+  previous?: { queries: string[] }[];
 }) {
   const aiReplies = [...(opts.ai ?? [])];
   const searchUpdates: Record<string, unknown>[] = [];
   const prospectUpdates: Record<string, unknown>[] = [];
   const inserted: Record<string, unknown>[] = [];
+  const prospectIncs: Record<string, number>[] = [];
+  const schedules = {
+    addCost: jest.fn(() => Promise.resolve()),
+    recordSuccess: jest.fn(() => Promise.resolve()),
+  };
 
   const searchModel = {
     updateOne: jest.fn((_f: unknown, u: Record<string, unknown>) => {
@@ -44,6 +57,11 @@ function setup(opts: {
     findById: jest.fn(() => ({
       lean: () => exec({ services: 'Webs y agentes de IA' }),
     })),
+    find: jest.fn(() => ({
+      sort: () => ({
+        limit: () => ({ lean: () => exec(opts.previous ?? []) }),
+      }),
+    })),
   };
   const prospectModel = {
     find: jest.fn(() => ({ lean: () => exec(opts.known ?? []) })),
@@ -52,10 +70,16 @@ function setup(opts: {
       return Promise.resolve(docs);
     }),
     countDocuments: jest.fn(() => exec(opts.count ?? inserted.length)),
-    updateOne: jest.fn((_f: unknown, u: { $set: Record<string, unknown> }) => {
-      prospectUpdates.push(u.$set);
-      return exec({});
-    }),
+    updateOne: jest.fn(
+      (
+        _f: unknown,
+        u: { $set?: Record<string, unknown>; $inc?: Record<string, number> },
+      ) => {
+        if (u.$set) prospectUpdates.push(u.$set);
+        if (u.$inc) prospectIncs.push(u.$inc);
+        return exec({});
+      },
+    ),
   };
   const ai = {
     chatMessages: jest.fn((messages: { content: string }[]) => {
@@ -74,8 +98,17 @@ function setup(opts: {
     prospectModel as never,
     ai as never,
     settings as never,
+    schedules as never,
   );
-  return { service, searchUpdates, prospectUpdates, inserted, ai };
+  return {
+    service,
+    searchUpdates,
+    prospectUpdates,
+    prospectIncs,
+    inserted,
+    ai,
+    schedules,
+  };
 }
 
 function search(extra: Partial<ProspectSearch> = {}): ProspectSearch {
@@ -92,7 +125,11 @@ function search(extra: Partial<ProspectSearch> = {}): ProspectSearch {
   } as unknown as ProspectSearch;
 }
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  // Por defecto el mapa no encuentra la zona.
+  osmSrc.geocode.mockResolvedValue([]);
+});
 
 describe('fallbackQueries', () => {
   it('usa los sectores o el cliente ideal con la zona', () => {
@@ -164,13 +201,17 @@ describe('ProspectingResearchService.runSearch', () => {
     expect(src.placesTextSearch).toHaveBeenCalledWith(
       'dentistas en Lima',
       'gp',
+      undefined,
     );
     expect(inserted.map((p) => [p.name, p.fitScore])).toEqual([
       ['Beta', 90],
       ['Gamma', 70],
     ]);
     expect(inserted[0].fitReason).toBe('sin web');
-    const final = searchUpdates.at(-1)?.$set as Record<string, unknown>;
+    const final = searchUpdates.filter((u) => u.$set).at(-1)?.$set as Record<
+      string,
+      unknown
+    >;
     expect(final).toMatchObject({
       status: 'done',
       found: 2,
@@ -190,6 +231,7 @@ describe('ProspectingResearchService.runSearch', () => {
     expect(src.placesTextSearch).toHaveBeenCalledWith(
       'clínicas dentales en Lima',
       'gp',
+      undefined,
     );
   });
 
@@ -319,6 +361,37 @@ describe('ProspectingResearchService.runResearch', () => {
     ).toBeUndefined();
   });
 
+  it('C5 (HU107): guarda el costo de la investigación y los canales hallados', async () => {
+    src.scrapeWebsite.mockResolvedValue({
+      reachable: true,
+      pagesVisited: ['https://alfa.pe/', 'https://alfa.pe/contacto'],
+      technologies: [],
+      emails: ['hola@alfa.pe'],
+      phones: ['+51987654321'],
+      social: [{ network: 'instagram', url: 'https://instagram.com/alfa' }],
+      excerpt: 'texto',
+    } as unknown as sources.WebsiteReport);
+    src.serperSearch.mockResolvedValue([]);
+    const { service, prospectUpdates, prospectIncs } = setup({
+      keys: { serperApiKey: 'sp' },
+      ai: [() => ({ summary: 'ok' })],
+    });
+    await service.runResearch(prospect({ website: 'https://alfa.pe' }));
+    const done = prospectUpdates.find((u) => u['research.state'] === 'done');
+    // Se acumula con $inc: reinvestigar suma, no pisa.
+    const cost = prospectIncs.at(-1) as Record<string, number>;
+    expect(cost['research.cost.webPages']).toBe(2);
+    expect(cost['research.cost.serperCalls']).toBe(
+      src.serperSearch.mock.calls.length,
+    );
+    expect(cost['research.cost.serperCalls']).toBeGreaterThan(0);
+    expect(done).toMatchObject({
+      whatsapp: '+51987654321',
+      instagram: 'https://www.instagram.com/alfa',
+      channels: ['email', 'whatsapp', 'instagram', 'phone'],
+    });
+  });
+
   it('trata una página de Facebook como red y no como web propia', async () => {
     const { service, prospectUpdates } = setup({
       ai: [() => ({ summary: 'x' })],
@@ -384,12 +457,313 @@ describe('ProspectingResearchService.runMaterial', () => {
   });
 
   it('si una parte falla no guarda nada, para que el worker reintente', async () => {
-    const { service, prospectUpdates } = setup({
+    const { service, prospectUpdates, prospectIncs } = setup({
       ai: [() => ({ diagnosis: { score: 40 } }), () => ({ plan: {} })],
     });
     await expect(service.runMaterial(prospect())).rejects.toThrow(
       'sin respuesta',
     );
     expect(prospectUpdates).toHaveLength(0);
+    // Lo gastado en el intento fallido sí queda anotado (HU107).
+    expect(prospectIncs).toHaveLength(1);
+    expect(prospectIncs[0]).toHaveProperty(['material.cost.totalUsd']);
+  });
+});
+
+describe('ProspectingResearchService.runSearch — canales, OpenStreetMap y costo (HU106, HU107)', () => {
+  const site = (extra: Partial<sources.WebsiteReport>) =>
+    ({
+      pagesVisited: ['https://x.pe/', 'https://x.pe/contacto'],
+      emails: [],
+      phones: [],
+      social: [],
+      ...extra,
+    }) as unknown as sources.WebsiteReport;
+
+  it('C4: con canal "email" solo guarda empresas con correo', async () => {
+    src.placesTextSearch.mockResolvedValue([
+      {
+        placeId: 'a',
+        name: 'Alfa',
+        website: 'https://alfa.pe',
+        source: 'google_places',
+      },
+      {
+        placeId: 'b',
+        name: 'Beta',
+        phone: '+51 987 654 321',
+        source: 'google_places',
+      },
+      {
+        placeId: 'c',
+        name: 'Gamma',
+        website: 'https://gamma.pe',
+        source: 'google_places',
+      },
+    ]);
+    src.scrapeWebsite.mockImplementation((url: string) =>
+      Promise.resolve(
+        url.includes('alfa')
+          ? site({
+              emails: ['ventas@alfa.pe'],
+              social: [
+                { network: 'instagram', url: 'https://instagram.com/alfa.pe' },
+                { network: 'whatsapp', url: 'https://wa.me/51911222333' },
+              ],
+            })
+          : site({}),
+      ),
+    );
+    const { service, inserted, searchUpdates } = setup({
+      keys: { googlePlacesApiKey: 'gp' },
+      ai: [
+        () => ({ queries: ['dentistas en Lima'] }),
+        () => ({
+          scores: [
+            { i: 0, score: 60 },
+            { i: 1, score: 90 },
+            { i: 2, score: 80 },
+          ],
+        }),
+      ],
+    });
+
+    await service.runSearch(search({ channels: ['email'], maxResults: 5 }));
+
+    expect(inserted.map((p) => p.name)).toEqual(['Alfa']);
+    expect(inserted[0]).toMatchObject({
+      email: 'ventas@alfa.pe',
+      whatsapp: '+51911222333',
+      instagram: 'https://www.instagram.com/alfa.pe',
+      channels: ['email', 'whatsapp', 'instagram'],
+    });
+    expect(searchUpdates.filter((u) => u.$set).at(-1)?.$set).toMatchObject({
+      status: 'done',
+    });
+  });
+
+  it('sin canales pedidos guarda todas con lo que encuentre', async () => {
+    src.placesTextSearch.mockResolvedValue([
+      {
+        placeId: 'b',
+        name: 'Beta',
+        phone: '+51 987 654 321',
+        source: 'google_places',
+      },
+      { placeId: 'c', name: 'Gamma', source: 'google_places' },
+    ]);
+    const { service, inserted } = setup({
+      keys: { googlePlacesApiKey: 'gp' },
+      ai: [() => ({ queries: ['x en Lima'] }), () => ({ scores: [] })],
+    });
+    await service.runSearch(search({ channels: [], maxResults: 5 }));
+    expect(inserted.map((p) => [p.name, p.channels])).toEqual([
+      ['Beta', ['whatsapp', 'phone']],
+      ['Gamma', []],
+    ]);
+  });
+
+  it('C5: sin keys de Places ni Serper busca en OpenStreetMap dentro de la zona', async () => {
+    osmSrc.overpassSearch.mockResolvedValue([
+      {
+        placeId: 'osm:node/1',
+        name: 'Dental Sur',
+        email: 'hola@dentalsur.pe',
+        source: 'osm',
+      },
+    ]);
+    const geo = { lat: -12.1, lng: -77.0, radiusKm: 4, label: 'Miraflores' };
+    const { service, inserted, searchUpdates } = setup({
+      ai: [
+        () => ({
+          queries: ['dentistas en Lima'],
+          osmTags: ['amenity=dentist', 'malo;out', 'healthcare=clinic'],
+        }),
+        () => ({ scores: [{ i: 0, score: 75 }] }),
+      ],
+    });
+
+    await service.runSearch(search({ geo, maxResults: 3 }));
+
+    expect(osmSrc.overpassSearch).toHaveBeenCalledWith(
+      ['amenity=dentist', 'healthcare=clinic'],
+      geo,
+      60,
+    );
+    expect(osmSrc.geocode).not.toHaveBeenCalled();
+    expect(src.placesTextSearch).not.toHaveBeenCalled();
+    expect(inserted[0]).toMatchObject({
+      name: 'Dental Sur',
+      source: 'osm',
+      placeId: 'osm:node/1',
+      channels: ['email'],
+    });
+    expect(searchUpdates.filter((u) => u.$set).at(-1)?.$set).toMatchObject({
+      sources: ['osm'],
+    });
+  });
+
+  it('con fuente OSM y sin zona en el mapa geocodifica el texto; si no existe falla claro', async () => {
+    osmSrc.geocode.mockResolvedValueOnce([
+      { label: 'Cusco, Perú', lat: -13.5, lng: -71.9, radiusKm: 6 },
+    ]);
+    osmSrc.overpassSearch.mockResolvedValue([]);
+    const ok = setup({
+      keys: { googlePlacesApiKey: 'gp' },
+      ai: [() => ({ osmTags: ['shop=bakery'] }), () => ({ companies: [] })],
+    });
+    // Sin negocios en el mapa falla claro: no se inventan con la IA.
+    await expect(
+      ok.service.runSearch(
+        search({ source: 'osm', location: 'Cusco' } as never),
+      ),
+    ).rejects.toThrow(/OpenStreetMap no tiene negocios/);
+    expect(ok.ai.chatMessages).toHaveBeenCalledTimes(1);
+    expect(osmSrc.geocode).toHaveBeenCalledWith('Cusco', 1);
+    expect(osmSrc.overpassSearch).toHaveBeenCalledWith(
+      ['shop=bakery'],
+      { lat: -13.5, lng: -71.9, radiusKm: 6, label: 'Cusco, Perú' },
+      60,
+    );
+    expect(src.placesTextSearch).not.toHaveBeenCalled();
+
+    osmSrc.geocode.mockResolvedValueOnce([]);
+    const bad = setup({ ai: [() => ({ osmTags: ['shop=bakery'] })] });
+    await expect(
+      bad.service.runSearch(
+        search({ source: 'osm', location: 'Xyz' } as never),
+      ),
+    ).rejects.toThrow(/No se encontró la zona «Xyz»/);
+  });
+
+  it('con zona en el mapa sesga Google Places hacia el círculo', async () => {
+    src.placesTextSearch.mockResolvedValue([]);
+    const geo = { lat: -12.1, lng: -77.0, radiusKm: 4 };
+    const { service } = setup({
+      keys: { googlePlacesApiKey: 'gp' },
+      ai: [() => ({ queries: ['x en Lima'] }), () => ({ companies: [] })],
+    });
+    await service.runSearch(search({ geo }));
+    expect(src.placesTextSearch).toHaveBeenCalledWith('x en Lima', 'gp', geo);
+  });
+
+  it('C6: las indicaciones del usuario llegan a la IA al planear y al puntuar', async () => {
+    src.placesTextSearch.mockResolvedValue([
+      { placeId: 'a', name: 'Alfa', source: 'google_places' },
+    ]);
+    const prompts: string[] = [];
+    const { service } = setup({
+      keys: { googlePlacesApiKey: 'gp' },
+      ai: [
+        (p) => (prompts.push(p), { queries: ['x en Lima'] }),
+        (p) => (prompts.push(p), { scores: [] }),
+      ],
+    });
+    await service.runSearch(
+      search({
+        instructions: 'Solo negocios con más de 3 sedes',
+        channels: ['instagram'],
+      }),
+    );
+    expect(prompts[0]).toContain('Solo negocios con más de 3 sedes');
+    expect(prompts[0]).toContain('Instagram');
+    expect(prompts[1]).toContain('Solo negocios con más de 3 sedes');
+  });
+
+  it('C3 (HU107): al terminar acumula el costo de IA, Places y webs leídas', async () => {
+    src.placesTextSearch.mockResolvedValue([
+      {
+        placeId: 'a',
+        name: 'Alfa',
+        website: 'https://alfa.pe',
+        source: 'google_places',
+      },
+    ]);
+    src.scrapeWebsite.mockResolvedValue(site({}));
+    const { service, searchUpdates, ai } = setup({
+      keys: { googlePlacesApiKey: 'gp' },
+      ai: [
+        () => ({ queries: ['q1 en Lima', 'q2 en Lima'] }),
+        () => ({ scores: [] }),
+      ],
+    });
+    // La IA avisa de sus tokens por onUsage, como hace AiService.
+    ai.chatMessages.mockImplementation(
+      (_m: unknown, o: { onUsage?: (u: Record<string, unknown>) => void }) => {
+        o.onUsage?.({
+          provider: 'deepseek',
+          model: 'deepseek-chat',
+          inputTokens: 1000,
+          outputTokens: 500,
+        });
+        return Promise.resolve(
+          JSON.stringify({ queries: ['q1 en Lima'], scores: [] }),
+        );
+      },
+    );
+
+    await service.runSearch(search());
+
+    const inc = searchUpdates.at(-1)?.$inc as Record<string, number>;
+    expect(inc['cost.aiCalls']).toBe(2);
+    expect(inc['cost.aiInputTokens']).toBe(2000);
+    expect(inc['cost.placesCalls']).toBe(1);
+    expect(inc['cost.placesUsd']).toBeCloseTo(0.04, 6);
+    expect(inc['cost.webPages']).toBe(2);
+    expect(inc['cost.totalUsd']).toBeCloseTo(
+      inc['cost.aiUsd'] + inc['cost.placesUsd'],
+      6,
+    );
+    expect(inc['cost.aiUsd']).toBeGreaterThan(0);
+  });
+
+  it('C4 (HU107): si la búsqueda falla el costo igual se guarda, sin cobrar llamadas rechazadas', async () => {
+    src.placesTextSearch.mockRejectedValue(new Error('cuota agotada'));
+    const { service, searchUpdates } = setup({
+      keys: { googlePlacesApiKey: 'gp' },
+      ai: [() => ({ queries: ['q1 en Lima', 'q2 en Lima'] })],
+    });
+    await expect(service.runSearch(search())).rejects.toThrow(
+      /fuentes de búsqueda fallaron/,
+    );
+    const inc = searchUpdates.at(-1)?.$inc as Record<string, number>;
+    expect(inc).toHaveProperty(['cost.totalUsd']);
+    expect(inc['cost.placesCalls']).toBe(0);
+    expect(inc['cost.placesUsd']).toBe(0);
+  });
+
+  it('pedir Google Places sin su API key falla claro', async () => {
+    const { service } = setup({ ai: [] });
+    await expect(
+      service.runSearch(search({ source: 'google_places' } as never)),
+    ).rejects.toThrow(/Falta la API key de Google Places/);
+    expect(src.placesTextSearch).not.toHaveBeenCalled();
+  });
+
+  it('una búsqueda programada evita las consultas anteriores y avisa a su programación', async () => {
+    const scheduleId = new Types.ObjectId();
+    src.placesTextSearch.mockResolvedValue([
+      { placeId: 'a', name: 'Alfa', source: 'google_places' },
+    ]);
+    const prompts: string[] = [];
+    const { service, schedules } = setup({
+      keys: { googlePlacesApiKey: 'gp' },
+      previous: [{ queries: ['clínicas dentales en Lima'] }],
+      ai: [
+        (p) => {
+          prompts.push(p);
+          return { queries: ['spas en Lima'] };
+        },
+        () => ({ scores: [{ i: 0, fit: 80, reason: 'encaja' }] }),
+      ],
+    });
+    await service.runSearch(search({ scheduleId }));
+    expect(prompts[0]).toContain('BÚSQUEDAS YA HECHAS');
+    expect(prompts[0]).toContain('clínicas dentales en Lima');
+    expect(schedules.recordSuccess).toHaveBeenCalledWith(scheduleId, 1);
+    expect(schedules.addCost).toHaveBeenCalledWith(
+      scheduleId,
+      expect.any(Number),
+    );
   });
 });

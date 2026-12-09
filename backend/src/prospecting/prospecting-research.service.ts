@@ -1,7 +1,21 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import { Optional } from '@nestjs/common';
 import { AiService, type AiApiKeys } from '../ai/ai.service';
+import { CostTracker } from './prospecting-cost';
+import {
+  type Channel,
+  type ContactData,
+  detectChannels,
+  inPeru,
+  instagramUrl,
+  matchesChannels,
+  whatsappFromLink,
+  whatsappFromPhone,
+} from './prospecting-channels';
+import { geocode, overpassSearch, validOsmTags } from './prospecting-osm';
+import { ProspectingSchedulesService } from './prospecting-schedules.service';
 import { SettingsService } from '../settings/settings.service';
 import { ProspectSearch } from './prospect-search.schema';
 import {
@@ -33,6 +47,26 @@ const AI_MAX_TOKENS = 8000;
 const AI_TIMEOUT_MS = 4 * 60_000;
 /** Candidatos que se puntúan por llamada a la IA. */
 const SCORE_CHUNK = 25;
+/** Webs que se leen a la vez para sacar los canales de contacto. */
+const ENRICH_BATCH = 6;
+/** Tope de candidatos por búsqueda: acota las llamadas a la IA. */
+const MAX_CANDIDATES = 150;
+
+const CHANNEL_LABEL: Record<string, string> = {
+  email: 'correo',
+  whatsapp: 'WhatsApp',
+  instagram: 'Instagram',
+  phone: 'teléfono / contacto directo',
+};
+
+type ScoredCandidate = PlaceCandidate & {
+  fitScore: number;
+  fitReason?: string;
+  industry?: string;
+};
+
+const matchInstagram = (url?: string) =>
+  /instagram\.com/i.test(url ?? '') ? url : undefined;
 
 export interface ProspectingKeys {
   places?: string;
@@ -42,6 +76,8 @@ export interface ProspectingKeys {
   ai: AiApiKeys;
   /** Empresa que paga los créditos de IA (HU43). */
   tenantId?: string;
+  /** Contador de costo de la ejecución en curso (HU107). */
+  cost?: CostTracker;
 }
 
 @Injectable()
@@ -54,6 +90,8 @@ export class ProspectingResearchService {
     @InjectModel(Prospect.name) private prospectModel: Model<Prospect>,
     private ai: AiService,
     private settings: SettingsService,
+    // Opcional para las pruebas unitarias.
+    @Optional() private schedules?: ProspectingSchedulesService,
   ) {}
 
   async keys(tenantId: string): Promise<ProspectingKeys> {
@@ -94,6 +132,7 @@ export class ProspectingResearchService {
         maxTokens: AI_MAX_TOKENS,
         temperature: 0.3,
         timeoutMs: AI_TIMEOUT_MS,
+        onUsage: (u) => keys.cost?.ai(u),
         ...(keys.tenantId
           ? { meter: { tenantId: keys.tenantId, action } }
           : {}),
@@ -107,17 +146,101 @@ export class ProspectingResearchService {
   // ──────────────────────────────────────────────────────────────────────
 
   async runSearch(search: ProspectSearch): Promise<void> {
+    const cost = new CostTracker();
+    try {
+      await this.searchCompanies(search, cost);
+    } finally {
+      // El costo se guarda termine bien o mal: lo gastado, gastado está (HU107).
+      try {
+        await this.searchModel
+          .updateOne({ _id: search._id }, { $inc: cost.inc('cost') })
+          .exec();
+      } catch (err) {
+        this.logger.warn(
+          `No se guardó el costo de la búsqueda ${String(search._id)}: ${errorText(err)}`,
+        );
+      }
+      if (search.scheduleId)
+        await this.schedules
+          ?.addCost(search.scheduleId, cost.snapshot().totalUsd)
+          .catch((err) =>
+            this.logger.warn(
+              `No se sumó el costo a la programación ${String(search.scheduleId)}: ${errorText(err)}`,
+            ),
+          );
+    }
+  }
+
+  /** Suma al prospecto lo gastado en su informe, termine bien o mal (HU107). */
+  private async saveProspectCost(
+    prospect: Prospect,
+    field: 'research.cost' | 'material.cost',
+    cost: CostTracker,
+  ): Promise<void> {
+    try {
+      await this.prospectModel
+        .updateOne({ _id: prospect._id }, { $inc: cost.inc(field) })
+        .exec();
+    } catch (err) {
+      this.logger.warn(
+        `No se guardó el costo del prospecto ${String(prospect._id)}: ${errorText(err)}`,
+      );
+    }
+  }
+
+  /** Consultas de las últimas ejecuciones de la misma programación (HU108). */
+  private async usedQueries(search: ProspectSearch): Promise<string[]> {
+    if (!search.scheduleId) return [];
+    try {
+      const previous = await this.searchModel
+        .find(
+          { scheduleId: search.scheduleId, _id: { $ne: search._id } },
+          { queries: 1 },
+        )
+        .sort({ createdAt: -1 })
+        .limit(3)
+        .lean()
+        .exec();
+      return [...new Set(previous.flatMap((p) => p.queries ?? []))].slice(
+        0,
+        30,
+      );
+    } catch {
+      return [];
+    }
+  }
+
+  private async searchCompanies(
+    search: ProspectSearch,
+    cost: CostTracker,
+  ): Promise<void> {
     const tenantId = String(search.tenantId);
-    const keys = await this.keys(tenantId);
+    const keys: ProspectingKeys = { ...(await this.keys(tenantId)), cost };
     const progress = (text: string) =>
       this.searchModel
         .updateOne({ _id: search._id }, { $set: { progress: text } })
         .exec();
+    const wanted = search.channels ?? [];
+    if (search.source === 'google_places' && !keys.places)
+      throw new Error(
+        'Falta la API key de Google Places. Configúrala o elige otra fuente.',
+      );
+    const used = await this.usedQueries(search);
+    // Fuente: la pedida, y si no la mejor disponible; OpenStreetMap es gratis.
+    const source: 'google_places' | 'serper' | 'osm' =
+      search.source === 'osm'
+        ? 'osm'
+        : keys.places
+          ? 'google_places'
+          : keys.serper
+            ? 'serper'
+            : 'osm';
 
     await progress('Definiendo el cliente ideal y las búsquedas…');
     const plan = await this.askJson<{
       idealProfile?: string;
       queries?: string[];
+      osmTags?: string[];
     }>(
       keys,
       'Eres un estratega de desarrollo de negocio B2B. Respondes solo JSON válido.',
@@ -128,12 +251,19 @@ ${search.services}
 
 CLIENTE IDEAL (según la empresa): ${search.idealCustomer || 'no especificado'}
 SECTORES A PRIORIZAR: ${search.industries.join(', ') || 'los que mejor encajen'}
-ZONA: ${search.location || 'no especificada'}
+ZONA: ${search.location || search.geo?.label || 'no especificada'}
+CANALES DE CONTACTO QUE SE BUSCAN: ${wanted.length ? wanted.map((c) => CHANNEL_LABEL[c] ?? c).join(', ') : 'cualquiera'}
+INDICACIONES DEL USUARIO (tienen prioridad): ${search.instructions || 'ninguna'}${
+        used.length
+          ? `\nBÚSQUEDAS YA HECHAS EN EJECUCIONES ANTERIORES (no las repitas: prueba otros tipos de negocio, nichos o subzonas): ${used.join(' | ')}`
+          : ''
+      }
 
 Devuelve:
 {
   "idealProfile": "2-4 frases: qué tipo de negocio necesita estos servicios y qué señales lo delatan",
-  "queries": ["6 a 8 búsquedas cortas para Google Maps, tipo '<tipo de negocio> en <zona>'"]
+  "queries": ["6 a 8 búsquedas cortas para Google Maps, tipo '<tipo de negocio> en <zona>'"],
+  "osmTags": ["4 a 8 etiquetas de OpenStreetMap clave=valor de esos tipos de negocio, p. ej. amenity=dentist, shop=clothes, office=estate_agent"]
 }
 Las búsquedas deben ser tipos de negocio concretos que compran estos servicios, siempre con la zona.`,
     );
@@ -143,12 +273,48 @@ Las búsquedas deben ser tipos de negocio concretos que compran estos servicios,
       .slice(0, 8);
     // Sin búsquedas de la IA se arman con lo que escribió el usuario.
     if (!queries.length) queries.push(...fallbackQueries(search));
+    const osmTags = validOsmTags(plan.osmTags ?? []);
     await this.searchModel
       .updateOne(
         { _id: search._id },
-        { $set: { queries, idealProfile: plan.idealProfile ?? '' } },
+        {
+          $set: {
+            queries: source === 'osm' && osmTags.length ? osmTags : queries,
+            idealProfile: plan.idealProfile ?? '',
+          },
+        },
       )
       .exec();
+
+    // Zona: la elegida en el mapa o, para OpenStreetMap, la geocodificada.
+    // Si OpenStreetMap se pidió a propósito, sus fallos detienen la búsqueda;
+    // si se llegó a él por no tener otra fuente, se sigue con la IA.
+    const osmRequired = search.source === 'osm';
+    let geo = search.geo;
+    if (source === 'osm' && !geo) {
+      if (!search.location?.trim()) {
+        if (osmRequired)
+          throw new Error('Indica una zona para buscar en OpenStreetMap');
+      } else {
+        await progress('Ubicando la zona en el mapa…');
+        cost.source('osm');
+        const [place] = await geocode(search.location, 1).catch((err) => {
+          if (osmRequired) throw err;
+          return [];
+        });
+        if (place)
+          geo = {
+            lat: place.lat,
+            lng: place.lng,
+            radiusKm: place.radiusKm,
+            label: place.label,
+          };
+        else if (osmRequired)
+          throw new Error(
+            `No se encontró la zona «${search.location}». Elígela en el mapa.`,
+          );
+      }
+    }
 
     // Empresas ya prospectadas en este tenant: no se repiten.
     const known = await this.prospectModel
@@ -162,11 +328,13 @@ Las búsquedas deben ser tipos de negocio concretos que compran estos servicios,
       seen.add(`n:${p.name.toLowerCase()}`);
     }
 
-    const target = search.maxResults * 2;
+    // Con canales pedidos se revisan más empresas: no todas los tienen.
+    const target = search.maxResults * (wanted.length ? 3 : 2);
     const candidates: PlaceCandidate[] = [];
     const sources = new Set<string>();
     const add = (list: PlaceCandidate[]) => {
       for (const c of list) {
+        if (candidates.length >= MAX_CANDIDATES) break;
         const ids = [
           c.placeId ? `p:${c.placeId}` : '',
           domainOf(c.website) ? `d:${domainOf(c.website)}` : '',
@@ -179,26 +347,59 @@ Las búsquedas deben ser tipos de negocio concretos que compran estos servicios,
       }
     };
 
+    const national = inPeru(search.location || geo?.label, geo);
     const errors: string[] = [];
-    for (const [i, query] of queries.entries()) {
-      if (candidates.length >= target) break;
-      await progress(
-        `Buscando empresas (${i + 1}/${queries.length}): ${query}`,
-      );
-      try {
-        if (keys.places) add(await placesTextSearch(query, keys.places));
-        else if (keys.serper) add(await serperPlaces(query, keys.serper));
-      } catch (err) {
-        errors.push(errorText(err));
-        this.logger.warn(`Búsqueda "${query}" falló: ${errorText(err)}`);
+    if (source === 'osm') {
+      if (osmTags.length && geo) {
+        await progress(
+          `Buscando en OpenStreetMap (${osmTags.length} tipos de negocio)…`,
+        );
+        cost.source('osm');
+        try {
+          add(await overpassSearch(osmTags, geo, Math.max(target * 2, 60)));
+        } catch (err) {
+          if (osmRequired) throw err;
+          this.logger.warn(`OpenStreetMap falló: ${errorText(err)}`);
+        }
+      }
+    } else {
+      for (const [i, query] of queries.entries()) {
+        if (candidates.length >= target) break;
+        await progress(
+          `Buscando empresas (${i + 1}/${queries.length}): ${query}`,
+        );
+        try {
+          // Solo se cuenta la llamada que respondió: las rechazadas no se cobran.
+          if (source === 'google_places') {
+            const found = await placesTextSearch(
+              query,
+              keys.places as string,
+              geo,
+            );
+            cost.source('placesSearch');
+            add(found);
+          } else {
+            const found = await serperPlaces(query, keys.serper as string);
+            cost.source('serper');
+            add(found);
+          }
+        } catch (err) {
+          errors.push(errorText(err));
+          this.logger.warn(`Búsqueda "${query}" falló: ${errorText(err)}`);
+        }
       }
     }
 
     // Sin fuentes (o sin resultados) la IA propone empresas conocidas.
     if (!candidates.length) {
-      if ((keys.places || keys.serper) && errors.length === queries.length)
+      if (source !== 'osm' && errors.length === queries.length)
         throw new Error(
           `Las fuentes de búsqueda fallaron: ${errors[0] ?? 'sin respuesta'}`,
+        );
+      // Quien eligió OpenStreetMap no recibe empresas propuestas por la IA.
+      if (osmRequired)
+        throw new Error(
+          'OpenStreetMap no tiene negocios de ese tipo en la zona. Amplía el radio o elige otra fuente.',
         );
       await progress('Pidiendo a la IA empresas candidatas…');
       add(await this.aiCandidates(keys, search, plan.idealProfile ?? ''));
@@ -207,10 +408,30 @@ Las búsquedas deben ser tipos de negocio concretos que compran estos servicios,
     await progress(
       `Evaluando ${candidates.length} empresas contra tus servicios…`,
     );
-    const scored = await this.scoreCandidates(keys, search, candidates);
-    const top = scored
-      .sort((a, b) => b.fitScore - a.fitScore)
-      .slice(0, search.maxResults);
+    const scored = (await this.scoreCandidates(keys, search, candidates)).sort(
+      (a, b) => b.fitScore - a.fitScore,
+    );
+
+    // Canales de contacto: lo que trae la fuente más lo que diga su web (HU106).
+    await progress('Buscando correo, WhatsApp e Instagram de cada empresa…');
+    const top: (ScoredCandidate & ContactData & { channels: Channel[] })[] = [];
+    for (
+      let i = 0;
+      i < scored.length && top.length < search.maxResults;
+      i += ENRICH_BATCH
+    ) {
+      const batch = await Promise.all(
+        scored
+          .slice(i, i + ENRICH_BATCH)
+          .map((c) => this.withContacts(c, cost, national)),
+      );
+      for (const c of batch)
+        if (
+          top.length < search.maxResults &&
+          matchesChannels(c.channels, wanted)
+        )
+          top.push(c);
+    }
 
     if (top.length)
       await this.prospectModel.insertMany(
@@ -222,6 +443,10 @@ Las búsquedas deben ser tipos de negocio concretos que compran estos servicios,
           website: normalizeUrl(c.website),
           domain: domainOf(c.website),
           phone: c.phone,
+          email: c.email,
+          whatsapp: c.whatsapp,
+          instagram: c.instagram,
+          channels: c.channels,
           address: c.address,
           industry: c.industry || c.category,
           description: c.description,
@@ -250,12 +475,56 @@ Las búsquedas deben ser tipos de negocio concretos que compran estos servicios,
               .exec(),
             sources: [...sources],
             progress: '',
-            error: top.length ? undefined : 'No se encontraron empresas nuevas',
+            error: top.length
+              ? undefined
+              : wanted.length
+                ? 'No se encontraron empresas nuevas con esos canales de contacto'
+                : 'No se encontraron empresas nuevas',
           },
           $unset: { lockedUntil: 1 },
         },
       )
       .exec();
+    if (search.scheduleId)
+      await this.schedules?.recordSuccess(search.scheduleId, top.length);
+  }
+
+  /** Completa correo, WhatsApp e Instagram leyendo la web de la empresa. */
+  private async withContacts<T extends PlaceCandidate>(
+    c: T,
+    cost: CostTracker,
+    national = false,
+  ): Promise<T & ContactData & { channels: Channel[] }> {
+    const contact: ContactData = {
+      email: c.email,
+      phone: c.phone,
+      whatsapp: c.whatsapp ?? whatsappFromPhone(c.phone, national),
+      // Si su "web" es un perfil de Instagram, ese es su canal.
+      instagram: c.instagram ?? instagramUrl(matchInstagram(c.website)),
+    };
+    const hasOwnSite = !!domainOf(c.website);
+    if (
+      hasOwnSite &&
+      (!contact.email || !contact.whatsapp || !contact.instagram)
+    ) {
+      try {
+        const site = await scrapeWebsite(c.website as string);
+        cost.source('web', site?.pagesVisited?.length || 1);
+        const social = site?.social ?? [];
+        const phones = site?.phones ?? [];
+        contact.email ||= site?.emails?.[0];
+        contact.whatsapp ||=
+          whatsappFromLink(social.find((x) => x.network === 'whatsapp')?.url) ??
+          phones.map((p) => whatsappFromPhone(p, national)).find(Boolean);
+        contact.instagram ||= instagramUrl(
+          social.find((x) => x.network === 'instagram')?.url,
+        );
+        contact.phone ||= phones[0];
+      } catch (err) {
+        this.logger.debug(`Web de ${c.name} no leída: ${errorText(err)}`);
+      }
+    }
+    return { ...c, ...contact, channels: detectChannels(contact) };
   }
 
   private async aiCandidates(
@@ -331,6 +600,7 @@ Lista hasta ${Math.min(search.maxResults * 2, 40)} empresas REALES de esa zona q
 ${search.services.slice(0, 3000)}
 
 CLIENTE IDEAL: ${search.idealCustomer || 'no especificado'}
+INDICACIONES DEL USUARIO (tienen prioridad): ${search.instructions || 'ninguna'}
 
 Califica de 0 a 100 qué tan probable es que cada empresa necesite y pueda pagar estos servicios. Considera señales como no tener web, pocas reseñas, sector, tamaño aparente.
 ${list}
@@ -362,8 +632,17 @@ ${list}
   // ──────────────────────────────────────────────────────────────────────
 
   async runResearch(prospect: Prospect): Promise<void> {
+    const cost = new CostTracker();
+    try {
+      await this.research(prospect, cost);
+    } finally {
+      await this.saveProspectCost(prospect, 'research.cost', cost);
+    }
+  }
+
+  private async research(prospect: Prospect, cost: CostTracker): Promise<void> {
     const tenantId = String(prospect.tenantId);
-    const keys = await this.keys(tenantId);
+    const keys: ProspectingKeys = { ...(await this.keys(tenantId)), cost };
     const steps: ResearchStep[] = [];
     const data: Partial<ProspectResearch> = {};
     const save = (patch: Record<string, unknown>) =>
@@ -399,6 +678,7 @@ ${list}
       'place',
       'Ficha de Google Maps',
       async () => {
+        cost.source('placeDetails');
         const details = await placeDetails(
           prospect.placeId as string,
           keys.places as string,
@@ -418,6 +698,7 @@ ${list}
       'search',
       'Búsqueda en Google',
       async () => {
+        cost.source('serper');
         const results = await serperSearch(
           `"${prospect.name}" ${city}`,
           keys.serper as string,
@@ -439,6 +720,7 @@ ${list}
       'people_search',
       'Personas en LinkedIn',
       async () => {
+        cost.source('serper');
         const results = await serperSearch(
           `site:linkedin.com/in "${prospect.name}" (gerente OR director OR fundador OR CEO OR dueño OR owner)`,
           keys.serper as string,
@@ -457,6 +739,7 @@ ${list}
       'Análisis del sitio web',
       async () => {
         site = await scrapeWebsite(website as string);
+        cost.source('web', site?.pagesVisited?.length || 1);
         data.website = site as unknown as Record<string, unknown>;
         if (!site.reachable)
           throw new Error(site.error || 'La web no responde');
@@ -495,6 +778,7 @@ ${list}
       'hunter',
       'Correos y personas (Hunter)',
       async () => {
+        cost.source('hunter');
         const res = await hunterDomainSearch(
           domain as string,
           keys.hunter as string,
@@ -597,6 +881,23 @@ ${list}
       'research.ai': ai,
       'research.lockedUntil': null,
     };
+    // Canales de contacto con todo lo que apareció al investigar (HU106).
+    const contact: ContactData = {
+      email: prospect.email || emails[0],
+      phone: prospect.phone || phones[0],
+      whatsapp:
+        prospect.whatsapp ||
+        whatsappFromLink(social.find((x) => x.network === 'whatsapp')?.url) ||
+        phones
+          .map((p) => whatsappFromPhone(p, inPeru(prospect.address)))
+          .find(Boolean),
+      instagram:
+        prospect.instagram ||
+        instagramUrl(social.find((x) => x.network === 'instagram')?.url),
+    };
+    if (contact.whatsapp) patch.whatsapp = contact.whatsapp;
+    if (contact.instagram) patch.instagram = contact.instagram;
+    patch.channels = detectChannels(contact);
     // Rellena los datos de contacto de la ficha si estaban vacíos.
     if (!prospect.website && website) {
       patch.website = website;
@@ -718,7 +1019,19 @@ En "people" incluye SOLO personas que aparezcan en la información con nombre re
   // ──────────────────────────────────────────────────────────────────────
 
   async runMaterial(prospect: Prospect): Promise<void> {
-    const keys = await this.keys(String(prospect.tenantId));
+    const cost = new CostTracker();
+    try {
+      await this.material(prospect, cost);
+    } finally {
+      await this.saveProspectCost(prospect, 'material.cost', cost);
+    }
+  }
+
+  private async material(prospect: Prospect, cost: CostTracker): Promise<void> {
+    const keys: ProspectingKeys = {
+      ...(await this.keys(String(prospect.tenantId))),
+      cost,
+    };
     const search = prospect.searchId
       ? await this.searchModel.findById(prospect.searchId).lean().exec()
       : null;

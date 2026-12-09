@@ -19,14 +19,18 @@ import {
   type AuthReq,
 } from '../auth/permissions';
 import { ProspectingService } from './prospecting.service';
+import { ProspectingSchedulesService } from './prospecting-schedules.service';
+import { ProspectingWorker } from './prospecting-worker.service';
 import {
   ConvertToCustomerDto,
   ConvertToLeadDto,
   CreateProspectDto,
+  CreateScheduleDto,
   CreateSearchDto,
   GenerateMaterialDto,
   ResearchProspectsDto,
   UpdateProspectDto,
+  UpdateScheduleDto,
 } from './dto/prospecting.dto';
 
 /**
@@ -37,7 +41,65 @@ import {
 @Controller('prospecting')
 @UseGuards(JwtAuthGuard, ModuleGuard('leads'))
 export class ProspectingController {
-  constructor(private service: ProspectingService) {}
+  constructor(
+    private service: ProspectingService,
+    private schedules: ProspectingSchedulesService,
+    private worker: ProspectingWorker,
+  ) {}
+
+  /** Lugares para elegir la zona de la búsqueda (HU106). */
+  @Get('geocode')
+  geocode(@Request() req: AuthReq, @Query('q') q: string) {
+    assertRole(req.user.role, CRM_ROLES);
+    return this.service.geocode(q);
+  }
+
+  // ── Programaciones (HU108): gastan dinero solas, las maneja gestión ─────
+
+  @Get('schedules')
+  listSchedules(@Request() req: AuthReq) {
+    assertRole(req.user.role, CRM_ROLES);
+    return this.schedules.list(req.user.tenantId);
+  }
+
+  @Post('schedules')
+  async createSchedule(
+    @Body() dto: CreateScheduleDto,
+    @Request() req: AuthReq,
+  ) {
+    assertRole(req.user.role, MANAGE_ROLES);
+    const schedule = await this.schedules.create(
+      req.user.tenantId,
+      req.user.userId,
+      dto,
+    );
+    void this.worker.kick();
+    return schedule;
+  }
+
+  @Patch('schedules/:id')
+  updateSchedule(
+    @Param('id') id: string,
+    @Body() dto: UpdateScheduleDto,
+    @Request() req: AuthReq,
+  ) {
+    assertRole(req.user.role, MANAGE_ROLES);
+    return this.schedules.update(id, req.user.tenantId, dto);
+  }
+
+  @Post('schedules/:id/run')
+  async runSchedule(@Param('id') id: string, @Request() req: AuthReq) {
+    assertRole(req.user.role, MANAGE_ROLES);
+    const search = await this.schedules.runNow(id, req.user.tenantId);
+    void this.worker.kick();
+    return search;
+  }
+
+  @Delete('schedules/:id')
+  removeSchedule(@Param('id') id: string, @Request() req: AuthReq) {
+    assertRole(req.user.role, MANAGE_ROLES);
+    return this.schedules.remove(id, req.user.tenantId);
+  }
 
   @Get('integrations')
   integrations(@Request() req: AuthReq) {
@@ -81,12 +143,14 @@ export class ProspectingController {
     @Query('status') status?: string,
     @Query('q') q?: string,
     @Query('searchId') searchId?: string,
+    @Query('channel') channel?: string,
   ) {
     assertRole(req.user.role, CRM_ROLES);
     return this.service.listProspects(req.user.tenantId, {
       status,
       q,
       searchId,
+      channel,
     });
   }
 

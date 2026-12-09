@@ -1,20 +1,25 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import {
   LucideAngularModule, Radar, Plus, Search, Sparkles, FileText, Target, Trash2, ArrowRight, X,
-  Building2, AlertTriangle, Settings, Loader2, CheckCircle2, CircleSlash,
+  Building2, AlertTriangle, Settings, Loader2, CheckCircle2, CircleSlash, CalendarClock, Coins, Repeat,
 } from 'lucide-angular';
 import { ToastService } from '../../shared/toast';
 import { ConfirmService } from '../../shared/confirm';
 import { FormPageComponent, snapshotOf } from '../../shared/form-page';
-import { ProspectingApiService } from '../../core/api/prospecting-api.service';
+import { NewSearch, ProspectingApiService } from '../../core/api/prospecting-api.service';
 import {
-  PROSPECT_STATUSES, Prospect, ProspectSearch, ProspectingIntegrations, isBusy,
+  EVERY_UNITS, EveryUnit, GeoArea, PROSPECT_CHANNELS, PROSPECT_STATUSES, Prospect, ProspectSchedule, ProspectSearch,
+  ProspectingIntegrations, SEARCH_SOURCES, SearchSource, channelLabel, costBreakdown, formatUsd, isBusy,
 } from '../../shared/models/prospecting.model';
+import { AuthService } from '../../auth/auth.service';
 import { ProspectDrawerComponent } from './prospect-drawer';
+import { ProspectZonePickerComponent } from './prospect-zone-picker';
+import { ProspectingSchedulesComponent } from './prospecting-schedules';
 
-type View = 'searches' | 'prospects';
+type View = 'searches' | 'schedules' | 'prospects';
+type FormMode = 'search' | 'schedule';
 
 /** Último perfil de servicios escrito: se ofrece al crear la siguiente búsqueda. */
 const SERVICES_KEY = 'prospecting.services';
@@ -22,7 +27,10 @@ const SERVICES_KEY = 'prospecting.services';
 @Component({
   selector: 'app-prospecting',
   standalone: true,
-  imports: [FormsModule, RouterLink, LucideAngularModule, ProspectDrawerComponent, FormPageComponent],
+  imports: [
+    FormsModule, RouterLink, LucideAngularModule, ProspectDrawerComponent, FormPageComponent,
+    ProspectZonePickerComponent, ProspectingSchedulesComponent,
+  ],
   template: `
     <div class="page animate-fade-in">
       <div class="page-header">
@@ -30,9 +38,16 @@ const SERVICES_KEY = 'prospecting.services';
           <h1 class="page-title">Prospección</h1>
           <p class="page-subtitle">Encuentra empresas que necesitan tus servicios, investígalas a fondo y conviértelas en clientes</p>
         </div>
-        <button class="btn btn-primary btn-lg" (click)="openForm()">
-          <lucide-icon [img]="Plus" [size]="18"></lucide-icon> Nueva búsqueda
-        </button>
+        <div class="head-actions">
+          @if (canManage()) {
+            <button class="btn btn-secondary btn-lg" (click)="openSchedule()">
+              <lucide-icon [img]="CalendarClock" [size]="18"></lucide-icon> Programar
+            </button>
+          }
+          <button class="btn btn-primary btn-lg" (click)="openForm()">
+            <lucide-icon [img]="Plus" [size]="18"></lucide-icon> Nueva búsqueda
+          </button>
+        </div>
       </div>
 
       @if (integrations(); as i) {
@@ -44,7 +59,7 @@ const SERVICES_KEY = 'prospecting.services';
                 <strong>Configura una API key de IA.</strong> La prospección la necesita para definir búsquedas, calificar e investigar.
               } @else {
                 <strong>Investigación parcial.</strong> Sin {{ missing().join(', ') }} algunas fuentes se omiten.
-                @if (!i.places && !i.serper) { Sin Google Places ni Serper, la IA propone las empresas y conviene verificarlas. }
+                @if (!i.places && !i.serper) { Sin Google Places ni Serper, las empresas salen de OpenStreetMap (gratis). }
               }
             </div>
             <a class="btn btn-sm btn-secondary" routerLink="/settings"><lucide-icon [img]="Settings" [size]="14"></lucide-icon> Configurar</a>
@@ -54,6 +69,7 @@ const SERVICES_KEY = 'prospecting.services';
 
       <div class="view-tabs">
         <button class="view-tab" [class.active]="view() === 'searches'" (click)="setView('searches')">Búsquedas</button>
+        <button class="view-tab" [class.active]="view() === 'schedules'" (click)="setView('schedules')">Programadas</button>
         <button class="view-tab" [class.active]="view() === 'prospects'" (click)="setView('prospects')">Todos los prospectos</button>
       </div>
 
@@ -81,7 +97,10 @@ const SERVICES_KEY = 'prospecting.services';
             @for (s of searches(); track s._id) {
               <div class="card" (click)="openSearch(s)" (keydown.enter)="openSearch(s)" tabindex="0" role="link">
                 <div class="card-top">
-                  <span [class]="'badge ' + statusCls(s)">{{ statusLabel(s) }}</span>
+                  <span class="card-badges">
+                    <span [class]="'badge ' + statusCls(s)">{{ statusLabel(s) }}</span>
+                    @if (s.scheduleId) { <span class="badge badge-info" title="La lanzó una programación"><lucide-icon [img]="Repeat" [size]="11"></lucide-icon> Programada</span> }
+                  </span>
                   <button class="btn btn-icon btn-ghost btn-sm del" aria-label="Eliminar búsqueda" (click)="removeSearch(s, $event)">
                     <lucide-icon [img]="Trash2" [size]="14"></lucide-icon>
                   </button>
@@ -98,6 +117,7 @@ const SERVICES_KEY = 'prospecting.services';
                   <span><lucide-icon [img]="Building2" [size]="14"></lucide-icon> {{ s.total ?? 0 }} empresas</span>
                   <span><lucide-icon [img]="Search" [size]="14"></lucide-icon> {{ s.researched ?? 0 }} investigadas</span>
                   <span><lucide-icon [img]="Target" [size]="14"></lucide-icon> {{ s.converted ?? 0 }} en seguimiento</span>
+                  @if (s.cost) { <span [title]="costTitle(s)"><lucide-icon [img]="Coins" [size]="14" aria-hidden="true"></lucide-icon> Costo estimado {{ usd(s.cost.totalUsd) }}</span> }
                 </div>
                 <div class="card-foot">
                   <span class="date">{{ formatDate(s.createdAt) }}{{ s.location ? ' · ' + s.location : '' }}</span>
@@ -107,6 +127,8 @@ const SERVICES_KEY = 'prospecting.services';
             }
           </div>
         }
+      } @else if (view() === 'schedules') {
+        <app-prospecting-schedules [canManage]="canManage()" (create)="openSchedule()" (edit)="openSchedule($event)" (opened)="openSearchId($event)" />
       } @else {
         <div class="toolbar">
           <input class="input search" type="search" placeholder="Buscar por nombre, sector o ciudad" [(ngModel)]="q" (keyup.enter)="loadProspects()" />
@@ -114,10 +136,14 @@ const SERVICES_KEY = 'prospecting.services';
             <option value="">Todos los estados</option>
             @for (st of statuses; track st.key) { <option [value]="st.key">{{ st.label }}</option> }
           </select>
+          <select class="select" [(ngModel)]="channelFilter" (ngModelChange)="loadProspects()" aria-label="Canal de contacto">
+            <option value="">Todos los canales</option>
+            @for (c of channels; track c.key) { <option [value]="c.key">Con {{ c.label }}</option> }
+          </select>
         </div>
         <div class="table-card table-wrap table-cards">
           <table>
-            <thead><tr><th>Empresa</th><th>Encaje</th><th>Estado</th><th>Investigación</th><th>Material</th></tr></thead>
+            <thead><tr><th>Empresa</th><th>Canales</th><th>Encaje</th><th>Estado</th><th>Investigación</th><th>Material</th></tr></thead>
             <tbody>
               @for (p of prospects(); track p._id) {
                 <tr (click)="selected.set(p._id)" class="row">
@@ -127,13 +153,18 @@ const SERVICES_KEY = 'prospecting.services';
                       <div class="sub">{{ p.industry || '—' }}{{ p.address ? ' · ' + p.address : '' }}</div>
                     </div>
                   </td>
+                  <td data-label="Canales">
+                    <span class="chips-inline">
+                      @for (c of p.channels ?? []; track c) { <span class="mini-chip">{{ channelName(c) }}</span> } @empty { — }
+                    </span>
+                  </td>
                   <td data-label="Encaje"><span class="fit" [attr.data-level]="level(p.fitScore)">{{ p.fitScore }}</span></td>
                   <td data-label="Estado"><span [class]="'badge ' + prospectStatus(p).cls">{{ prospectStatus(p).label }}</span></td>
                   <td data-label="Investigación">{{ jobLabel(p.research.state) }}</td>
                   <td data-label="Material">{{ jobLabel(p.material.state) }}</td>
                 </tr>
               } @empty {
-                <tr><td colspan="5" class="empty-row">{{ loadingProspects() ? 'Cargando…' : 'No hay prospectos con estos filtros.' }}</td></tr>
+                <tr><td colspan="6" class="empty-row">{{ loadingProspects() ? 'Cargando…' : 'No hay prospectos con estos filtros.' }}</td></tr>
               }
             </tbody>
           </table>
@@ -144,16 +175,22 @@ const SERVICES_KEY = 'prospecting.services';
     <!-- ───── Nueva búsqueda ───── -->
     @if (formOpen()) {
       <app-form-page
-        title="Nueva búsqueda"
-        subtitle="Cuanto más detalles tus servicios, mejor elige la IA a quién buscar"
+        [title]="formTitle()"
+        [subtitle]="formMode() === 'schedule' ? 'Se repite sola y cada vez trae empresas nuevas' : 'Cuanto más detalles tus servicios, mejor elige la IA a quién buscar'"
         backLabel="Prospección"
-        urlKey="nueva-busqueda"
+        [urlKey]="formMode() === 'schedule' ? 'programar-busqueda' : 'nueva-busqueda'"
         [dirty]="isDirty()"
         (closed)="formOpen.set(false)">
         <ng-container formActions>
-          <button class="btn btn-primary" (click)="create()" [disabled]="saving() || !form.services.trim()">
-            <lucide-icon [img]="Radar" [size]="16"></lucide-icon> {{ saving() ? 'Creando…' : 'Buscar empresas' }}
-          </button>
+          @if (formMode() === 'schedule') {
+            <button class="btn btn-primary" (click)="saveSchedule()" [disabled]="saving() || !form.services.trim() || !form.name.trim()">
+              <lucide-icon [img]="CalendarClock" [size]="16"></lucide-icon> {{ saving() ? 'Guardando…' : (editingId() ? 'Guardar cambios' : 'Programar') }}
+            </button>
+          } @else {
+            <button class="btn btn-primary" (click)="create()" [disabled]="saving() || !form.services.trim()">
+              <lucide-icon [img]="Radar" [size]="16"></lucide-icon> {{ saving() ? 'Creando…' : 'Buscar empresas' }}
+            </button>
+          }
         </ng-container>
           <div class="search-form">
           <div class="form-col">
@@ -168,15 +205,58 @@ const SERVICES_KEY = 'prospecting.services';
               <textarea id="ideal" class="textarea" rows="3" [(ngModel)]="form.idealCustomer"
                 placeholder="Ej. negocios locales con 5–50 empleados, con buena reputación en Google pero web anticuada o sin web"></textarea>
             </div>
+            <div class="field">
+              <label class="label" for="instr">Indicaciones para el agente</label>
+              <textarea id="instr" class="textarea" rows="4" [(ngModel)]="form.instructions" maxlength="3000"
+                placeholder="Ej. solo negocios con más de una sede; evita cadenas grandes y franquicias; prioriza los que publican en Instagram"></textarea>
+              <span class="hint">El agente de IA las sigue al elegir qué buscar y al calificar cada empresa.</span>
+            </div>
           </div>
           <div class="form-col">
+            @if (formMode() === 'schedule') {
+              <fieldset class="block">
+                <legend class="label">Repetir</legend>
+                <div class="field-row">
+                  <div class="field">
+                    <label class="label" for="ev">Cada</label>
+                    <input id="ev" class="input" type="number" min="1" max="1000" [(ngModel)]="form.everyValue" />
+                  </div>
+                  <div class="field">
+                    <label class="label" for="eu">Unidad</label>
+                    <select id="eu" class="select" [(ngModel)]="form.everyUnit">
+                      @for (u of everyUnits; track u.key) { <option [value]="u.key">{{ u.many }}</option> }
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label class="label" for="cap">Tope de gasto (US$)</label>
+                    <input id="cap" class="input" type="number" min="0" step="0.5" [(ngModel)]="form.maxCostUsd" placeholder="Sin tope" />
+                  </div>
+                </div>
+                <span class="hint">Entre 1 hora y 12 semanas. La primera búsqueda sale al guardar. Con tope, se pausa sola al alcanzarlo.</span>
+              </fieldset>
+            }
+            <app-prospect-zone-picker [(location)]="form.location" [(geo)]="form.geo" />
+            <fieldset class="block">
+              <legend class="label">Canales de contacto que necesitas</legend>
+              <div class="channel-grid">
+                @for (c of channels; track c.key) {
+                  <label class="channel" [class.on]="form.channels.includes(c.key)">
+                    <input type="checkbox" [checked]="form.channels.includes(c.key)" (change)="toggleChannel(c.key)" />
+                    <span><strong>{{ c.label }}</strong><small>{{ c.hint }}</small></span>
+                  </label>
+                }
+              </div>
+              <span class="hint">{{ form.channels.length ? 'Solo se guardan empresas con al menos uno de estos canales.' : 'Sin marcar ninguno se guardan todas, con los canales que se encuentren.' }}</span>
+            </fieldset>
             <div class="field-row">
               <div class="field">
-                <label class="label" for="loc">Zona</label>
-                <input id="loc" class="input" [(ngModel)]="form.location" placeholder="Ej. Miraflores, Lima" />
+                <label class="label" for="src">Fuente</label>
+                <select id="src" class="select" [(ngModel)]="form.source">
+                  @for (s of sources; track s.key) { <option [value]="s.key">{{ s.label }}</option> }
+                </select>
               </div>
-              <div class="field">
-                <label class="label" for="max">Empresas a guardar</label>
+              <div class="field narrow">
+                <label class="label" for="max">{{ formMode() === 'schedule' ? 'Empresas por ejecución' : 'Empresas a guardar' }}</label>
                 <select id="max" class="select" [(ngModel)]="form.maxResults">
                   @for (n of [10, 20, 30, 40, 60]; track n) { <option [ngValue]="n">{{ n }}</option> }
                 </select>
@@ -187,8 +267,8 @@ const SERVICES_KEY = 'prospecting.services';
               <input id="ind" class="input" [(ngModel)]="form.industries" placeholder="Separados por coma: clínicas dentales, inmobiliarias, gimnasios" />
             </div>
             <div class="field">
-              <label class="label" for="name">Nombre de la búsqueda</label>
-              <input id="name" class="input" [(ngModel)]="form.name" placeholder="Opcional" />
+              <label class="label" for="name">{{ formMode() === 'schedule' ? 'Nombre de la programación *' : 'Nombre de la búsqueda' }}</label>
+              <input id="name" class="input" [(ngModel)]="form.name" maxlength="100" [placeholder]="formMode() === 'schedule' ? 'Ej. Clínicas de Lima cada semana' : 'Opcional'" />
             </div>
           </div>
           </div>
@@ -263,6 +343,21 @@ const SERVICES_KEY = 'prospecting.services';
     .form-col { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
     .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
     .field-row { display: flex; gap: 12px; }
+    .field.narrow { flex: 0 0 170px; }
+    .head-actions { display: flex; gap: 10px; flex-shrink: 0; }
+    .card-badges { display: inline-flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .card-badges .badge { display: inline-flex; align-items: center; gap: 4px; }
+    .chips-inline { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+    .mini-chip { font-size: 11.5px; font-weight: 600; padding: 3px 8px; border-radius: var(--radius-pill); background: var(--color-brand-light); color: var(--color-brand); white-space: nowrap; }
+    .block { border: none; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+    .block legend { padding: 0; margin-bottom: 8px; }
+    .channel-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .channel { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1.5px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-white); cursor: pointer; transition: all var(--transition-fast); min-width: 0; }
+    .channel.on { border-color: var(--color-brand); background: var(--color-brand-light); }
+    .channel input { width: 17px; height: 17px; accent-color: var(--color-brand); flex-shrink: 0; }
+    .channel span { display: flex; flex-direction: column; min-width: 0; }
+    .channel strong { font-size: 13.5px; }
+    .channel small { font-size: 12px; color: var(--color-text-muted); }
     .label { font-size: 13px; font-weight: 600; color: var(--color-text-main); }
     .hint { font-size: 12px; color: var(--color-text-muted); }
 
@@ -274,7 +369,10 @@ const SERVICES_KEY = 'prospecting.services';
     @media (max-width: 768px) {
       .page { padding: 20px 16px; }
       .page-header { flex-direction: column; }
-      .page-header .btn { width: 100%; justify-content: center; }
+      .head-actions { width: 100%; }
+      .page-header .btn { flex: 1; justify-content: center; }
+      .field.narrow { flex: 1; }
+      .channel-grid { grid-template-columns: 1fr; }
       .notice { flex-wrap: wrap; }
       .hero { padding: 36px 20px; }
       .hero-title { font-size: 21px; }
@@ -295,11 +393,26 @@ export class ProspectingComponent implements OnInit {
   private confirm = inject(ConfirmService);
   private router = inject(Router);
   private destroyRef = inject(DestroyRef);
+  private auth = inject(AuthService);
+  /** Las programaciones gastan solas: solo gestión las crea o cambia (HU108). */
+  canManage = computed(() => ['SUPERADMIN', 'TENANT_ADMIN', 'MANAGER'].includes(this.auth.currentUser()?.role ?? ''));
 
   readonly Radar = Radar; readonly Plus = Plus; readonly Search = Search; readonly Sparkles = Sparkles;
   readonly Target = Target; readonly Trash2 = Trash2; readonly ArrowRight = ArrowRight; readonly X = X;
   readonly Building2 = Building2; readonly AlertTriangle = AlertTriangle; readonly Settings = Settings;
   readonly Loader2 = Loader2; readonly CheckCircle2 = CheckCircle2; readonly CircleSlash = CircleSlash;
+  readonly CalendarClock = CalendarClock; readonly Coins = Coins; readonly Repeat = Repeat;
+
+  readonly channels = PROSPECT_CHANNELS;
+  readonly sources = SEARCH_SOURCES;
+  readonly everyUnits = EVERY_UNITS;
+  @ViewChild(ProspectingSchedulesComponent) private schedulesView?: ProspectingSchedulesComponent;
+  formMode = signal<FormMode>('search');
+  /** Programación que se está editando; sin ella el formulario crea una nueva. */
+  editingId = signal<string | null>(null);
+  formTitle = computed(() =>
+    this.formMode() === 'search' ? 'Nueva búsqueda' : this.editingId() ? 'Editar programación' : 'Programar búsqueda');
+  channelFilter = '';
 
   readonly statuses = PROSPECT_STATUSES;
   readonly intro = [
@@ -323,7 +436,7 @@ export class ProspectingComponent implements OnInit {
   saving = signal(false);
   q = '';
   statusFilter = '';
-  form = { services: '', idealCustomer: '', location: '', industries: '', maxResults: 20, name: '' };
+  form = this.blankForm('');
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   missing = computed(() => {
@@ -364,7 +477,7 @@ export class ProspectingComponent implements OnInit {
 
   loadProspects() {
     this.loadingProspects.set(true);
-    this.api.prospects({ q: this.q.trim(), status: this.statusFilter }).subscribe({
+    this.api.prospects({ q: this.q.trim(), status: this.statusFilter, channel: this.channelFilter }).subscribe({
       next: (list) => { this.prospects.set(list); this.loadingProspects.set(false); },
       error: (err: { error?: { message?: string } }) => {
         this.loadingProspects.set(false);
@@ -373,26 +486,103 @@ export class ProspectingComponent implements OnInit {
     });
   }
 
-  openForm() {
+  private blankForm(services: string) {
+    return {
+      services, idealCustomer: '', location: '', industries: '', maxResults: 20, name: '',
+      channels: [] as string[], instructions: '', source: 'auto' as SearchSource, geo: null as GeoArea | null,
+      everyValue: 1, everyUnit: 'weeks' as EveryUnit, maxCostUsd: null as number | null,
+    };
+  }
+
+  private rememberedServices() {
     let services = '';
     try { services = localStorage.getItem(SERVICES_KEY) ?? ''; } catch { /* sin almacenamiento */ }
-    this.form = { services: services || this.searches()[0]?.services || '', idealCustomer: '', location: '', industries: '', maxResults: 20, name: '' };
+    return services || this.searches()[0]?.services || '';
+  }
+
+  openForm() {
+    this.form = this.blankForm(this.rememberedServices());
+    this.formMode.set('search');
+    this.editingId.set(null);
     this.formOpen.set(true);
     this.formSnapshot = snapshotOf(this.form);
   }
 
-  create() {
-    if (!this.form.services.trim()) return;
-    this.saving.set(true);
-    try { localStorage.setItem(SERVICES_KEY, this.form.services); } catch { /* sin almacenamiento */ }
-    this.api.createSearch({
+  /** Abre el formulario para programar una búsqueda nueva o editar una existente. */
+  openSchedule(s?: ProspectSchedule) {
+    this.form = s
+      ? {
+          services: s.services, idealCustomer: s.idealCustomer, location: s.location, industries: s.industries.join(', '),
+          maxResults: s.maxResults, name: s.name, channels: [...s.channels], instructions: s.instructions, source: s.source,
+          geo: s.geo ?? null, everyValue: s.everyValue, everyUnit: s.everyUnit, maxCostUsd: s.maxCostUsd ?? null,
+        }
+      : this.blankForm(this.rememberedServices());
+    this.formMode.set('schedule');
+    this.editingId.set(s?._id ?? null);
+    this.formOpen.set(true);
+    this.formSnapshot = snapshotOf(this.form);
+  }
+
+  toggleChannel(key: string) {
+    const has = this.form.channels.includes(key);
+    this.form.channels = has ? this.form.channels.filter(c => c !== key) : [...this.form.channels, key];
+  }
+
+  /** Lo que comparten una búsqueda y una programación. */
+  private brief(): NewSearch {
+    return {
       services: this.form.services,
       idealCustomer: this.form.idealCustomer,
       location: this.form.location,
       industries: this.form.industries.split(',').map(s => s.trim()).filter(Boolean),
       maxResults: this.form.maxResults,
-      name: this.form.name.trim() || undefined,
-    }).subscribe({
+      channels: this.form.channels,
+      instructions: this.form.instructions,
+      source: this.form.source,
+      geo: this.form.geo,
+    };
+  }
+
+  saveSchedule() {
+    const name = this.form.name.trim();
+    const everyValue = Math.floor(Number(this.form.everyValue));
+    if (!this.form.services.trim() || !name) return;
+    if (!(everyValue >= 1)) { this.toast.error('Indica cada cuánto se repite'); return; }
+    const cap = Number(this.form.maxCostUsd);
+    const body = {
+      ...this.brief(), name, everyValue, everyUnit: this.form.everyUnit,
+      maxCostUsd: cap > 0 ? cap : null,
+    };
+    this.saving.set(true);
+    try { localStorage.setItem(SERVICES_KEY, this.form.services); } catch { /* sin almacenamiento */ }
+    const id = this.editingId();
+    (id ? this.api.updateSchedule(id, body) : this.api.createSchedule(body)).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.formOpen.set(false);
+        this.toast.success(id ? 'Programación actualizada' : 'Programación creada: la primera búsqueda ya está en marcha');
+        this.view.set('schedules');
+        this.schedulesView?.load();
+        this.load();
+      },
+      error: (err: { error?: { message?: string | string[] } }) => {
+        this.saving.set(false);
+        const m = err.error?.message;
+        this.toast.error((Array.isArray(m) ? m[0] : m) || 'No se pudo guardar la programación');
+      },
+    });
+  }
+
+  openSearchId(id: string) { this.router.navigate(['/prospeccion', id]); }
+  usd(n?: number | null) { return formatUsd(n); }
+  costTitle(s: ProspectSearch) { return costBreakdown(s.cost).join(' · '); }
+  channelName(key: string) { return channelLabel(key); }
+
+  create() {
+    if (!this.form.services.trim()) return;
+    this.saving.set(true);
+    try { localStorage.setItem(SERVICES_KEY, this.form.services); } catch { /* sin almacenamiento */ }
+    this.api.createSearch({ ...this.brief(), name: this.form.name.trim() || undefined }).subscribe({
       next: (s) => {
         this.saving.set(false);
         this.formOpen.set(false);

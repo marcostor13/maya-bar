@@ -149,3 +149,64 @@ describe('ProspectingApiService', () => {
     });
   });
 });
+
+describe('ProspectingApiService — zona y programaciones (HU106, HU108)', () => {
+  let service: ProspectingApiService;
+  let httpMock: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    service = TestBed.inject(ProspectingApiService);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => httpMock.verify());
+
+  it('geocode hace GET /prospecting/geocode con la zona', () => {
+    service.geocode('Miraflores, Lima').subscribe();
+    const req = httpMock.expectOne(r => r.url === `${BASE}/geocode`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.get('q')).toBe('Miraflores, Lima');
+    req.flush([]);
+  });
+
+  it('createSearch envía canales, fuente, zona e indicaciones', () => {
+    const body = {
+      services: 'CRM', channels: ['email'], source: 'osm' as const, instructions: 'solo clínicas',
+      geo: { lat: -12, lng: -77, radiusKm: 5 },
+    };
+    service.createSearch(body).subscribe();
+    const req = httpMock.expectOne(`${BASE}/searches`);
+    expect(req.request.body).toEqual(body);
+    req.flush({});
+  });
+
+  it('prospects filtra por canal', () => {
+    service.prospects({ channel: 'whatsapp' }).subscribe();
+    const req = httpMock.expectOne(r => r.url === `${BASE}/prospects`);
+    expect(req.request.params.get('channel')).toBe('whatsapp');
+    req.flush([]);
+  });
+
+  it('lista, crea, edita, ejecuta y borra programaciones', () => {
+    service.schedules().subscribe();
+    httpMock.expectOne({ url: `${BASE}/schedules`, method: 'GET' }).flush([]);
+
+    const body = { name: 'Clínicas', services: 'CRM', everyValue: 2, everyUnit: 'days' as const, maxCostUsd: 5 };
+    service.createSchedule(body).subscribe();
+    const created = httpMock.expectOne({ url: `${BASE}/schedules`, method: 'POST' });
+    expect(created.request.body).toEqual(body);
+    created.flush({});
+
+    service.updateSchedule('s1', { active: false }).subscribe();
+    const patched = httpMock.expectOne({ url: `${BASE}/schedules/s1`, method: 'PATCH' });
+    expect(patched.request.body).toEqual({ active: false });
+    patched.flush({});
+
+    service.runSchedule('s1').subscribe();
+    httpMock.expectOne({ url: `${BASE}/schedules/s1/run`, method: 'POST' }).flush({});
+
+    service.removeSchedule('s1').subscribe();
+    httpMock.expectOne({ url: `${BASE}/schedules/s1`, method: 'DELETE' }).flush(null);
+  });
+});

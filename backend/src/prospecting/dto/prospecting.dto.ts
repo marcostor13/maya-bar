@@ -2,6 +2,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -11,8 +12,22 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
+import { PartialType } from '@nestjs/mapped-types';
 import { PROSPECT_STATUSES } from '../prospect.schema';
+import { SEARCH_SOURCES, type SearchSource } from '../prospect-search.schema';
+import { EVERY_UNITS, type EveryUnit } from '../prospect-schedule.schema';
+import { CHANNELS } from '../prospecting-channels';
+
+/** Zona elegida en el mapa (HU106). */
+export class GeoAreaDto {
+  @IsNumber() @Min(-90) @Max(90) lat: number;
+  @IsNumber() @Min(-180) @Max(180) lng: number;
+  @IsNumber() @Min(0.5) @Max(50) radiusKm: number;
+  @IsOptional() @IsString() @MaxLength(300) label?: string;
+}
 
 export class CreateSearchDto {
   @IsOptional()
@@ -46,6 +61,28 @@ export class CreateSearchDto {
   @Min(5)
   @Max(60)
   maxResults?: number;
+
+  /** Canales a conseguir; vacío = todos (HU106). */
+  @IsOptional()
+  @IsArray()
+  @IsIn(CHANNELS, { each: true })
+  @ArrayMaxSize(4)
+  channels?: string[];
+
+  /** Indicaciones para el agente de IA. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(3000)
+  instructions?: string;
+
+  @IsOptional()
+  @IsIn(SEARCH_SOURCES)
+  source?: SearchSource;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => GeoAreaDto)
+  geo?: GeoAreaDto | null;
 }
 
 export class CreateProspectDto {
@@ -121,3 +158,26 @@ export class ConvertToLeadDto extends ConvertToCustomerDto {
   @IsString()
   stage?: string;
 }
+
+export class CreateScheduleDto extends CreateSearchDto {
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  everyValue: number;
+
+  @IsIn(EVERY_UNITS)
+  everyUnit: EveryUnit;
+
+  /** Tope de gasto acumulado en US$; sin él no hay tope. */
+  @IsOptional()
+  @IsNumber()
+  @Min(0.01)
+  @Max(100000)
+  maxCostUsd?: number | null;
+
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
+}
+
+export class UpdateScheduleDto extends PartialType(CreateScheduleDto) {}

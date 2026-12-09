@@ -12,6 +12,7 @@ import { FormPageComponent } from '../../shared/form-page';
 import { ProspectingApiService } from '../../core/api/prospecting-api.service';
 import {
   PROSPECT_STATUSES, Prospect, ProspectStatus, isBusy, PageSpeedResult,
+  formatUsd, costBreakdown, RunCost,
 } from '../../shared/models/prospecting.model';
 import { buildReportHtml } from './prospect-report';
 
@@ -88,6 +89,18 @@ const NETWORK_LABEL: Record<string, string> = {
                   </div>
                   <div class="fact"><span class="fact-label">Teléfono</span><strong>{{ p.phone || '—' }}</strong></div>
                   <div class="fact"><span class="fact-label">Email</span><strong class="wrap">{{ p.email || '—' }}</strong></div>
+                  <div class="fact"><span class="fact-label">WhatsApp (probable)</span>
+                    @if (p.whatsapp) { <a [href]="'https://wa.me/' + p.whatsapp.replace('+', '')" target="_blank" rel="noopener">{{ p.whatsapp }}</a> } @else { <strong>—</strong> }
+                  </div>
+                  <div class="fact"><span class="fact-label">Instagram</span>
+                    @if (p.instagram) { <a [href]="p.instagram" target="_blank" rel="noopener" class="wrap">{{ p.instagram.replace('https://www.instagram.com/', '@') }}</a> } @else { <strong>—</strong> }
+                  </div>
+                  @if (p.research.cost || p.material.cost) {
+                    <div class="fact"><span class="fact-label">Costo estimado</span>
+                      <strong>{{ p.research.cost ? 'Investigación ' + usd(p.research.cost.totalUsd) : '' }}{{ p.research.cost && p.material.cost ? ' · ' : '' }}{{ p.material.cost ? 'Material ' + usd(p.material.cost.totalUsd) : '' }}</strong>
+                      @for (line of costLines(p.research.cost, p.material.cost); track line) { <span class="fact-sub">{{ line }}</span> }
+                    </div>
+                  }
                   <div class="fact"><span class="fact-label">Google Maps</span>
                     @if (p.mapsUrl) {
                       <a [href]="p.mapsUrl" target="_blank" rel="noopener">{{ p.rating ?? '—' }}★ · {{ p.reviewsCount ?? 0 }} reseñas</a>
@@ -449,6 +462,7 @@ const NETWORK_LABEL: Record<string, string> = {
 
     .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .fact { background: var(--color-bg-light); border-radius: var(--radius-sm); padding: 10px 14px; font-size: 13.5px; min-width: 0; }
+    .fact-sub { display: block; font-size: 12px; color: var(--color-text-muted); }
     .fact-label { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-muted); margin-bottom: 2px; }
     .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
     .callout { background: var(--color-bg-light); border-radius: var(--radius-md); padding: 14px 18px; font-size: 13.5px; }
@@ -643,6 +657,14 @@ export class ProspectDrawerComponent implements OnInit {
   subtitle(p: Prospect) { return [p.industry, p.address].filter(Boolean).join(' · ') || 'Sin datos de ubicación'; }
 
   level(score: number) { return score >= 70 ? 'high' : score >= 40 ? 'mid' : 'low'; }
+  usd(n?: number | null) { return formatUsd(n); }
+  /** Desglose del costo del informe: investigación y material. */
+  costLines(research?: RunCost | null, material?: RunCost | null): string[] {
+    return [
+      ...costBreakdown(research).map(l => 'Investigación · ' + l),
+      ...costBreakdown(material).map(l => 'Material · ' + l),
+    ];
+  }
 
   gauges(r: PageSpeedResult) {
     return [

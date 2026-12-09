@@ -3,17 +3,17 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   LucideAngularModule, ArrowLeft, Search, Plus, RefreshCw, Loader2, X, Star, Globe, AlertTriangle,
-  ChevronDown, ChevronUp,
+  ChevronDown, ChevronUp, Coins,
 } from 'lucide-angular';
 import { ToastService } from '../../shared/toast';
 import { ProspectingApiService } from '../../core/api/prospecting-api.service';
 import {
-  PROSPECT_STATUSES, Prospect, ProspectSearch, isBusy,
+  PROSPECT_CHANNELS, PROSPECT_STATUSES, Prospect, ProspectSearch, channelLabel, costBreakdown, formatUsd, isBusy,
 } from '../../shared/models/prospecting.model';
 import { ProspectDrawerComponent } from './prospect-drawer';
 
 const SOURCE_LABEL: Record<string, string> = {
-  google_places: 'Google Maps', serper: 'Google', ai: 'IA', manual: 'Manual',
+  google_places: 'Google Maps', serper: 'Google', osm: 'OpenStreetMap', ai: 'IA', manual: 'Manual',
 };
 
 @Component({
@@ -50,6 +50,13 @@ const SOURCE_LABEL: Record<string, string> = {
           <div class="alert"><lucide-icon [img]="AlertTriangle" [size]="16"></lucide-icon> {{ s.error }}</div>
         }
 
+        @if (s.cost; as c) {
+          <div class="cost-card">
+            <span class="cost-total"><lucide-icon [img]="Coins" [size]="18"></lucide-icon> Costo estimado: <strong>{{ usd(c.totalUsd) }}</strong></span>
+            <ul class="cost-lines">@for (line of breakdown(s); track line) { <li>{{ line }}</li> }</ul>
+          </div>
+        }
+
         <div class="brief">
           <button class="brief-toggle" (click)="briefOpen.set(!briefOpen())">
             Perfil de la búsqueda <lucide-icon [img]="briefOpen() ? ChevronUp : ChevronDown" [size]="16"></lucide-icon>
@@ -58,6 +65,9 @@ const SOURCE_LABEL: Record<string, string> = {
             <div class="brief-body">
               @if (s.idealProfile) { <div><span class="brief-label">Cliente ideal según la IA</span><p>{{ s.idealProfile }}</p></div> }
               <div><span class="brief-label">Servicios</span><p class="pre">{{ s.services }}</p></div>
+              @if (s.instructions) { <div><span class="brief-label">Indicaciones para el agente</span><p class="pre">{{ s.instructions }}</p></div> }
+              <div><span class="brief-label">Canales pedidos</span><p>{{ channelsText(s) }}</p></div>
+              @if (s.geo; as g) { <div><span class="brief-label">Zona en el mapa</span><p>{{ g.label || s.location }} · radio de {{ g.radiusKm }} km</p></div> }
               @if (s.queries.length) {
                 <div><span class="brief-label">Búsquedas realizadas</span>
                   <div class="tags">@for (q of s.queries; track q) { <span class="tag">{{ q }}</span> }</div>
@@ -73,6 +83,12 @@ const SOURCE_LABEL: Record<string, string> = {
             @for (st of statuses; track st.key) {
               @if (countBy(st.key); as n) {
                 <button class="chip" [class.active]="filter() === st.key" (click)="filter.set(st.key)">{{ st.label }} ({{ n }})</button>
+              }
+            }
+            @for (c of channels; track c.key) {
+              @if (countChannel(c.key); as n) {
+                <button class="chip chan" [class.active]="channel() === c.key" (click)="channel.set(channel() === c.key ? '' : c.key)"
+                  [attr.aria-pressed]="channel() === c.key">Con {{ c.label }} ({{ n }})</button>
               }
             }
           </div>
@@ -104,6 +120,9 @@ const SOURCE_LABEL: Record<string, string> = {
                     <div class="sub">{{ p.industry || '—' }} · {{ sourceLabel(p.source) }}
                       @if (p.website) { · <lucide-icon [img]="Globe" [size]="11"></lucide-icon> {{ p.domain || 'web' }} } @else { · sin web }
                     </div>
+                    @if (p.channels?.length) {
+                      <div class="chan-row">@for (c of p.channels; track c) { <span class="mini-chip">{{ channelName(c) }}</span> }</div>
+                    }
                     @if (p.fitReason) { <div class="reason">{{ p.fitReason }}</div> }
                     </div>
                   </td>
@@ -171,6 +190,13 @@ const SOURCE_LABEL: Record<string, string> = {
     .progress-card strong { color: var(--color-text-main); }
     .alert { display: flex; gap: 10px; align-items: center; padding: 12px 16px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-error) 8%, var(--color-white)); color: var(--color-error); font-size: 13px; margin-bottom: 16px; }
 
+    .cost-card { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; padding: 14px 22px; border-radius: var(--radius-lg); background: var(--color-white); box-shadow: var(--shadow-sm); margin-bottom: 16px; font-size: 13.5px; }
+    .cost-total { display: inline-flex; align-items: center; gap: 8px; }
+    .cost-total lucide-icon { color: var(--color-brand); }
+    .cost-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12.5px; color: var(--color-text-muted); }
+    .chan-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .mini-chip { font-size: 11.5px; font-weight: 600; padding: 3px 8px; border-radius: var(--radius-pill); background: var(--color-brand-light); color: var(--color-brand); white-space: nowrap; }
+    .chip.chan { border-style: dashed; }
     .brief { background: var(--color-white); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); margin-bottom: 16px; }
     .brief-toggle { width: 100%; display: flex; justify-content: space-between; align-items: center; background: none; border: none; padding: 16px 24px; font: 600 14px var(--font-heading); cursor: pointer; color: var(--color-text-main); }
     .brief-body { padding: 0 24px 20px; display: flex; flex-direction: column; gap: 14px; font-size: 13.5px; }
@@ -249,6 +275,10 @@ export class ProspectingSearchComponent implements OnInit {
   readonly ArrowLeft = ArrowLeft; readonly Search = Search; readonly Plus = Plus; readonly RefreshCw = RefreshCw;
   readonly Loader2 = Loader2; readonly X = X; readonly Star = Star; readonly Globe = Globe;
   readonly AlertTriangle = AlertTriangle; readonly ChevronDown = ChevronDown; readonly ChevronUp = ChevronUp;
+  readonly Coins = Coins;
+  readonly channels = PROSPECT_CHANNELS;
+  /** Canal por el que se filtra la tabla (HU106). */
+  channel = signal('');
 
   readonly statuses = PROSPECT_STATUSES;
 
@@ -266,7 +296,8 @@ export class ProspectingSearchComponent implements OnInit {
   visible = computed(() => {
     const list = this.search()?.prospects ?? [];
     const f = this.filter();
-    return f ? list.filter(p => p.status === f) : list;
+    const c = this.channel();
+    return list.filter(p => (!f || p.status === f) && (!c || (p.channels ?? []).includes(c)));
   });
 
   allSelected = computed(() => {
@@ -292,6 +323,12 @@ export class ProspectingSearchComponent implements OnInit {
       error: (err: { error?: { message?: string } }) => this.toast.error(err.error?.message || 'No se pudo cargar la búsqueda'),
     });
   }
+
+  countChannel(key: string) { return (this.search()?.prospects ?? []).filter(p => (p.channels ?? []).includes(key)).length; }
+  channelName(key: string) { return channelLabel(key); }
+  channelsText(s: ProspectSearch) { return s.channels?.length ? s.channels.map(channelLabel).join(', ') : 'Todos, según lo que se encuentre'; }
+  usd(n?: number | null) { return formatUsd(n); }
+  breakdown(s: ProspectSearch) { return costBreakdown(s.cost); }
 
   countBy(status: string) { return (this.search()?.prospects ?? []).filter(p => p.status === status).length; }
 

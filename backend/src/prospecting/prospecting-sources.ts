@@ -644,8 +644,12 @@ export interface PlaceCandidate {
   reviewsCount?: number;
   mapsUrl?: string;
   category?: string;
-  source: 'google_places' | 'serper' | 'ai';
+  source: 'google_places' | 'serper' | 'ai' | 'osm';
   description?: string;
+  /** Contacto que ya trae la fuente (OpenStreetMap) o la web (HU106). */
+  email?: string;
+  whatsapp?: string;
+  instagram?: string;
 }
 
 interface PlacesPlace {
@@ -666,6 +670,7 @@ interface PlacesPlace {
 export async function placesTextSearch(
   query: string,
   apiKey: string,
+  bias?: { lat: number; lng: number; radiusKm: number },
 ): Promise<PlaceCandidate[]> {
   const res = await fetchWithTimeout(
     'https://places.googleapis.com/v1/places:searchText',
@@ -693,6 +698,17 @@ export async function placesTextSearch(
         textQuery: query,
         pageSize: 20,
         languageCode: 'es',
+        // Sesga (no limita) los resultados al círculo elegido (HU106).
+        ...(bias
+          ? {
+              locationBias: {
+                circle: {
+                  center: { latitude: bias.lat, longitude: bias.lng },
+                  radius: Math.min(50_000, Math.round(bias.radiusKm * 1000)),
+                },
+              },
+            }
+          : {}),
       }),
     },
   );

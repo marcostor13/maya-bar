@@ -6,6 +6,7 @@ import { ProspectSearch } from './prospect-search.schema';
 import { Prospect } from './prospect.schema';
 import { ProspectingResearchService } from './prospecting-research.service';
 import { errorText } from './prospecting-sources';
+import { ProspectingSchedulesService } from './prospecting-schedules.service';
 
 const MAX_PARALLEL_SEARCHES = 1;
 const MAX_PARALLEL_RESEARCH = 3;
@@ -41,6 +42,7 @@ export class ProspectingWorker implements OnApplicationShutdown {
     private searchModel: Model<ProspectSearch>,
     @InjectModel(Prospect.name) private prospectModel: Model<Prospect>,
     private research: ProspectingResearchService,
+    private schedules: ProspectingSchedulesService,
   ) {}
 
   onApplicationShutdown() {
@@ -56,6 +58,14 @@ export class ProspectingWorker implements OnApplicationShutdown {
     if (this.kicking || this.stopping) return;
     this.kicking = true;
     try {
+      // Programaciones vencidas (HU108): cada una deja una búsqueda en cola.
+      await this.schedules
+        .runDue()
+        .catch((err) =>
+          this.logger.error(
+            `Programaciones de prospección fallaron: ${errorText(err)}`,
+          ),
+        );
       while (this.running.search.size < MAX_PARALLEL_SEARCHES) {
         const search = await this.claimSearch();
         if (!search) break;
@@ -150,6 +160,10 @@ export class ProspectingWorker implements OnApplicationShutdown {
           },
         )
         .exec();
+      if (final && search.scheduleId)
+        await this.schedules
+          .recordFailure(search.scheduleId, errorText(err))
+          .catch(() => undefined);
     } finally {
       clearInterval(beat);
     }

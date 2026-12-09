@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Types } from 'mongoose';
+import type { RunCost } from './prospecting-cost';
 
 /** Etapas propias de la prospección, antes de que el prospecto sea un lead. */
 export const PROSPECT_STATUSES = [
@@ -42,6 +43,8 @@ export interface ProspectResearch {
   attempts?: number;
   error?: string;
   steps?: ResearchStep[];
+  /** Costo estimado de la investigación (HU107). */
+  cost?: RunCost;
   place?: Record<string, unknown>;
   website?: Record<string, unknown>;
   pageSpeed?: Record<string, unknown>;
@@ -62,6 +65,8 @@ export interface ProspectMaterial {
   attempts?: number;
   error?: string;
   generatedAt?: Date;
+  /** Costo estimado del material (HU107). */
+  cost?: RunCost;
   diagnosis?: Record<string, unknown>;
   plan?: Record<string, unknown>;
   outreach?: Record<string, unknown>;
@@ -87,11 +92,17 @@ export class Prospect extends Document {
 
   @Prop({ trim: true }) phone?: string;
   @Prop({ trim: true, lowercase: true }) email?: string;
+  /** WhatsApp probable (enlace wa.me, etiqueta OSM o móvil) e Instagram (HU106). */
+  @Prop({ trim: true }) whatsapp?: string;
+  @Prop({ trim: true }) instagram?: string;
+  /** Canales por los que se le puede contactar: email, whatsapp, instagram, phone. */
+  @Prop({ type: [String], default: [], index: true })
+  channels: string[];
   @Prop({ trim: true }) address?: string;
   @Prop({ trim: true }) industry?: string;
   @Prop() description?: string;
 
-  /** google_places, serper, ai o manual. */
+  /** google_places, serper, osm, ai o manual. */
   @Prop({ default: 'manual' })
   source: string;
 
