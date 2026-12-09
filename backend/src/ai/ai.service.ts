@@ -36,6 +36,11 @@ export interface AiApiKeys {
 
 interface AiOptions {
   provider?: AiProvider;
+  /**
+   * Proveedor preferido si hay key suya (de la empresa o del servidor); sin
+   * ella se sigue el orden de `provider`. No aplica con la IA de la plataforma.
+   */
+  prefer?: Exclude<AiProvider, 'auto'>;
   maxTokens?: number;
   model?: string;
   temperature?: number;
@@ -314,7 +319,10 @@ export class AiService {
       source = 'platform';
     } else {
       const keys = this.resolveKeys(options.apiKeys);
-      const resolved = this.resolveProvider(provider, keys);
+      const resolved =
+        options.prefer && keys[options.prefer]
+          ? options.prefer
+          : this.resolveProvider(provider, keys);
       req = { ...base, provider: resolved, apiKey: keys[resolved], model };
       // Con la key propia de la empresa no se descuentan créditos (HU43).
       source = options.apiKeys?.[resolved]?.trim() ? 'byok' : 'credits';

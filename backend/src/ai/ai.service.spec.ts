@@ -222,6 +222,41 @@ describe('AiService', () => {
     });
   });
 
+  // ─── prefer ────────────────────────────────────────────────────────────────
+
+  describe('prefer', () => {
+    const messages = [{ role: 'user' as const, content: 'hola' }];
+    const used = () =>
+      (mockProvider.chat.mock.calls.at(-1)?.[0] ?? {}) as {
+        provider?: string;
+        apiKey?: string;
+      };
+
+    it('usa el proveedor preferido si hay key suya, aunque DeepSeek vaya antes', async () => {
+      const service = await makeService({
+        DEEPSEEK_API_KEY: 'dk',
+        CLAUDE_API_KEY: 'ck',
+      });
+      await service.chatMessages(messages, { prefer: 'claude' });
+      expect(used()).toMatchObject({ provider: 'claude', apiKey: 'ck' });
+    });
+
+    it('la key de la empresa del proveedor preferido manda sobre la del servidor', async () => {
+      const service = await makeService({ CLAUDE_API_KEY: 'ck' });
+      await service.chatMessages(messages, {
+        prefer: 'claude',
+        apiKeys: { openai: 'tenant-ok', claude: 'tenant-ck' },
+      });
+      expect(used()).toMatchObject({ provider: 'claude', apiKey: 'tenant-ck' });
+    });
+
+    it('sin key del preferido sigue el orden habitual', async () => {
+      const service = await makeService({ DEEPSEEK_API_KEY: 'dk' });
+      await service.chatMessages(messages, { prefer: 'claude' });
+      expect(used()).toMatchObject({ provider: 'deepseek', apiKey: 'dk' });
+    });
+  });
+
   // ─── parseJson ─────────────────────────────────────────────────────────────
 
   describe('parseJson', () => {

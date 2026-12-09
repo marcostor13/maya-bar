@@ -129,6 +129,8 @@ export class ProspectingResearchService {
       ],
       {
         apiKeys: keys.ai,
+        // Claude si hay key suya; si no, el orden habitual de proveedores.
+        prefer: 'claude',
         maxTokens: AI_MAX_TOKENS,
         temperature: 0.3,
         timeoutMs: AI_TIMEOUT_MS,

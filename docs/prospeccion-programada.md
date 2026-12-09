@@ -93,6 +93,10 @@ programación.
 
 ## Requisitos
 
+- La prospección usa **Claude** si hay una key de Claude (la de la empresa en
+  Configuración o la del servidor). Sin ella sigue el orden habitual: DeepSeek,
+  OpenAI, Gemini. Si la empresa no tiene ninguna key propia y la IA de la
+  plataforma está activa, manda la de la plataforma.
 - Una API key de IA configurada (o la IA de la plataforma) y con saldo. Sin
   saldo, la búsqueda falla y la programación se pausa a la tercera.
 - Para Google Places: la key en Configuración.
