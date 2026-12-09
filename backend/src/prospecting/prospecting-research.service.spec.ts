@@ -82,11 +82,17 @@ function setup(opts: {
     ),
   };
   const ai = {
-    chatMessages: jest.fn((messages: { content: string }[]) => {
-      const next = aiReplies.shift();
-      if (!next) return Promise.reject(new Error('sin respuesta'));
-      return Promise.resolve(JSON.stringify(next(messages[1].content)));
-    }),
+    chatMessages: jest.fn(
+      (
+        messages: { content: string }[],
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        _options?: { onUsage?: (u: Record<string, unknown>) => void },
+      ) => {
+        const next = aiReplies.shift();
+        if (!next) return Promise.reject(new Error('sin respuesta'));
+        return Promise.resolve(JSON.stringify(next(messages[1].content)));
+      },
+    ),
     parseJson: (text: string) => JSON.parse(text) as unknown,
     hasAnyKey: jest.fn(() => true),
   };
@@ -689,8 +695,8 @@ describe('ProspectingResearchService.runSearch — canales, OpenStreetMap y cost
     });
     // La IA avisa de sus tokens por onUsage, como hace AiService.
     ai.chatMessages.mockImplementation(
-      (_m: unknown, o: { onUsage?: (u: Record<string, unknown>) => void }) => {
-        o.onUsage?.({
+      (_m: unknown, o?: { onUsage?: (u: Record<string, unknown>) => void }) => {
+        o?.onUsage?.({
           provider: 'deepseek',
           model: 'deepseek-chat',
           inputTokens: 1000,

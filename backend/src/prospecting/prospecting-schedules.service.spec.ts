@@ -37,8 +37,12 @@ function setup(opts: {
       return Promise.resolve({ _id: new Types.ObjectId(), ...doc });
     }),
     findOne: jest.fn(() => exec(opts.found ?? null)),
-    findOneAndUpdate: jest.fn((filter: Record<string, unknown>) =>
-      exec('active' in filter ? (due.shift() ?? null) : opts.afterFailure),
+    findOneAndUpdate: jest.fn(
+      (
+        filter: Record<string, unknown>,
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        _update?: Record<string, unknown>,
+      ) => exec('active' in filter ? (due.shift() ?? null) : opts.afterFailure),
     ),
     updateOne: jest.fn((filter: unknown, update: Record<string, any>) => {
       scheduleUpdates.push({ filter, update });
@@ -78,7 +82,7 @@ function setup(opts: {
   };
 }
 
-function schedule(extra: Record<string, unknown> = {}) {
+function schedule(extra: Record<string, unknown> = {}): Record<string, any> {
   return {
     _id: new Types.ObjectId(),
     tenantId: new Types.ObjectId(tenantId),
@@ -320,7 +324,7 @@ describe('ProspectingSchedulesService (HU108)', () => {
   });
 
   it('al reanudar olvida el motivo de la pausa y no acumula atrasos', async () => {
-    const doc = {
+    const doc: Record<string, any> = {
       ...schedule({
         active: false,
         lastError: 'Pausada',
