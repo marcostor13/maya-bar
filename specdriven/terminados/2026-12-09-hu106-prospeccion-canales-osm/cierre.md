@@ -16,7 +16,7 @@ Pedido: `hu.md` · Spec: `spec.md` · Plan: `plan.md` · Tareas: `tasks.md`
 | C2 | Elemento OSM a candidato con contacto | CUMPLE | `parseOsmElements`; `prospecting-osm.spec.ts` |
 | C3 | Detección de canales | CUMPLE | `prospecting-channels.ts`; `prospecting-channels.spec.ts` |
 | C4 | Con `channels: ['email']` solo se guarda con correo | CUMPLE | `prospecting-research.service.spec.ts` |
-| C5 | Sin keys y con zona usa Overpass y guarda `source: 'osm'` | CUMPLE | unitaria + búsqueda real en producción |
+| C5 | Sin keys y con zona usa Overpass y guarda `source: 'osm'` | CUMPLE | unitaria + Overpass real con el código compilado (60 negocios en Miraflores a 3 km, 120 en Lima a 20 km). La búsqueda completa en producción no se pudo terminar: la IA de la cuenta no tiene saldo |
 | C6 | Indicaciones en el prompt | CUMPLE | `prospecting-research.service.spec.ts` |
 | C7 | `GET /prospecting/geocode` devuelve lugares | CUMPLE | unitarias + llamada real en producción |
 | C8 | Filtro por canal | CUMPLE | `prospecting.service.spec.ts`; el valor se valida contra la lista de canales |
@@ -32,6 +32,7 @@ Pedido: `hu.md` · Spec: `spec.md` · Plan: `plan.md` · Tareas: `tasks.md`
 
 ## Correcciones tras la verificación
 
+- **Consulta a Overpass (hallada al probar contra el servicio real, tras el primer despliegue):** el círculo (`around`) con filtro de nombre agotaba el tiempo en todos los servidores públicos. Ahora se consulta por caja, el círculo y el nombre se filtran en nuestro lado, hay 5 servidores de respaldo y un 200 con aviso de tiempo agotado pasa al siguiente. Se priorizan los negocios con datos de contacto.
 - Elegir OpenStreetMap o Google Places a propósito ya no cae en silencio a otra fuente ni a empresas propuestas por la IA: la búsqueda falla con el motivo.
 - WhatsApp inferido: rótulo "probable" en la ficha y sin falsos positivos fuera de Perú.
 - Editar el teléfono a mano recalcula y guarda el WhatsApp probable.
@@ -45,6 +46,7 @@ Pedido: `hu.md` · Spec: `spec.md` · Plan: `plan.md` · Tareas: `tasks.md`
 - La zona se elige por texto, lista y radio: el mapa es una vista previa, no se puede mover el punto (declarado fuera de alcance en la spec).
 - "Contacto directo" es solo teléfono, no dirección.
 - Sin e2e de API ni de navegador para geocode, canales u OSM.
+- Falta ver una búsqueda con OpenStreetMap completa en producción cuando la cuenta tenga saldo de IA.
 
 ## Pruebas
 

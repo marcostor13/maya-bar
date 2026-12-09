@@ -51,8 +51,11 @@ Places sin key, OpenStreetMap sin negocios en la zona), la búsqueda falla con e
 motivo en vez de inventar empresas. Tras encontrar las empresas, Maya lee la web de cada una (gratis)
 para sacar correo, WhatsApp e Instagram.
 
-OpenStreetMap tiene menos negocios que Google en ciudades pequeñas. Si una
-búsqueda trae pocos resultados, amplía el radio o usa Google Places.
+OpenStreetMap tiene menos negocios que Google y pocos traen datos de contacto
+(en Lima, cerca de 1 de cada 10 tiene web o teléfono cargado). Maya pone
+primero los que sí los traen. Si una búsqueda trae pocos resultados, amplía el
+radio o usa Google Places. Los servidores públicos de OpenStreetMap a veces
+están saturados: la búsqueda prueba hasta 5 y puede tardar medio minuto más.
 
 ## Canales
 

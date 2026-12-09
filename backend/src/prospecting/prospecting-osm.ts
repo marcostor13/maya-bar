@@ -5,9 +5,13 @@ import { instagramUrl, whatsappFromLink } from './prospecting-channels';
 const OSM_UA = 'MayaCRM/1.0 (+https://mayacrm.site)';
 const OVERPASS_MIRRORS = [
   'https://overpass-api.de/api/interpreter',
+  'https://overpass.openstreetmap.fr/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
 ];
+/** Tiempo máximo por servidor: los públicos se saturan y hay que pasar al siguiente. */
+const OVERPASS_TIMEOUT_MS = 30_000;
 export const MAX_RADIUS_KM = 50;
 export const DEFAULT_RADIUS_KM = 5;
 
@@ -79,19 +83,67 @@ export function validOsmTags(tags: unknown[]): string[] {
   return [...out].slice(0, 12);
 }
 
+/** Caja [sur, oeste, norte, este] que contiene el círculo. */
+export function areaBox(area: GeoArea): [number, number, number, number] {
+  const km = clampRadius(area.radiusKm);
+  const dLat = km / 111.32;
+  const dLng = km / (111.32 * Math.cos((area.lat * Math.PI) / 180));
+  const r = (n: number) => Math.round(n * 1e5) / 1e5;
+  return [
+    r(area.lat - dLat),
+    r(area.lng - dLng),
+    r(area.lat + dLat),
+    r(area.lng + dLng),
+  ];
+}
+
+/**
+ * Consulta por caja y sin filtro de nombre: en los servidores públicos el
+ * círculo (`around`) con `["name"]` agota el tiempo (medido el 2026-12-09);
+ * la caja responde en segundos. El círculo y el nombre se filtran aquí.
+ */
 export function overpassQuery(tags: string[], area: GeoArea, limit: number) {
-  const around = `(around:${Math.round(clampRadius(area.radiusKm) * 1000)},${area.lat},${area.lng})`;
   const parts = validOsmTags(tags).map((t) => {
     const [k, v] = t.split('=');
-    return `nwr${around}["${k}"="${v}"]["name"];`;
+    return `nw["${k}"="${v}"];`;
   });
-  return `[out:json][timeout:40];(${parts.join('')});out center tags ${limit};`;
+  return `[out:json][timeout:25][bbox:${areaBox(area).join(',')}];(${parts.join('')});out center tags ${limit};`;
 }
 
 interface OsmElement {
   type?: string;
   id?: number;
+  lat?: number;
+  lon?: number;
+  center?: { lat?: number; lon?: number };
   tags?: Record<string, string>;
+}
+
+const CONTACT_TAGS = [
+  'website',
+  'contact:website',
+  'phone',
+  'contact:phone',
+  'contact:mobile',
+  'email',
+  'contact:email',
+  'contact:instagram',
+  'contact:whatsapp',
+];
+const hasContact = (e: OsmElement) => CONTACT_TAGS.some((k) => !!e.tags?.[k]);
+
+/** Distancia en km de un elemento al centro; sin coordenadas no se descarta. */
+function distanceKm(e: OsmElement, area: GeoArea): number {
+  const lat = e.lat ?? e.center?.lat;
+  const lon = e.lon ?? e.center?.lon;
+  if (lat == null || lon == null) return 0;
+  const rad = Math.PI / 180;
+  const a =
+    Math.sin(((lat - area.lat) * rad) / 2) ** 2 +
+    Math.cos(area.lat * rad) *
+      Math.cos(lat * rad) *
+      Math.sin(((lon - area.lng) * rad) / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(a));
 }
 
 const CATEGORY_KEYS = [
@@ -149,7 +201,10 @@ export async function overpassSearch(
   limit = 120,
 ): Promise<PlaceCandidate[]> {
   if (!validOsmTags(tags).length) return [];
-  const body = `data=${encodeURIComponent(overpassQuery(tags, area, limit))}`;
+  // Se pide de más: la caja es mayor que el círculo y hay elementos sin nombre.
+  const fetchLimit = Math.min(400, Math.max(150, limit * 3));
+  const body = `data=${encodeURIComponent(overpassQuery(tags, area, fetchLimit))}`;
+  const radius = clampRadius(area.radiusKm);
   let last = 'sin respuesta';
   // Los servidores públicos de Overpass se saturan: se prueba el siguiente.
   for (const mirror of OVERPASS_MIRRORS) {
@@ -164,15 +219,33 @@ export async function overpassSearch(
           },
           body,
         },
-        50_000,
+        OVERPASS_TIMEOUT_MS,
       );
       const text = await res.text();
       if (!res.ok || !text.trimStart().startsWith('{')) {
         last = `HTTP ${res.status}`;
         continue;
       }
-      const json = JSON.parse(text) as { elements?: OsmElement[] };
-      return parseOsmElements(json.elements ?? []);
+      const json = JSON.parse(text) as {
+        elements?: OsmElement[];
+        remark?: string;
+      };
+      const elements = json.elements ?? [];
+      // Un 200 con "remark" y sin elementos es una consulta que no terminó.
+      if (!elements.length && json.remark) {
+        last = json.remark.slice(0, 120);
+        continue;
+      }
+      const near = elements
+        .map((e) => ({ e, km: distanceKm(e, area) }))
+        .filter((x) => x.km <= radius)
+        // Primero los que traen cómo contactarlos; dentro de cada grupo, los más cercanos.
+        .sort(
+          (a, b) =>
+            Number(hasContact(b.e)) - Number(hasContact(a.e)) || a.km - b.km,
+        )
+        .map((x) => x.e);
+      return parseOsmElements(near).slice(0, limit);
     } catch (err) {
       last = err instanceof Error ? err.message : String(err);
     }

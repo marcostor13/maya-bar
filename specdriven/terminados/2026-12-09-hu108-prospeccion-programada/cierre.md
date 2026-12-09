@@ -19,7 +19,7 @@ Pedido: `hu.md` · Spec: `spec.md` · Plan: `plan.md` · Tareas: `tasks.md`
 | C6 | Al terminar suben encontrados y costo y se reinician las fallas | CUMPLE | unitarias de servicio y de `runSearch` |
 | C7 | Sin rol de gestión 403; con el máximo 400 | CUMPLE | `prospecting.controller.spec.ts`, `prospecting-schedules.service.spec.ts` |
 | C8 | "Ejecutar ahora" crea la búsqueda | CUMPLE | unitarias |
-| C9 | Pestaña "Programadas": lista, crea, pausa, ejecuta y borra | CUMPLE | `prospecting-schedules.spec.ts`, `prospecting.spec.ts`; probado en producción |
+| C9 | Pestaña "Programadas": lista, crea, pausa, ejecuta y borra | CUMPLE | `prospecting-schedules.spec.ts`, `prospecting.spec.ts`; en producción se comprobó la pestaña, el formulario y la API |
 | C10 | Una empresa ya guardada no se duplica | CUMPLE | `prospecting-research.service.spec.ts` |
 
 ## Qué se implementó
@@ -55,4 +55,6 @@ Pedido: `hu.md` · Spec: `spec.md` · Plan: `plan.md` · Tareas: `tasks.md`
 - `frontend npm run build` → OK.
 - `frontend npx ng test frontend --watch=false` → 143/143 archivos, 1156/1156 pruebas.
 - Lint de `backend/src/prospecting` y `src/ai/ai.service*` → sin incidencias.
-- e2e de API y de navegador: no se corrieron; ninguna cubre prospección.
+- e2e de API y de navegador: no se corrieron en local; el CI las pasó al desplegar (ninguna cubre prospección).
+- El typecheck del CI (`tsc --noEmit -p tsconfig.json`, incluye las pruebas) falló en el primer push por tipos de dos specs y abortó ese despliegue; corregido en el siguiente. No está en la verificación mecánica local de `config.md`.
+- Producción: `GET /prospecting/geocode` y `/prospecting/schedules` responden; pestaña "Programadas" y formulario visibles. Una búsqueda real con OpenStreetMap falló por "Insufficient Balance" del proveedor de IA de la cuenta.

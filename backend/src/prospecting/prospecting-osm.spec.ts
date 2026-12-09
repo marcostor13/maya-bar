@@ -1,6 +1,7 @@
 import {
   geocode,
   overpassQuery,
+  areaBox,
   overpassSearch,
   parseOsmElements,
   validOsmTags,
@@ -24,19 +25,78 @@ describe('OpenStreetMap (HU106)', () => {
     ).toEqual(['amenity=dentist', 'shop=clothes']);
   });
 
-  it('arma la consulta con el círculo y solo las etiquetas válidas', () => {
+  it('arma la consulta con la caja de la zona y solo las etiquetas válidas', () => {
     const q = overpassQuery(['amenity=dentist', 'x"];out;=1'], area, 60);
-    expect(q).toContain(
-      'nwr(around:3000,-12.12,-77.03)["amenity"="dentist"]["name"];',
-    );
+    const [s, w, n, e] = areaBox(area);
+    expect(q).toContain(`[bbox:${s},${w},${n},${e}]`);
+    expect(q).toContain('(nw["amenity"="dentist"];)');
+    // El círculo y el filtro de nombre saturan los servidores públicos.
+    expect(q).not.toContain('around');
     expect(q).not.toContain('out;=1');
     expect(q).toContain('out center tags 60;');
   });
 
-  it('el radio nunca pasa de 50 km', () => {
-    expect(
-      overpassQuery(['shop=bakery'], { ...area, radiusKm: 900 }, 10),
-    ).toContain('around:50000,');
+  it('la caja rodea el círculo y el radio nunca pasa de 50 km', () => {
+    const [s, w, n, e] = areaBox(area);
+    expect(n - s).toBeCloseTo((2 * 3) / 111.32, 3);
+    expect(s).toBeLessThan(area.lat);
+    expect(w).toBeLessThan(area.lng);
+    expect(e).toBeGreaterThan(area.lng);
+    const big = areaBox({ ...area, radiusKm: 900 });
+    expect(big[2] - big[0]).toBeCloseTo((2 * 50) / 111.32, 3);
+  });
+
+  it('descarta lo que cae fuera del círculo, prioriza con contacto y cercanía y respeta el límite', async () => {
+    const el = (id: number, lat: number, name?: string) => ({
+      type: 'node',
+      id,
+      lat,
+      lon: area.lng,
+      tags: name ? { name } : {},
+    });
+    jest.spyOn(global, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          elements: [
+            el(1, area.lat + 0.02, 'Lejos pero dentro'),
+            el(2, area.lat + 0.2, 'Fuera del círculo'),
+            el(3, area.lat + 0.001, 'Al lado'),
+            el(4, area.lat + 0.002),
+            el(5, area.lat + 0.01, 'Medio'),
+            {
+              ...el(6, area.lat + 0.015, 'Con teléfono'),
+              tags: { name: 'Con teléfono', phone: '+51 987 654 321' },
+            },
+          ],
+        }),
+      ),
+    );
+    const out = await overpassSearch(['shop=bakery'], area, 2);
+    // Primero quien trae datos de contacto; después, por cercanía.
+    expect(out.map((c) => c.name)).toEqual(['Con teléfono', 'Al lado']);
+  });
+
+  it('un 200 con aviso de tiempo agotado y sin datos pasa al siguiente servidor', async () => {
+    const fetchMock = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            elements: [],
+            remark: 'runtime error: Query timed out',
+          }),
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            elements: [{ type: 'node', id: 9, tags: { name: 'Horno' } }],
+          }),
+        ),
+      );
+    const out = await overpassSearch(['shop=bakery'], area);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(out[0].name).toBe('Horno');
   });
 
   it('convierte los elementos en candidatos con sus datos de contacto', () => {

@@ -16,7 +16,7 @@ Pedido: `hu.md` · Spec: `spec.md` · Plan: `plan.md` · Tareas: `tasks.md`
 | C3 | La búsqueda guarda `cost` con `$inc` | CUMPLE | `prospecting-research.service.spec.ts` |
 | C4 | Si la búsqueda falla, el costo se guarda | CUMPLE | `prospecting-research.service.spec.ts` |
 | C5 | `research.cost` queda guardado | CUMPLE | `prospecting-research.service.spec.ts` (ahora con `$inc`, también si falla) |
-| C6 | Tarjeta y detalle muestran "Costo estimado" con desglose | CUMPLE | `prospecting.spec.ts`, `prospecting.model.spec.ts`; visto en producción |
+| C6 | Tarjeta y detalle muestran "Costo estimado" con desglose | CUMPLE | `prospecting.spec.ts`, `prospecting.model.spec.ts`. En producción solo se vio el costo guardado (en cero) de una búsqueda fallida por falta de saldo de IA |
 
 ## Qué se implementó
 
