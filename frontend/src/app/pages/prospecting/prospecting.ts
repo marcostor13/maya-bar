@@ -131,8 +131,8 @@ const SERVICES_KEY = 'prospecting.services';
         <app-prospecting-schedules [canManage]="canManage()" (create)="openSchedule()" (edit)="openSchedule($event)" (opened)="openSearchId($event)" />
       } @else {
         <div class="toolbar">
-          <input class="input search" type="search" placeholder="Buscar por nombre, sector o ciudad" [(ngModel)]="q" (keyup.enter)="loadProspects()" />
-          <select class="select" [(ngModel)]="statusFilter" (ngModelChange)="loadProspects()">
+          <input class="input search" type="search" placeholder="Buscar por nombre, sector o ciudad" aria-label="Buscar prospectos" [(ngModel)]="q" (keyup.enter)="loadProspects()" />
+          <select class="select" [(ngModel)]="statusFilter" (ngModelChange)="loadProspects()" aria-label="Estado del prospecto">
             <option value="">Todos los estados</option>
             @for (st of statuses; track st.key) { <option [value]="st.key">{{ st.label }}</option> }
           </select>
