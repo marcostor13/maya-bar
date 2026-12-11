@@ -1094,6 +1094,38 @@ describe('ConversationsService — correo', () => {
       expect(conv.agentDueAt).toBeUndefined();
     });
   });
+
+  describe('primer mensaje ilegible en un chat', () => {
+    const run = (inbound: number, agent: unknown) => {
+      const h = setup();
+      const svc = h.service as any;
+      svc.msgModel.countDocuments = jest.fn(() => ({
+        exec: () => Promise.resolve(inbound),
+      }));
+      const send = jest
+        .spyOn(svc, 'sendFromAgent')
+        .mockResolvedValue(undefined);
+      const conv = { _id: new Types.ObjectId(), channel: 'whatsapp' };
+      return svc
+        .askToResend(conv, () => Promise.resolve(agent))
+        .then(() => send);
+    };
+
+    it('si es el primer mensaje y hay agente, pide que lo reenvíe', async () => {
+      const send = await run(1, { _id: 'a' });
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send.mock.calls[0][1]).toMatchObject({ type: 'text' });
+      expect(send.mock.calls[0][1].text).toContain('escribes de nuevo');
+    });
+
+    it('no responde si el chat ya tenía mensajes', async () => {
+      expect(await run(2, { _id: 'a' })).not.toHaveBeenCalled();
+    });
+
+    it('no responde si la cuenta no tiene agente publicado', async () => {
+      expect(await run(1, null)).not.toHaveBeenCalled();
+    });
+  });
 });
 
 describe('AiAgent DTO — espera antes de responder (HU11, C8)', () => {

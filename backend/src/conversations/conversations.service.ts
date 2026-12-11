@@ -113,6 +113,9 @@ const DEFAULT_AGENT_DEBOUNCE_MS = 6_000;
 const AGENT_LOCK_MS = 90_000;
 /** Pendientes más viejos que esto se descartan en vez de responderse tarde. */
 const AGENT_PENDING_MAX_AGE_MS = 15 * 60_000;
+/** Respuesta cuando el primer mensaje de un chat llega ilegible. */
+const UNREADABLE_FIRST_REPLY =
+  'Hola, no me llegó bien tu mensaje. ¿Me lo escribes de nuevo, por favor?';
 /** La recuperación solo toca esperas vencidas hace más de esto. */
 const AGENT_RECOVERY_GRACE_MS = 10_000;
 const DEFAULT_PAGE_SIZE = 50;
@@ -2541,8 +2544,34 @@ export class ConversationsService {
     await msg.save();
     // Lo vacío o lo que no se pudo interpretar no merece respuesta propia (el
     // agente respondería a ciegas): espera a juntarse con el siguiente mensaje.
-    if (msg.type === 'unsupported' || !this.toAiContent(msg).trim()) return;
+    if (msg.type === 'unsupported') {
+      if (channel !== 'email')
+        await this.askToResend(conv, params.resolveAgent);
+      return;
+    }
+    if (!this.toAiContent(msg).trim()) return;
     await this.scheduleAgent(conv, params.resolveAgent, params.typing);
+  }
+
+  /**
+   * Si lo primero que escribe un contacto no se puede leer (Meta lo entrega
+   * como `unsupported`), nadie esperaría al siguiente mensaje: el chat quedaría
+   * mudo. El agente pide que lo reenvíe, solo esa vez. El mensaje sigue
+   * pendiente: se responde junto con lo que el contacto escriba después.
+   */
+  private async askToResend(
+    conv: Conversation,
+    resolveAgent: () => Promise<AiAgent | null>,
+  ) {
+    const inbound = await this.msgModel
+      .countDocuments({ conversationId: conv._id, direction: 'in' })
+      .exec();
+    if (inbound !== 1) return;
+    if (!(await resolveAgent())) return;
+    await this.sendFromAgent(conv, {
+      type: 'text',
+      text: UNREADABLE_FIRST_REPLY,
+    });
   }
 
   /** Espera antes de responder: la del agente o la global. */
