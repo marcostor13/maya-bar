@@ -1,5 +1,5 @@
 import { TestBed, ComponentFixture } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { provideRouter } from '@angular/router';
 import { WhatsappSettingsComponent } from './whatsapp-settings';
 import { AccountsApiService } from '../../core/api/accounts-api.service';
@@ -36,6 +36,7 @@ const mockApi = {
   getWaStatus: vi.fn(),
   waWebhookUrl: vi.fn((a: Pick<WaAccount, '_id'>) => `http://api/wa/webhook/cloud/${a._id}`),
   getWaWebhookConfig: vi.fn(),
+  setWaMetaConversions: vi.fn(),
 };
 const mockToast = { success: vi.fn(), error: vi.fn() };
 const mockConfirm = { confirm: vi.fn().mockResolvedValue(true) };
@@ -141,5 +142,56 @@ describe('WhatsappSettingsComponent', () => {
     component.checkStatus(accounts[0]);
     expect(mockApi.getWaStatus).toHaveBeenCalledWith('wa-1');
     expect(component.statusMap()['wa-1']).toEqual({ connected: true });
+  });
+
+  describe('Conversiones a Meta Ads (HU109)', () => {
+    const el = () => fixture.nativeElement as HTMLElement;
+    const toggle = (id: string) =>
+      el().querySelector<HTMLInputElement>(`#meta-conv-input-${id}`)!;
+
+    it('C11: cada cuenta tiene un interruptor accesible con su etiqueta', () => {
+      const input = toggle('wa-1');
+      expect(input).toBeTruthy();
+      expect(input.getAttribute('role')).toBe('switch');
+      expect(input.checked).toBe(false);
+      const label = el().querySelector(`label[for="meta-conv-input-wa-1"]`);
+      expect(label?.textContent).toContain('Enviar conversiones a Meta Ads');
+    });
+
+    it('C11: al activar llama a la API, muestra el dataset y avisa con un toast', () => {
+      mockApi.setWaMetaConversions.mockReturnValue(of({ enabled: true, datasetId: 'DS1', sent: 0 }));
+      const input = toggle('wa-1');
+      input.checked = true;
+      input.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+
+      expect(mockApi.setWaMetaConversions).toHaveBeenCalledWith('wa-1', true);
+      expect(mockToast.success).toHaveBeenCalledWith('Conversiones a Meta Ads activadas');
+      expect(el().querySelector('[data-testid="meta-conv-wa-1"]')?.textContent).toContain('DS1');
+    });
+
+    it('C11: si Meta lo rechaza, muestra el error y el interruptor vuelve a apagado', () => {
+      mockApi.setWaMetaConversions.mockReturnValue(
+        throwError(() => ({ error: { message: 'Meta rechazó la activación' } })),
+      );
+      const input = toggle('wa-1');
+      input.checked = true;
+      input.dispatchEvent(new Event('change'));
+
+      expect(mockToast.error).toHaveBeenCalledWith('Meta rechazó la activación');
+      expect(input.checked).toBe(false);
+    });
+
+    it('C11: muestra enviados y el último error guardado en la cuenta', () => {
+      mockApi.getWaAccounts.mockReturnValue(of([
+        { ...accounts[0], metaConversions: { enabled: true, datasetId: 'DS9', sent: 7, lastError: 'Meta: (#200) Permissions error' } },
+      ]));
+      fixture = TestBed.createComponent(WhatsappSettingsComponent);
+      fixture.detectChanges();
+      const block = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="meta-conv-wa-1"]')!;
+      expect(block.textContent).toContain('Enviados: 7');
+      expect(block.querySelector('[role="alert"]')?.textContent).toContain('Permissions error');
+      expect((fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#meta-conv-input-wa-1')!.checked).toBe(true);
+    });
   });
 });

@@ -6,13 +6,15 @@ import {
   IsString,
   Min,
 } from 'class-validator';
-import { CONVERSION_EVENTS } from '../conversion-event.schema';
 import type { ConversionEventType } from '../conversion-event.schema';
+
+/** El chat iniciado lo reporta solo el webhook: a mano no tiene sentido. */
+const MANUAL_EVENTS = ['lead', 'schedule', 'purchase'] as const;
 
 /** Conversión reportada a mano desde la plataforma (cobros fuera del CRM). */
 export class ReportConversionDto {
-  @IsIn(CONVERSION_EVENTS)
-  event: ConversionEventType;
+  @IsIn(MANUAL_EVENTS)
+  event: Exclude<ConversionEventType, 'conversation'>;
 
   /** Contacto del CRM; si no se manda, se busca por teléfono. */
   @IsOptional()

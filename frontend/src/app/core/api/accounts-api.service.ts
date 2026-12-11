@@ -13,6 +13,7 @@ import {
   TokenRefreshResult,
   WaAccount,
   WaAccountPayload,
+  WaMetaConversions,
   WaOauthConfig,
   WaOauthConnectPayload,
   WaStatus,
@@ -77,6 +78,11 @@ export class AccountsApiService {
 
   refreshWaToken(id: string): Observable<TokenRefreshResult> {
     return this.http.post<TokenRefreshResult>(`${this.base}/whatsapp-accounts/${id}/oauth/refresh`, {});
+  }
+
+  /** Activa o desactiva el envío de conversiones a Meta Ads (obtiene o crea el dataset). */
+  setWaMetaConversions(id: string, enabled: boolean): Observable<WaMetaConversions> {
+    return this.http.patch<WaMetaConversions>(`${this.base}/whatsapp-accounts/${id}/meta-conversions`, { enabled });
   }
 
   getWaOauthConfig(): Observable<WaOauthConfig> {

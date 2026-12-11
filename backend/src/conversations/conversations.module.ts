@@ -34,6 +34,7 @@ import { AiAgentsModule } from '../ai-agents/ai-agents.module';
 import { AiModule } from '../ai/ai.module';
 import { UploadModule } from '../upload/upload.module';
 import { LeadsModule } from '../leads/leads.module';
+import { ConversionsModule } from '../conversions/conversions.module';
 import { EmailAccountsModule } from '../email-accounts/email-accounts.module';
 import { EmailListenerService } from './email-listener.service';
 import { MailModule } from '../mail/mail.module';
@@ -101,6 +102,7 @@ import {
     AiModule,
     UploadModule,
     LeadsModule,
+    ConversionsModule,
     EmailAccountsModule,
     MailModule,
     SmsModule,

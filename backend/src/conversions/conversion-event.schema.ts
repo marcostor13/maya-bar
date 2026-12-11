@@ -3,16 +3,36 @@ import { Document, Types } from 'mongoose';
 
 /**
  * Qué se le reporta a la plataforma de anuncios:
+ * - `conversation`: llegó un chat desde un anuncio (solo a Meta, HU109).
  * - `lead`: la oportunidad se calificó (hay intención real).
  * - `schedule`: se agendó una cita o una reserva.
  * - `purchase`: se cobró (oportunidad ganada).
  */
-export const CONVERSION_EVENTS = ['lead', 'schedule', 'purchase'] as const;
+export const CONVERSION_EVENTS = [
+  'conversation',
+  'lead',
+  'schedule',
+  'purchase',
+] as const;
 export type ConversionEventType = (typeof CONVERSION_EVENTS)[number];
 
 /** Objeto de negocio que dispara la conversión; junto al id, deduplica. */
-export const CONVERSION_REF_TYPES = ['lead', 'reservation', 'manual'] as const;
+export const CONVERSION_REF_TYPES = [
+  'lead',
+  'reservation',
+  'manual',
+  'conversation',
+] as const;
 export type ConversionRefType = (typeof CONVERSION_REF_TYPES)[number];
+
+/**
+ * A quién se avisa (ADR 0006): un documento por destino, cada uno con su
+ * estado y sus reintentos.
+ * - `ignia`: sistema de atribución externo (`CONVERSIONS_URL`).
+ * - `meta`: API de conversiones de Meta para mensajería, al dataset de la WABA.
+ */
+export const CONVERSION_DESTINATIONS = ['ignia', 'meta'] as const;
+export type ConversionDestination = (typeof CONVERSION_DESTINATIONS)[number];
 
 export const CONVERSION_STATUSES = ['pending', 'sent', 'failed'] as const;
 export type ConversionStatus = (typeof CONVERSION_STATUSES)[number];
@@ -37,6 +57,13 @@ export class ConversionEvent extends Document {
 
   @Prop({ required: true })
   refId: string;
+
+  @Prop({ type: String, enum: CONVERSION_DESTINATIONS, default: 'ignia' })
+  destination: ConversionDestination;
+
+  /** Cuenta de WhatsApp por la que se manda a Meta (destino `meta`). */
+  @Prop({ type: Types.ObjectId })
+  waAccountId?: Types.ObjectId;
 
   // --- Atribución (de dónde salió el cliente) ---
   @Prop() ctwaClid?: string;
@@ -85,10 +112,12 @@ export class ConversionEvent extends Document {
 export const ConversionEventSchema =
   SchemaFactory.createForClass(ConversionEvent);
 
-// Una conversión por hecho de negocio: mover una oportunidad a "Calificado",
-// sacarla y volverla a meter no puede reportarse dos veces.
+// Una conversión por hecho de negocio y destino: mover una oportunidad a
+// "Calificado", sacarla y volverla a meter no puede reportarse dos veces.
 ConversionEventSchema.index(
-  { tenantId: 1, event: 1, refType: 1, refId: 1 },
+  { tenantId: 1, event: 1, refType: 1, refId: 1, destination: 1 },
   { unique: true },
 );
+/** Índice anterior a HU109 (sin destino): se elimina al arrancar. */
+export const LEGACY_UNIQUE_INDEX = 'tenantId_1_event_1_refType_1_refId_1';
 ConversionEventSchema.index({ tenantId: 1, createdAt: -1 });

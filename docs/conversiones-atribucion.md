@@ -128,3 +128,21 @@ reserva el turno en la base antes de llamar.
 
 Ojo: la atribución solo existe para los chats que entren **desde ahora**. Los
 anteriores no traen `ctwa_clid` y no se pueden recuperar.
+
+## 7. Meta Ads (HU109)
+
+Además de Ignia, cada empresa puede mandar las conversiones **directamente a
+Meta** (API de conversiones para mensajería), desde Configuración → WhatsApp →
+"Enviar conversiones a Meta Ads". Cada destino es un documento aparte en
+`conversion_events` (`destination: ignia | meta`, ADR 0006), con sus propios
+reintentos.
+
+| Conversión de Maya | Evento de Meta | Ignia |
+| --- | --- | --- |
+| `conversation` — llega un chat desde un anuncio | `LeadSubmitted` | no |
+| `lead` — Calificado | `QualifiedLead` | sí |
+| `schedule` — reserva | (Meta no lo admite) | sí |
+| `purchase` — Ganado | `Purchase` con valor y moneda | sí |
+
+A Meta solo van la WABA, el `ctwa_clid`, el valor y la moneda. Configuración y
+permisos: [`meta-conversiones-whatsapp.md`](meta-conversiones-whatsapp.md).

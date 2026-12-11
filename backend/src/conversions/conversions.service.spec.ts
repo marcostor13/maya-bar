@@ -1,6 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { Types } from 'mongoose';
 import { ConversionsService } from './conversions.service';
+import { MetaApiError } from '../shared/meta-graph.client';
 
 const tenantId = new Types.ObjectId().toString();
 const customerId = new Types.ObjectId().toString();
@@ -49,6 +50,8 @@ describe('ConversionsService', () => {
   let model: any;
   let convModel: any;
   let customerModel: any;
+  let waModel: any;
+  let graph: { post: jest.Mock };
   let fetchSpy: jest.SpyInstance;
 
   function build(url = URL) {
@@ -60,7 +63,14 @@ describe('ConversionsService', () => {
             ? 'tok'
             : '',
     } as unknown as ConfigService;
-    return new ConversionsService(model, convModel, customerModel, config);
+    return new ConversionsService(
+      model,
+      convModel,
+      customerModel,
+      waModel,
+      config,
+      graph as any,
+    );
   }
 
   beforeEach(() => {
@@ -74,6 +84,13 @@ describe('ConversionsService', () => {
     };
     convModel = { findOne: jest.fn().mockReturnValue(buildQuery(null)) };
     customerModel = { findOne: jest.fn().mockReturnValue(buildQuery(null)) };
+    // Sin cuentas con el envío a Meta activado, salvo que la prueba lo diga.
+    waModel = {
+      find: jest.fn().mockReturnValue(buildQuery([])),
+      findOne: jest.fn().mockReturnValue(buildQuery(null)),
+      updateOne: jest.fn().mockReturnValue(buildQuery({})),
+    };
+    graph = { post: jest.fn().mockResolvedValue({ events_received: 1 }) };
     fetchSpy = jest
       .spyOn(global, 'fetch')
       .mockResolvedValue(mockResponse(true));
@@ -258,5 +275,306 @@ describe('ConversionsService', () => {
 
     expect(await service.reportLeadStage(lead, 'contacted')).toBeNull();
     expect(model.create).not.toHaveBeenCalled();
+  });
+
+  // ─── Meta Ads (HU109) ─────────────────────────────────────────────────────
+
+  describe('Meta destination', () => {
+    const accountId = new Types.ObjectId();
+    const account = {
+      _id: accountId,
+      waAccessToken: 'wa-token',
+      waBusinessAccountId: 'WABA1',
+      metaConversions: { enabled: true, datasetId: 'DS1' },
+    };
+
+    beforeEach(() => {
+      waModel.find.mockReturnValue(buildQuery([{ _id: accountId }]));
+      waModel.findOne.mockReturnValue(buildQuery(account));
+    });
+
+    const metaCreates = () =>
+      model.create.mock.calls
+        .map((c: any[]) => c[0])
+        .filter((d: any) => d.destination === 'meta');
+
+    it('posts a business messaging Purchase to the dataset without contact data', async () => {
+      customerModel.findOne.mockReturnValue(
+        buildQuery({
+          name: 'Ana',
+          phone: '+51 991 172 822',
+          email: 'ana@t.c',
+          adReferral: referral,
+        }),
+      );
+
+      await service.report({
+        tenantId,
+        event: 'purchase',
+        refType: 'lead',
+        refId: 'lead-1',
+        customerId,
+        value: 1200,
+        currency: 'PEN',
+      });
+
+      expect(graph.post).toHaveBeenCalledTimes(1);
+      const [path, opts] = graph.post.mock.calls[0];
+      expect(path).toBe('/DS1/events');
+      expect(opts.accessToken).toBe('wa-token');
+      const event = opts.json.data[0];
+      expect(event).toMatchObject({
+        event_name: 'Purchase',
+        action_source: 'business_messaging',
+        messaging_channel: 'whatsapp',
+        user_data: { whatsapp_business_account_id: 'WABA1', ctwa_clid: 'ARAbc123' },
+        custom_data: { currency: 'PEN', value: 1200 },
+      });
+      expect(typeof event.event_time).toBe('number');
+      // Ningún dato de contacto sale hacia Meta.
+      const raw = JSON.stringify(opts.json);
+      expect(raw).not.toContain('Ana');
+      expect(raw).not.toContain('991');
+      expect(raw).not.toContain('ana@t.c');
+    });
+
+    it('maps each conversion to its Meta event and skips schedule', async () => {
+      customerModel.findOne.mockReturnValue(buildQuery({ adReferral: referral }));
+      for (const event of ['conversation', 'lead', 'purchase', 'schedule'] as const)
+        await service.report({
+          tenantId,
+          event,
+          refType: 'lead',
+          refId: `r-${event}`,
+          customerId,
+        });
+
+      const names = graph.post.mock.calls.map((c) => c[1].json.data[0].event_name);
+      expect(names).toEqual(['LeadSubmitted', 'QualifiedLead', 'Purchase']);
+      expect(metaCreates().map((d: any) => d.event)).toEqual([
+        'conversation',
+        'lead',
+        'purchase',
+      ]);
+    });
+
+    it('creates one event per destination and never sends the chat event to Ignia', async () => {
+      customerModel.findOne.mockReturnValue(buildQuery({ adReferral: referral }));
+
+      await service.report({
+        tenantId,
+        event: 'lead',
+        refType: 'lead',
+        refId: 'lead-1',
+        customerId,
+      });
+      expect(model.create.mock.calls.map((c: any[]) => c[0].destination)).toEqual([
+        'ignia',
+        'meta',
+      ]);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+      model.create.mockClear();
+      fetchSpy.mockClear();
+      await service.report({
+        tenantId,
+        event: 'conversation',
+        refType: 'conversation',
+        refId: 'conv-1',
+        referral,
+        waAccountId: accountId,
+      });
+      expect(model.create.mock.calls.map((c: any[]) => c[0].destination)).toEqual([
+        'meta',
+      ]);
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('prefers the account the chat came through', async () => {
+      const other = new Types.ObjectId();
+      waModel.find.mockReturnValue(buildQuery([{ _id: other }, { _id: accountId }]));
+
+      await service.report({
+        tenantId,
+        event: 'conversation',
+        refType: 'conversation',
+        refId: 'conv-1',
+        referral,
+        waAccountId: accountId,
+      });
+
+      expect(String(metaCreates()[0].waAccountId)).toBe(String(accountId));
+    });
+
+    it('uses the account of the ad chat when the attribution comes from the contact', async () => {
+      const other = new Types.ObjectId();
+      waModel.find.mockReturnValue(buildQuery([{ _id: other }, { _id: accountId }]));
+      customerModel.findOne.mockReturnValue(buildQuery({ adReferral: referral }));
+      convModel.findOne.mockReturnValue(buildQuery({ accountId }));
+
+      await service.report({
+        tenantId,
+        event: 'purchase',
+        refType: 'lead',
+        refId: 'lead-1',
+        customerId,
+        value: 100,
+      });
+
+      expect(convModel.findOne).toHaveBeenCalledWith(
+        expect.objectContaining({ 'adReferral.ctwaClid': referral.ctwaClid }),
+      );
+      expect(String(metaCreates()[0].waAccountId)).toBe(String(accountId));
+    });
+
+    it('still queues for Meta when queuing for Ignia fails', async () => {
+      customerModel.findOne.mockReturnValue(buildQuery({ adReferral: referral }));
+      model.create
+        .mockRejectedValueOnce(new Error('Mongo caído'))
+        .mockImplementation((data: any) => makeDoc(data));
+
+      await service.report({
+        tenantId,
+        event: 'lead',
+        refType: 'lead',
+        refId: 'lead-1',
+        customerId,
+      });
+
+      expect(metaCreates()).toHaveLength(1);
+      expect(graph.post).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the event pending when the network fails', async () => {
+      graph.post.mockRejectedValue(new TypeError('fetch failed'));
+      const doc = await service.report({
+        tenantId,
+        event: 'conversation',
+        refType: 'conversation',
+        refId: 'conv-1',
+        referral,
+      });
+      expect(doc?.status).toBe('pending');
+      expect(doc!.nextAttemptAt.getTime()).toBeGreaterThan(Date.now());
+    });
+
+    it('does not queue anything for Meta when no account has it enabled', async () => {
+      waModel.find.mockReturnValue(buildQuery([]));
+
+      const doc = await service.report({
+        tenantId,
+        event: 'conversation',
+        refType: 'conversation',
+        refId: 'conv-1',
+        referral,
+      });
+
+      expect(doc).toBeNull();
+      expect(model.create).not.toHaveBeenCalled();
+      expect(graph.post).not.toHaveBeenCalled();
+    });
+
+    it('does not queue for Meta when the referral has no ctwa_clid', async () => {
+      await service.report({
+        tenantId,
+        event: 'conversation',
+        refType: 'conversation',
+        refId: 'conv-1',
+        referral: { adId: '120' },
+      });
+      expect(metaCreates()).toHaveLength(0);
+    });
+
+    it('gives up on events older than 7 days without calling Meta', async () => {
+      const doc = await service.report({
+        tenantId,
+        event: 'conversation',
+        refType: 'conversation',
+        refId: 'conv-1',
+        referral,
+        occurredAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000),
+      });
+
+      expect(graph.post).not.toHaveBeenCalled();
+      expect(doc?.status).toBe('failed');
+      expect(doc?.lastError).toContain('7 días');
+    });
+
+    it('records the Meta rejection on the account and retries later', async () => {
+      graph.post.mockRejectedValue(
+        new MetaApiError('(#200) Permissions error', 403),
+      );
+
+      const doc = await service.report({
+        tenantId,
+        event: 'conversation',
+        refType: 'conversation',
+        refId: 'conv-1',
+        referral,
+      });
+
+      expect(doc?.status).toBe('pending');
+      expect(doc?.attempts).toBe(1);
+      const [, update] = waModel.updateOne.mock.calls[0];
+      expect(update.$set['metaConversions.lastError']).toContain('Permissions');
+    });
+
+    it('counts the accepted event and clears the last error', async () => {
+      const doc = await service.report({
+        tenantId,
+        event: 'conversation',
+        refType: 'conversation',
+        refId: 'conv-1',
+        referral,
+      });
+
+      expect(doc?.status).toBe('sent');
+      const [, update] = waModel.updateOne.mock.calls[0];
+      expect(update.$inc).toEqual({ 'metaConversions.sent': 1 });
+      expect(update.$unset).toHaveProperty(['metaConversions.lastError']);
+    });
+
+    it('gives up when the account no longer has the Meta delivery enabled', async () => {
+      waModel.findOne.mockReturnValue(
+        buildQuery({ ...account, metaConversions: { enabled: false } }),
+      );
+
+      const doc = await service.report({
+        tenantId,
+        event: 'conversation',
+        refType: 'conversation',
+        refId: 'conv-1',
+        referral,
+      });
+
+      expect(doc?.status).toBe('failed');
+      expect(graph.post).not.toHaveBeenCalled();
+    });
+  });
+
+  // ─── migración ────────────────────────────────────────────────────────────
+
+  it('migrates legacy events to Ignia and drops the old unique index', async () => {
+    const dropIndex = jest.fn().mockResolvedValue(undefined);
+    model.updateMany = jest.fn().mockReturnValue(buildQuery({}));
+    model.collection = { dropIndex };
+
+    await service.onModuleInit();
+
+    expect(model.updateMany).toHaveBeenCalledWith(
+      { destination: { $exists: false } },
+      { $set: { destination: 'ignia' } },
+    );
+    expect(dropIndex).toHaveBeenCalledWith(
+      'tenantId_1_event_1_refType_1_refId_1',
+    );
+  });
+
+  it('only sweeps Meta events when Ignia has no endpoint', async () => {
+    service = build('');
+    await service.flushPending();
+    expect(model.find).toHaveBeenCalledWith(
+      expect.objectContaining({ destination: { $in: ['meta'] } }),
+    );
   });
 });

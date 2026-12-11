@@ -28,9 +28,21 @@ export interface WaAccount {
   tokenExpiresAt?: string;
   active: boolean;
   isDefault?: boolean;
+  /** Envío de conversiones a Meta Ads (HU109). Solo lectura: se cambia con su endpoint. */
+  metaConversions?: WaMetaConversions;
 }
 
-export type WaAccountPayload = Omit<WaAccount, '_id'>;
+export interface WaMetaConversions {
+  enabled: boolean;
+  datasetId?: string;
+  enabledAt?: string;
+  sent?: number;
+  lastSentAt?: string;
+  lastError?: string;
+  lastErrorAt?: string;
+}
+
+export type WaAccountPayload = Omit<WaAccount, '_id' | 'metaConversions'>;
 
 export interface WaStatus {
   connected: boolean;

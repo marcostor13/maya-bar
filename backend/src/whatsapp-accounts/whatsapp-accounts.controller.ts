@@ -17,6 +17,7 @@ import { assertRole, MANAGE_ROLES, type AuthReq } from '../auth/permissions';
 import { WhatsAppAccountsService } from './whatsapp-accounts.service';
 import {
   CreateWhatsAppAccountDto,
+  MetaConversionsDto,
   UpdateWhatsAppAccountDto,
 } from './dto/whatsapp-account.dto';
 
@@ -116,6 +117,18 @@ export class WhatsAppAccountsController {
   setDefault(@Param('id') id: string, @Request() req: AuthReq) {
     assertRole(req.user.role, MANAGE_ROLES);
     return this.service.setDefault(id, req.user.tenantId);
+  }
+
+  /** Envío de conversiones a Meta Ads (HU109): obtiene o crea el dataset. */
+  @Audit({ action: 'channels.meta_conversions', resource: 'whatsapp' })
+  @Patch(':id/meta-conversions')
+  metaConversions(
+    @Param('id') id: string,
+    @Body() dto: MetaConversionsDto,
+    @Request() req: AuthReq,
+  ) {
+    assertRole(req.user.role, MANAGE_ROLES);
+    return this.service.setMetaConversions(id, req.user.tenantId, dto.enabled);
   }
 
   @Patch(':id')

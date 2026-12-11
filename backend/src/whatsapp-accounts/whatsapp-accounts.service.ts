@@ -9,7 +9,11 @@ import { InjectModel } from '@nestjs/mongoose';
 import { ConfigService } from '@nestjs/config';
 import { Model, Types } from 'mongoose';
 import { randomBytes } from 'crypto';
-import { WhatsAppAccount } from './whatsapp-account.schema';
+import {
+  MetaConversionsPrefs,
+  WhatsAppAccount,
+} from './whatsapp-account.schema';
+import { MetaApiError, MetaGraphClient } from '../shared/meta-graph.client';
 import {
   CreateWhatsAppAccountDto,
   UpdateWhatsAppAccountDto,
@@ -31,6 +35,7 @@ export class WhatsAppAccountsService {
     private wa: WhatsAppService,
     private oauth: WhatsAppOAuthService,
     private config: ConfigService,
+    private graph: MetaGraphClient,
     // Global (HU42); opcional para las pruebas unitarias.
     @Optional() private limits?: PlanLimitsService,
   ) {}
@@ -311,6 +316,69 @@ export class WhatsAppAccountsService {
     account.tokenExpiresAt = new Date(Date.now() + expiresIn * 1000);
     await account.save();
     return { success: true, tokenExpiresAt: account.tokenExpiresAt };
+  }
+
+  /**
+   * Activa o desactiva el envío de conversiones a Meta Ads (HU109). Al activar
+   * se obtiene el dataset de la WABA o se crea si no existe: es el destino de
+   * la API de conversiones para mensajería. Requiere que el token tenga
+   * `whatsapp_business_manage_events`; si no, Meta lo rechaza y se explica cómo
+   * concederlo.
+   */
+  async setMetaConversions(
+    id: string,
+    tenantId: string,
+    enabled: boolean,
+  ): Promise<MetaConversionsPrefs> {
+    const account = await this.findOne(id, tenantId);
+    const current = account.metaConversions ?? { enabled: false };
+
+    if (!enabled) {
+      account.metaConversions = { ...current, enabled: false };
+    } else {
+      if (!account.waAccessToken || !account.waBusinessAccountId)
+        throw new BadRequestException(
+          'Esta cuenta no tiene WABA o token. Conéctala con «Conectar con WhatsApp» antes de activar las conversiones.',
+        );
+      const datasetId = await this.datasetFor(
+        account.waBusinessAccountId,
+        account.waAccessToken,
+      );
+      account.metaConversions = {
+        ...current,
+        enabled: true,
+        datasetId,
+        enabledAt: new Date(),
+        lastError: undefined,
+        lastErrorAt: undefined,
+      };
+    }
+    account.markModified('metaConversions');
+    await account.save();
+    return account.metaConversions;
+  }
+
+  /** Dataset de la WABA: el que ya tenga o uno nuevo. */
+  private async datasetFor(wabaId: string, token: string): Promise<string> {
+    type DatasetRes = { id?: string; data?: { id?: string }[] };
+    const idOf = (r: DatasetRes) => r.id ?? r.data?.[0]?.id;
+    const opts = { accessToken: token, version: 'v23.0' };
+    try {
+      const existing = idOf(
+        await this.graph.get<DatasetRes>(`/${wabaId}/dataset`, opts),
+      );
+      if (existing) return existing;
+      const created = idOf(
+        await this.graph.post<DatasetRes>(`/${wabaId}/dataset`, opts),
+      );
+      if (!created) throw new MetaApiError('Meta no devolvió el dataset', 502);
+      return created;
+    } catch (err) {
+      const detail = err instanceof MetaApiError ? err.message : String(err);
+      throw new BadRequestException(
+        `Meta rechazó la activación (${detail}). Vuelve a conectar el número con «Conectar con WhatsApp» y acepta el permiso para compartir eventos (whatsapp_business_manage_events).`,
+      );
+    }
   }
 
   async test(id: string, tenantId: string, phone: string) {

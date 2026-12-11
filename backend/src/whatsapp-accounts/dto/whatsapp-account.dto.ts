@@ -85,3 +85,9 @@ export class UpdateWhatsAppAccountDto {
   @IsBoolean()
   active?: boolean;
 }
+
+/** Activar o desactivar el envío de conversiones a Meta Ads (HU109). */
+export class MetaConversionsDto {
+  @IsBoolean()
+  enabled: boolean;
+}

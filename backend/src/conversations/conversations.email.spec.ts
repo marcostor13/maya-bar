@@ -255,6 +255,8 @@ function setup(
     setFor: jest.fn().mockResolvedValue({ empty: true }),
   };
 
+  const conversions = { report: jest.fn().mockResolvedValue(null) };
+
   const service = new ConversationsService(
     convModel as never,
     msgModel as never,
@@ -278,9 +280,15 @@ function setup(
     fakeAssignment as never,
     attribution as never,
     { isBlocked: jest.fn().mockResolvedValue(false) } as never, // blocks
+    undefined, // billing
+    undefined, // credits
+    undefined, // webWidgets
+    undefined, // webHub
+    conversions as never,
   );
   return {
     service,
+    conversions,
     attribution,
     convModel,
     convs,
@@ -433,6 +441,61 @@ describe('ConversationsService — correo', () => {
     });
     // El anuncio gana: no se buscan campañas de Maya.
     expect(h.attribution.lookup).not.toHaveBeenCalled();
+  });
+
+  it('HU109 C1: un chat nuevo de anuncio avisa a Meta una vez, con su cuenta', async () => {
+    const h = setup();
+    const referral = { adId: '120', ctwaClid: 'clid-1' };
+    const conv = await (h.service as any).upsertConversation(
+      'whatsapp',
+      String(h.account.tenantId),
+      String(h.account._id),
+      { contact: '51911222333', type: 'text', referral },
+      true,
+    );
+    expect(h.conversions.report).toHaveBeenCalledTimes(1);
+    expect(h.conversions.report).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: String(h.account.tenantId),
+        event: 'conversation',
+        refType: 'conversation',
+        refId: String(conv._id),
+        referral,
+        waAccountId: String(h.account._id),
+      }),
+    );
+  });
+
+  it('HU109 C1: un chat sin anuncio o sin ctwa_clid no avisa a Meta', async () => {
+    const h = setup();
+    const svc = h.service as any;
+    const tenant = String(h.account.tenantId);
+    const acc = String(h.account._id);
+    await svc.upsertConversation('whatsapp', tenant, acc, { contact: '51900000001', type: 'text' }, true);
+    await svc.upsertConversation('whatsapp', tenant, acc, {
+      contact: '51900000002', type: 'text', referral: { adId: '120' },
+    }, true);
+    expect(h.conversions.report).not.toHaveBeenCalled();
+  });
+
+  it('HU109 C2: un chat ya atribuido no vuelve a avisar; uno sin atribución, sí', async () => {
+    const h = setup();
+    const svc = h.service as any;
+    const tenant = String(h.account.tenantId);
+    const acc = String(h.account._id);
+    const referral = { adId: '120', ctwaClid: 'clid-1' };
+    await svc.upsertConversation('whatsapp', tenant, acc, { contact: '51911222333', type: 'text', referral }, true);
+    await svc.upsertConversation('whatsapp', tenant, acc, {
+      contact: '51911222333', type: 'text', referral: { adId: '999', ctwaClid: 'clid-2' },
+    }, true);
+    expect(h.conversions.report).toHaveBeenCalledTimes(1);
+
+    // Chat que existía sin anuncio y ahora llega por uno: se reporta.
+    await svc.upsertConversation('whatsapp', tenant, acc, { contact: '51900000003', type: 'text' }, true);
+    await svc.upsertConversation('whatsapp', tenant, acc, {
+      contact: '51900000003', type: 'text', referral,
+    }, true);
+    expect(h.conversions.report).toHaveBeenCalledTimes(2);
   });
 
   it('al escribir el negocio (saliente) no se atribuye campaña', async () => {

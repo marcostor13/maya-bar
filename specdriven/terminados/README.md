@@ -5,6 +5,7 @@ La más reciente arriba. Cada carpeta contiene `hu.md`, `spec.md`, `plan.md`,
 
 | Fecha | Historia | Estado | Verificación |
 |---|---|---|---|
+| 2026-12-11 | [HU109 — Conversiones de WhatsApp a Meta Ads](2026-12-11-hu109-conversiones-meta-ads/cierre.md) | Terminada con pendientes del usuario | 11 CUMPLE · 1 PARCIAL (corregido) · 1 NO VERIFICADO [usuario] |
 | 2026-12-09 | [HU108 — Prospección programada](2026-12-09-hu108-prospeccion-programada/cierre.md) | Terminada | 9 CUMPLE · 1 PARCIAL; hallazgos altos y medios corregidos sin 2.ª vuelta |
 | 2026-12-09 | [HU107 — Costo de cada búsqueda e informe de prospección](2026-12-09-hu107-costo-prospeccion/cierre.md) | Terminada | 5 CUMPLE · 1 PARCIAL; hallazgos altos corregidos sin 2.ª vuelta |
 | 2026-12-09 | [HU106 — Prospección por canal, con OpenStreetMap y zona en el mapa](2026-12-09-hu106-prospeccion-canales-osm/cierre.md) | Terminada | 7 CUMPLE · 2 PARCIAL; hallazgos medios corregidos sin 2.ª vuelta |

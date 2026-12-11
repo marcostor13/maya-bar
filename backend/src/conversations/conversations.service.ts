@@ -89,6 +89,7 @@ import { NativePushService } from '../notifications/push.service';
 import { SuppressionService } from '../suppression/suppression.service';
 import { Customer } from '../customers/customer.schema';
 import { hasAttribution, type AdReferral } from '../shared/ad-referral';
+import { ConversionsService } from '../conversions/conversions.service';
 import { CampaignAttributionService } from '../campaign-attribution/campaign-attribution.service';
 import {
   campaignFromReferral,
@@ -383,6 +384,8 @@ export class ConversationsService {
     @InjectModel(WebWidget.name)
     private webWidgets?: Model<WebWidget>,
     @Optional() private webHub?: WebChatHub,
+    // Conversiones a Meta Ads (HU109). Opcional para las pruebas.
+    @Optional() private conversions?: ConversionsService,
   ) {}
 
   /**
@@ -3305,8 +3308,10 @@ export class ConversationsService {
       if (
         hasAttribution(inbound.referral) &&
         !hasAttribution(existing.adReferral)
-      )
+      ) {
         existing.adReferral = inbound.referral;
+        this.reportAdChat(channel, tenantId, accountId, existing, inbound);
+      }
       // Primer toque: un origen ya asignado no se reemplaza.
       if (attribute && !existing.campaign) {
         const campaign = await this.resolveCampaign(channel, tenantId, inbound);
@@ -3317,7 +3322,7 @@ export class ConversationsService {
     const campaign = attribute
       ? await this.resolveCampaign(channel, tenantId, inbound)
       : null;
-    return this.convModel.create({
+    const created = await this.convModel.create({
       ...filter,
       tenantId: new Types.ObjectId(tenantId),
       chatId: inbound.chatId,
@@ -3333,6 +3338,36 @@ export class ConversationsService {
       unreadCount: 0,
       lastMessageAt: inbound.at ?? new Date(),
     });
+    if (hasAttribution(inbound.referral))
+      this.reportAdChat(channel, tenantId, accountId, created, inbound);
+    return created;
+  }
+
+  /**
+   * Chat que acaba de entrar por un anuncio de Click-to-WhatsApp: se avisa a
+   * Meta Ads (`LeadSubmitted`). Sin `await`: recibir el mensaje no puede
+   * fallar porque la conversión no se registre; el índice único evita
+   * reportar dos veces el mismo chat.
+   */
+  private reportAdChat(
+    channel: ConversationChannel,
+    tenantId: string,
+    accountId: string,
+    conv: Conversation,
+    inbound: InboundMessage,
+  ): void {
+    if (channel !== 'whatsapp' || !inbound.referral?.ctwaClid) return;
+    void this.conversions
+      ?.report({
+        tenantId,
+        event: 'conversation',
+        refType: 'conversation',
+        refId: String(conv._id),
+        referral: inbound.referral,
+        waAccountId: accountId,
+        occurredAt: inbound.at ?? new Date(),
+      })
+      .catch(() => undefined);
   }
 
   private async touchConversation(conv: Conversation, msg: Message) {

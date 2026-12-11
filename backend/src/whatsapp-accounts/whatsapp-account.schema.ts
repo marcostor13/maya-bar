@@ -29,6 +29,22 @@ export interface VoiceAgentPrefs {
   announce: boolean;
 }
 
+/**
+ * Envío de conversiones a Meta Ads (HU109): API de conversiones para
+ * mensajería, contra el dataset de la WABA de esta cuenta.
+ */
+export interface MetaConversionsPrefs {
+  enabled: boolean;
+  datasetId?: string;
+  enabledAt?: Date;
+  /** Eventos aceptados por Meta desde que se activó. */
+  sent?: number;
+  lastSentAt?: Date;
+  /** Último rechazo de Meta, para que el usuario sepa qué arreglar. */
+  lastError?: string;
+  lastErrorAt?: Date;
+}
+
 export const DEFAULT_CALLING_PREFS: CallingPrefs = {
   ringTimeoutSec: 30,
   missedReplyEnabled: false,
@@ -61,6 +77,9 @@ export class WhatsAppAccount extends Document {
 
   @Prop({ type: Object })
   calling?: CallingPrefs;
+
+  @Prop({ type: Object })
+  metaConversions?: MetaConversionsPrefs;
 
   @Prop({ type: Date })
   tokenExpiresAt?: Date; // vencimiento del access token (solo cuentas conectadas vía OAuth)

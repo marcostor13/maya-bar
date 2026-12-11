@@ -4,7 +4,7 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
   LucideAngularModule, MessageSquare, CheckCircle2, RefreshCw, Save, WifiOff,
-  Eye, EyeOff, Plus, Trash2, Smartphone, Pencil, Star, Link, Copy, Phone,
+  Eye, EyeOff, Plus, Trash2, Smartphone, Pencil, Star, Link, Copy, Phone, TrendingUp, AlertTriangle,
 } from 'lucide-angular';
 import { CallSettingsComponent } from './call-settings';
 import { ToastService } from '../../shared/toast';
@@ -164,6 +164,35 @@ declare const FB: any;
                   </div>
                 }
 
+                <!-- Conversiones a Meta Ads (HU109) -->
+                <div class="meta-conv" [attr.data-testid]="'meta-conv-' + acc._id">
+                  <div class="meta-conv-head">
+                    <lucide-icon [img]="TrendingUp" [size]="15" aria-hidden="true"></lucide-icon>
+                    <label class="meta-conv-label" [for]="'meta-conv-input-' + acc._id">Enviar conversiones a Meta Ads</label>
+                    <input type="checkbox" role="switch" class="meta-conv-switch"
+                      [id]="'meta-conv-input-' + acc._id"
+                      [checked]="!!acc.metaConversions?.enabled"
+                      [disabled]="metaConvLoading() === acc._id"
+                      (change)="toggleMetaConversions(acc, $any($event.target))" />
+                  </div>
+                  <p class="meta-conv-desc">Avisa a Meta cuando llega un chat desde un anuncio, cuando la oportunidad se califica y cuando se gana, para medir y optimizar tus campañas de WhatsApp.</p>
+                  @if (acc.metaConversions?.datasetId) {
+                    <div class="meta-conv-stats" role="status">
+                      <span>Dataset: <code>{{ acc.metaConversions!.datasetId }}</code></span>
+                      <span>Enviados: {{ acc.metaConversions!.sent || 0 }}</span>
+                      @if (acc.metaConversions!.lastSentAt) {
+                        <span>Último: {{ acc.metaConversions!.lastSentAt | date:'d MMM, HH:mm' }}</span>
+                      }
+                    </div>
+                  }
+                  @if (acc.metaConversions?.lastError) {
+                    <div class="meta-conv-error" role="alert">
+                      <lucide-icon [img]="AlertTriangle" [size]="13" aria-hidden="true"></lucide-icon>
+                      <span>{{ acc.metaConversions!.lastError }}. Si es un error de permisos, vuelve a conectar el número con «Conectar con WhatsApp».</span>
+                    </div>
+                  }
+                </div>
+
                 @if (acc.waVerifyToken) {
                   <div class="webhook-hint">
                     <span>Verify token:</span>
@@ -268,6 +297,19 @@ declare const FB: any;
     .acc-status { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 12px; font-weight: 600; color: var(--color-error); }
     .acc-status.ok { color: #16A34A; }
 
+    .meta-conv { margin-top: 14px; padding: 14px 16px; background: var(--color-bg-app); border-radius: var(--radius-lg); }
+    .meta-conv-head { display: flex; align-items: center; gap: 8px; color: var(--color-text-main); }
+    .meta-conv-label { flex: 1; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .meta-conv-switch { appearance: none; width: 40px; height: 24px; border-radius: var(--radius-pill); background: var(--color-border); position: relative; cursor: pointer; transition: background .2s; flex-shrink: 0; margin: 0; }
+    .meta-conv-switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--color-white); transition: transform .2s; }
+    .meta-conv-switch:checked { background: var(--color-brand); }
+    .meta-conv-switch:checked::after { transform: translateX(16px); }
+    .meta-conv-switch:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+    .meta-conv-switch:disabled { opacity: .5; cursor: wait; }
+    .meta-conv-desc { margin: 6px 0 0; font-size: 12px; color: var(--color-text-muted); }
+    .meta-conv-stats { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--color-text-muted); }
+    .meta-conv-stats code { background: var(--color-white); padding: 2px 6px; border-radius: 6px; font-size: 11px; }
+    .meta-conv-error { margin-top: 8px; display: flex; align-items: flex-start; gap: 6px; font-size: 12px; color: var(--color-error); }
     .acc-panel { margin-top: 14px; padding: 16px; background: var(--color-bg-app); border-radius: var(--radius-lg); }
     .panel-hint { font-size: 12px; color: var(--color-text-muted); margin: 0 0 12px; }
     .test-row { display: flex; align-items: center; gap: 8px; }
@@ -323,6 +365,8 @@ export class WhatsappSettingsComponent implements OnInit, OnDestroy {
   readonly Link = Link;
   readonly Copy = Copy;
   readonly Phone = Phone;
+  readonly TrendingUp = TrendingUp;
+  readonly AlertTriangle = AlertTriangle;
   callSettings = signal<WaAccount | null>(null);
 
   // Accounts
@@ -369,6 +413,8 @@ export class WhatsappSettingsComponent implements OnInit, OnDestroy {
   testResult = signal<WaTestResult | null>(null);
   showToken = signal(false);
   webhookLoading = signal('');
+  /** Cuenta cuyo envío de conversiones a Meta se está cambiando. */
+  metaConvLoading = signal('');
   waWebhookConfig = signal<WebhookConfig>({});
 
   // Páginas legales de la empresa (HU105): solo las ve y genera el admin.
@@ -505,6 +551,25 @@ export class WhatsappSettingsComponent implements OnInit, OnDestroy {
     this.api.testWaAccount(a._id, this.testPhone).subscribe({
       next: (r) => { this.testResult.set(r); this.testLoading.set(false); },
       error: (err: { error?: { message?: string } }) => { this.testResult.set({ success: false, formattedPhone: this.testPhone, error: err.error?.message || 'Error de red' }); this.testLoading.set(false); },
+    });
+  }
+
+  /** Activa o desactiva el envío de conversiones a Meta Ads (HU109). */
+  toggleMetaConversions(a: WaAccount, input: HTMLInputElement) {
+    const enabled = input.checked;
+    this.metaConvLoading.set(a._id);
+    this.api.setWaMetaConversions(a._id, enabled).subscribe({
+      next: (metaConversions) => {
+        this.accounts.update((list) => list.map((x) => (x._id === a._id ? { ...x, metaConversions } : x)));
+        this.metaConvLoading.set('');
+        this.toast.success(enabled ? 'Conversiones a Meta Ads activadas' : 'Conversiones a Meta Ads desactivadas');
+      },
+      error: (err: { error?: { message?: string } }) => {
+        // El interruptor vuelve a su estado real: el binding no cambió.
+        input.checked = !enabled;
+        this.metaConvLoading.set('');
+        this.toast.error(err.error?.message || 'No se pudo cambiar el envío de conversiones a Meta');
+      },
     });
   }
 
