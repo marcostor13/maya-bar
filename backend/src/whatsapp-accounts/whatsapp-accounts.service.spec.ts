@@ -169,7 +169,10 @@ describe('WhatsAppAccountsService', () => {
       const account = withSave();
       mockModel.findOne.mockReturnValue(exec(account));
       mockGraph.get.mockRejectedValue(
-        new MetaApiError('(#200) Requires whatsapp_business_manage_events', 403),
+        new MetaApiError(
+          '(#200) Requires whatsapp_business_manage_events',
+          403,
+        ),
       );
 
       await expect(
@@ -184,10 +187,18 @@ describe('WhatsAppAccountsService', () => {
       });
       mockModel.findOne.mockReturnValue(exec(account));
 
-      const prefs = await service.setMetaConversions(accountId, tenantId, false);
+      const prefs = await service.setMetaConversions(
+        accountId,
+        tenantId,
+        false,
+      );
 
       expect(mockGraph.get).not.toHaveBeenCalled();
-      expect(prefs).toMatchObject({ enabled: false, datasetId: 'DS1', sent: 3 });
+      expect(prefs).toMatchObject({
+        enabled: false,
+        datasetId: 'DS1',
+        sent: 3,
+      });
     });
 
     it('refuses to enable an account without WABA or token', async () => {

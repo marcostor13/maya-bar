@@ -471,10 +471,24 @@ describe('ConversationsService — correo', () => {
     const svc = h.service as any;
     const tenant = String(h.account.tenantId);
     const acc = String(h.account._id);
-    await svc.upsertConversation('whatsapp', tenant, acc, { contact: '51900000001', type: 'text' }, true);
-    await svc.upsertConversation('whatsapp', tenant, acc, {
-      contact: '51900000002', type: 'text', referral: { adId: '120' },
-    }, true);
+    await svc.upsertConversation(
+      'whatsapp',
+      tenant,
+      acc,
+      { contact: '51900000001', type: 'text' },
+      true,
+    );
+    await svc.upsertConversation(
+      'whatsapp',
+      tenant,
+      acc,
+      {
+        contact: '51900000002',
+        type: 'text',
+        referral: { adId: '120' },
+      },
+      true,
+    );
     expect(h.conversions.report).not.toHaveBeenCalled();
   });
 
@@ -484,17 +498,45 @@ describe('ConversationsService — correo', () => {
     const tenant = String(h.account.tenantId);
     const acc = String(h.account._id);
     const referral = { adId: '120', ctwaClid: 'clid-1' };
-    await svc.upsertConversation('whatsapp', tenant, acc, { contact: '51911222333', type: 'text', referral }, true);
-    await svc.upsertConversation('whatsapp', tenant, acc, {
-      contact: '51911222333', type: 'text', referral: { adId: '999', ctwaClid: 'clid-2' },
-    }, true);
+    await svc.upsertConversation(
+      'whatsapp',
+      tenant,
+      acc,
+      { contact: '51911222333', type: 'text', referral },
+      true,
+    );
+    await svc.upsertConversation(
+      'whatsapp',
+      tenant,
+      acc,
+      {
+        contact: '51911222333',
+        type: 'text',
+        referral: { adId: '999', ctwaClid: 'clid-2' },
+      },
+      true,
+    );
     expect(h.conversions.report).toHaveBeenCalledTimes(1);
 
     // Chat que existía sin anuncio y ahora llega por uno: se reporta.
-    await svc.upsertConversation('whatsapp', tenant, acc, { contact: '51900000003', type: 'text' }, true);
-    await svc.upsertConversation('whatsapp', tenant, acc, {
-      contact: '51900000003', type: 'text', referral,
-    }, true);
+    await svc.upsertConversation(
+      'whatsapp',
+      tenant,
+      acc,
+      { contact: '51900000003', type: 'text' },
+      true,
+    );
+    await svc.upsertConversation(
+      'whatsapp',
+      tenant,
+      acc,
+      {
+        contact: '51900000003',
+        type: 'text',
+        referral,
+      },
+      true,
+    );
     expect(h.conversions.report).toHaveBeenCalledTimes(2);
   });
 

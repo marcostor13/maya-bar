@@ -188,7 +188,10 @@ export class ConversionsService implements OnModuleInit {
   private async enqueue(
     input: ReportConversionInput,
     resolved: Resolved,
-    target: { destination: ConversionDestination; waAccountId?: Types.ObjectId },
+    target: {
+      destination: ConversionDestination;
+      waAccountId?: Types.ObjectId;
+    },
   ): Promise<ConversionEvent | null> {
     try {
       return await this.model.create({
@@ -237,7 +240,7 @@ export class ConversionsService implements OnModuleInit {
     if (!accounts.length) return null;
     const match =
       preferred && accounts.find((a) => String(a._id) === String(preferred));
-    return (match || accounts[0])._id as Types.ObjectId;
+    return (match || accounts[0])._id;
   }
 
   /**
@@ -298,7 +301,9 @@ export class ConversionsService implements OnModuleInit {
    * Sin `ctwa_clid` no hay nada que atribuir: Meta no puede casar la conversión
    * con la campaña, así que no se manda nada.
    */
-  private async resolve(input: ReportConversionInput): Promise<Resolved | null> {
+  private async resolve(
+    input: ReportConversionInput,
+  ): Promise<Resolved | null> {
     const tenantId = new Types.ObjectId(String(input.tenantId));
     let referral: AdReferral | undefined = input.referral;
     let waAccountId = input.waAccountId
@@ -493,9 +498,7 @@ export class ConversionsService implements OnModuleInit {
         .exec();
     } catch (err) {
       const message =
-        err instanceof MetaApiError
-          ? `Meta: ${err.message}`
-          : String(err);
+        err instanceof MetaApiError ? `Meta: ${err.message}` : String(err);
       await this.waModel
         .updateOne(
           { _id: account._id },

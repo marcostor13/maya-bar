@@ -327,7 +327,10 @@ describe('ConversionsService', () => {
         event_name: 'Purchase',
         action_source: 'business_messaging',
         messaging_channel: 'whatsapp',
-        user_data: { whatsapp_business_account_id: 'WABA1', ctwa_clid: 'ARAbc123' },
+        user_data: {
+          whatsapp_business_account_id: 'WABA1',
+          ctwa_clid: 'ARAbc123',
+        },
         custom_data: { currency: 'PEN', value: 1200 },
       });
       expect(typeof event.event_time).toBe('number');
@@ -339,8 +342,15 @@ describe('ConversionsService', () => {
     });
 
     it('maps each conversion to its Meta event and skips schedule', async () => {
-      customerModel.findOne.mockReturnValue(buildQuery({ adReferral: referral }));
-      for (const event of ['conversation', 'lead', 'purchase', 'schedule'] as const)
+      customerModel.findOne.mockReturnValue(
+        buildQuery({ adReferral: referral }),
+      );
+      for (const event of [
+        'conversation',
+        'lead',
+        'purchase',
+        'schedule',
+      ] as const)
         await service.report({
           tenantId,
           event,
@@ -349,7 +359,9 @@ describe('ConversionsService', () => {
           customerId,
         });
 
-      const names = graph.post.mock.calls.map((c) => c[1].json.data[0].event_name);
+      const names = graph.post.mock.calls.map(
+        (c) => c[1].json.data[0].event_name,
+      );
       expect(names).toEqual(['LeadSubmitted', 'QualifiedLead', 'Purchase']);
       expect(metaCreates().map((d: any) => d.event)).toEqual([
         'conversation',
@@ -359,7 +371,9 @@ describe('ConversionsService', () => {
     });
 
     it('creates one event per destination and never sends the chat event to Ignia', async () => {
-      customerModel.findOne.mockReturnValue(buildQuery({ adReferral: referral }));
+      customerModel.findOne.mockReturnValue(
+        buildQuery({ adReferral: referral }),
+      );
 
       await service.report({
         tenantId,
@@ -368,10 +382,9 @@ describe('ConversionsService', () => {
         refId: 'lead-1',
         customerId,
       });
-      expect(model.create.mock.calls.map((c: any[]) => c[0].destination)).toEqual([
-        'ignia',
-        'meta',
-      ]);
+      expect(
+        model.create.mock.calls.map((c: any[]) => c[0].destination),
+      ).toEqual(['ignia', 'meta']);
       expect(fetchSpy).toHaveBeenCalledTimes(1);
 
       model.create.mockClear();
@@ -384,15 +397,17 @@ describe('ConversionsService', () => {
         referral,
         waAccountId: accountId,
       });
-      expect(model.create.mock.calls.map((c: any[]) => c[0].destination)).toEqual([
-        'meta',
-      ]);
+      expect(
+        model.create.mock.calls.map((c: any[]) => c[0].destination),
+      ).toEqual(['meta']);
       expect(fetchSpy).not.toHaveBeenCalled();
     });
 
     it('prefers the account the chat came through', async () => {
       const other = new Types.ObjectId();
-      waModel.find.mockReturnValue(buildQuery([{ _id: other }, { _id: accountId }]));
+      waModel.find.mockReturnValue(
+        buildQuery([{ _id: other }, { _id: accountId }]),
+      );
 
       await service.report({
         tenantId,
@@ -408,8 +423,12 @@ describe('ConversionsService', () => {
 
     it('uses the account of the ad chat when the attribution comes from the contact', async () => {
       const other = new Types.ObjectId();
-      waModel.find.mockReturnValue(buildQuery([{ _id: other }, { _id: accountId }]));
-      customerModel.findOne.mockReturnValue(buildQuery({ adReferral: referral }));
+      waModel.find.mockReturnValue(
+        buildQuery([{ _id: other }, { _id: accountId }]),
+      );
+      customerModel.findOne.mockReturnValue(
+        buildQuery({ adReferral: referral }),
+      );
       convModel.findOne.mockReturnValue(buildQuery({ accountId }));
 
       await service.report({
@@ -428,7 +447,9 @@ describe('ConversionsService', () => {
     });
 
     it('still queues for Meta when queuing for Ignia fails', async () => {
-      customerModel.findOne.mockReturnValue(buildQuery({ adReferral: referral }));
+      customerModel.findOne.mockReturnValue(
+        buildQuery({ adReferral: referral }),
+      );
       model.create
         .mockRejectedValueOnce(new Error('Mongo caído'))
         .mockImplementation((data: any) => makeDoc(data));
