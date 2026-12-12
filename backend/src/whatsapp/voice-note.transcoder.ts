@@ -14,20 +14,32 @@ const TIMEOUT_MS = 60_000;
  * 2026, la revisión de medios de Meta las rechaza con #131053 ("Media file
  * scrutiny failed"). OGG/Opus es el formato que Meta documenta para voz.
  *
- * Se usa un archivo temporal de entrada (no un pipe): un MP4 con el `moov` al
- * final no se puede leer desde stdin.
+ * Convertir directo del MP4 no basta: el OGG hereda las etiquetas del MP4
+ * (`major_brand`, `handler_name`…) y un inicio negativo, y Meta lo clasifica
+ * como `application/octet-stream`. Por eso se pasa primero a WAV (PCM) sin
+ * metadatos y de ahí a OGG/Opus limpio, empezando en cero.
+ *
+ * Se usan archivos temporales (no pipes): un MP4 con el `moov` al final no se
+ * puede leer desde stdin.
  */
 export async function toOggOpus(input: Buffer): Promise<Buffer> {
   const base = join(tmpdir(), `voz-${randomUUID()}`);
   const inPath = `${base}.in`;
+  const wavPath = `${base}.wav`;
   const outPath = `${base}.ogg`;
   await fs.writeFile(inPath, input);
+  const common = ['-hide_banner', '-loglevel', 'error', '-y'];
+  const clean = [
+    '-map_metadata',
+    '-1',
+    '-map_chapters',
+    '-1',
+    '-fflags',
+    '+bitexact',
+  ];
   try {
     await runFfmpeg([
-      '-hide_banner',
-      '-loglevel',
-      'error',
-      '-y',
+      ...common,
       '-i',
       inPath,
       '-vn',
@@ -36,21 +48,34 @@ export async function toOggOpus(input: Buffer): Promise<Buffer> {
       '-ar',
       '48000',
       '-c:a',
+      'pcm_s16le',
+      ...clean,
+      '-f',
+      'wav',
+      wavPath,
+    ]);
+    await runFfmpeg([
+      ...common,
+      '-i',
+      wavPath,
+      '-c:a',
       'libopus',
       '-b:a',
       '32k',
       '-application',
       'voip',
+      ...clean,
+      '-flags:a',
+      '+bitexact',
       '-f',
       'ogg',
       outPath,
     ]);
     return await fs.readFile(outPath);
   } finally {
-    await Promise.all([
-      fs.rm(inPath, { force: true }),
-      fs.rm(outPath, { force: true }),
-    ]);
+    await Promise.all(
+      [inPath, wavPath, outPath].map((p) => fs.rm(p, { force: true })),
+    );
   }
 }
 
