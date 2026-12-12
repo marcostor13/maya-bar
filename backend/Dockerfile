@@ -10,6 +10,8 @@ RUN npm run build
 FROM node:20-alpine AS production
 WORKDIR /app
 ENV NODE_ENV=production
+# ffmpeg convierte las notas de voz a OGG/Opus para WhatsApp (Meta rechaza el MP4 de Chrome).
+RUN apk add --no-cache ffmpeg
 COPY package*.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=builder /app/dist ./dist

@@ -31,6 +31,8 @@ export interface MetaRequestOptions {
   json?: object;
   /** Body application/x-www-form-urlencoded (POST) — usado por los endpoints OAuth */
   form?: Record<string, string>;
+  /** Body multipart/form-data (POST), p. ej. subir un archivo a /{phone}/media */
+  multipart?: FormData;
   /** Omite el prefijo de versión (p.ej. /oauth/access_token de api.instagram.com) */
   unversioned?: boolean;
   /** Versión de Graph para esta petición (APIs más nuevas que la general). */
@@ -110,8 +112,11 @@ export class MetaGraphClient {
     const headers: Record<string, string> = {};
     if (opts.accessToken) headers.Authorization = `Bearer ${opts.accessToken}`;
 
-    let body: string | URLSearchParams | undefined;
-    if (opts.json) {
+    let body: string | URLSearchParams | FormData | undefined;
+    if (opts.multipart) {
+      // fetch pone el Content-Type con su boundary.
+      body = opts.multipart;
+    } else if (opts.json) {
       headers['Content-Type'] = 'application/json';
       body = JSON.stringify(opts.json);
     } else if (opts.form) {

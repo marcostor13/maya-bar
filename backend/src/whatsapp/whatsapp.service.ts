@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { MetaGraphClient, MetaApiError } from '../shared/meta-graph.client';
+import { toOggOpus } from './voice-note.transcoder';
 
 export interface WaConfig {
   provider: string;
@@ -349,16 +350,55 @@ export class WhatsAppService {
     });
   }
 
+  /**
+   * Las notas de voz del navegador (MP4/WebM) se convierten a OGG/Opus y se
+   * suben a Meta antes de enviarlas: Meta rechaza el MP4 fragmentado que graba
+   * Chrome (#131053). Si la conversión falla, se intenta con el enlace original.
+   */
   private async sendCloudApiAudio(
     to: string,
     audioUrl: string,
     config: WaConfig,
   ): Promise<string | undefined> {
+    let audio: { id: string } | { link: string } = { link: audioUrl };
+    if (!/\.(ogg|opus)(\?|$)/i.test(audioUrl)) {
+      try {
+        audio = { id: await this.uploadVoiceNote(audioUrl, config) };
+      } catch (err) {
+        this.logger.warn(
+          `No se pudo convertir la nota de voz a OGG, se envía el enlace original: ${this.errorMessage(err)}`,
+        );
+      }
+    }
     return this.postCloudApiMessage(config, 'CloudAPI audio', {
       to,
       type: 'audio',
-      audio: { link: audioUrl },
+      audio,
     });
+  }
+
+  /** Descarga el audio, lo pasa a OGG/Opus y lo sube a /{phone}/media. */
+  private async uploadVoiceNote(
+    audioUrl: string,
+    config: WaConfig,
+  ): Promise<string> {
+    const res = await fetch(audioUrl);
+    if (!res.ok) throw new Error(`descarga ${res.status}`);
+    const ogg = await toOggOpus(Buffer.from(await res.arrayBuffer()));
+    const form = new FormData();
+    form.append('messaging_product', 'whatsapp');
+    form.append('type', 'audio/ogg');
+    form.append(
+      'file',
+      new Blob([new Uint8Array(ogg)], { type: 'audio/ogg' }),
+      'nota-de-voz.ogg',
+    );
+    const data = await this.graph.post<{ id?: string }>(
+      `/${config.waPhoneNumberId}/media`,
+      { accessToken: config.waAccessToken, multipart: form },
+    );
+    if (!data.id) throw new Error('Meta no devolvió el id del audio');
+    return data.id;
   }
 
   private async sendCloudApiDocument(

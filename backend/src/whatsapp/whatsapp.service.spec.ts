@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { WhatsAppService, WaConfig } from './whatsapp.service';
 import { MetaGraphClient, MetaApiError } from '../shared/meta-graph.client';
+import * as transcoder from './voice-note.transcoder';
 
 /** Cubre los envíos de Cloud API (graph.facebook.com) vía MetaGraphClient. */
 describe('WhatsAppService (Cloud API)', () => {
@@ -180,6 +181,71 @@ describe('WhatsAppService (Cloud API)', () => {
         .json;
       expect(payload.type).toBe('audio');
       expect(payload.audio).toEqual({ link: 'https://x/nota.ogg' });
+    });
+
+    describe('nota de voz que no es OGG', () => {
+      const realFetch = global.fetch;
+      afterEach(() => {
+        global.fetch = realFetch;
+        jest.restoreAllMocks();
+      });
+
+      it('la convierte a OGG, la sube a /media y envía por id', async () => {
+        global.fetch = jest.fn().mockResolvedValue({
+          ok: true,
+          arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
+        });
+        jest
+          .spyOn(transcoder, 'toOggOpus')
+          .mockResolvedValue(Buffer.from('OggS'));
+        graph.post
+          .mockResolvedValueOnce({ id: 'media-1' })
+          .mockResolvedValueOnce({ messages: [{ id: 'wamid.a' }] });
+
+        const id = await service.sendMessage(
+          '51999888777',
+          '',
+          config,
+          'https://x/nota.m4a',
+          'audio',
+        );
+
+        expect(transcoder.toOggOpus).toHaveBeenCalled();
+        const [path, opts] = graph.post.mock.calls[0] as [
+          string,
+          { multipart: FormData },
+        ];
+        expect(path).toBe('/phone1/media');
+        expect(opts.multipart.get('type')).toBe('audio/ogg');
+        const payload = (graph.post.mock.calls[1] as [string, { json: any }])[1]
+          .json;
+        expect(payload.audio).toEqual({ id: 'media-1' });
+        expect(id).toBe('wamid.a');
+      });
+
+      it('si la conversión falla, envía el enlace original', async () => {
+        global.fetch = jest.fn().mockResolvedValue({
+          ok: true,
+          arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
+        });
+        jest
+          .spyOn(transcoder, 'toOggOpus')
+          .mockRejectedValue(new Error('spawn ffmpeg ENOENT'));
+        graph.post.mockResolvedValue({});
+
+        await service.sendMessage(
+          '51999888777',
+          '',
+          config,
+          'https://x/nota.m4a',
+          'audio',
+        );
+
+        expect(graph.post).toHaveBeenCalledTimes(1);
+        const payload = (graph.post.mock.calls[0] as [string, { json: any }])[1]
+          .json;
+        expect(payload.audio).toEqual({ link: 'https://x/nota.m4a' });
+      });
     });
 
     it('envía documento con filename derivado de la URL', async () => {
