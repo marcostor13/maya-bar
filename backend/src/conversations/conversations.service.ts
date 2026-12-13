@@ -119,6 +119,10 @@ const UNREADABLE_FIRST_REPLY =
   'Hola, no me llegó bien tu mensaje. ¿Me lo escribes de nuevo, por favor?';
 /** La recuperación solo toca esperas vencidas hace más de esto. */
 const AGENT_RECOVERY_GRACE_MS = 10_000;
+/** Ventana de atención de WhatsApp (24 h), con margen para que el envío entre. */
+const CUSTOMER_WINDOW_MS = 23.5 * 60 * 60_000;
+/** Mensajes del cliente sin respuesta que se le pasan al agente al ponerse al día. */
+const CATCH_UP_MAX_MESSAGES = 10;
 const DEFAULT_PAGE_SIZE = 50;
 /** Tope de etiquetas por contacto: la ficha deja de ser legible más allá. */
 const MAX_TAGS = 12;
@@ -2834,6 +2838,93 @@ export class ConversationsService {
     );
     this.gateway.emitConversation(String(conv.tenantId), conv);
     return true;
+  }
+
+  /**
+   * Pone al día al agente: responde las conversaciones en automático cuyo
+   * último mensaje es del cliente y sigue dentro de la ventana de 24 h (fuera
+   * de ella WhatsApp no deja escribir sin plantilla). Sirve tras una caída del
+   * proveedor de IA: los pendientes de más de 15 min ya no se responden solos.
+   * Devuelve cuántas quedan en cola y las responde en segundo plano, de a una.
+   */
+  async agentCatchUp(tenantId: string): Promise<{ queued: number }> {
+    const since = new Date(Date.now() - CUSTOMER_WINDOW_MS);
+    const convs = await this.convModel
+      .find({
+        tenantId: new Types.ObjectId(tenantId),
+        autoReply: true,
+        status: { $ne: 'closed' },
+        blocked: { $ne: true },
+        lastMessageAt: { $gte: since },
+      })
+      .sort({ lastMessageAt: 1 })
+      .exec();
+    const work: { conv: Conversation; pending: Message[] }[] = [];
+    for (const conv of convs) {
+      const recent = await this.msgModel
+        .find({ conversationId: conv._id, author: { $ne: 'system' } })
+        .sort({ _id: -1 })
+        .limit(CATCH_UP_MAX_MESSAGES)
+        .exec();
+      const pending: Message[] = [];
+      for (const m of recent) {
+        if (m.direction !== 'in') break;
+        pending.unshift(m);
+      }
+      if (!pending.length || pending[pending.length - 1].at < since) continue;
+      if (!pending.some((m) => this.toAiContent(m).trim())) continue;
+      work.push({ conv, pending });
+    }
+    this.logger.log(
+      `Agente al día (empresa ${tenantId}): ${work.length} conversaciones por responder`,
+    );
+    void this.runCatchUp(work);
+    return { queued: work.length };
+  }
+
+  private async runCatchUp(work: { conv: Conversation; pending: Message[] }[]) {
+    let ok = 0;
+    for (const { conv, pending } of work) {
+      const id = String(conv._id);
+      const now = new Date();
+      // Mismo candado que el flujo normal: si el agente ya está respondiendo
+      // esta conversación (llegó un mensaje nuevo), se salta.
+      const claimed = await this.convModel
+        .findOneAndUpdate(
+          {
+            _id: conv._id,
+            $or: [
+              { agentLockUntil: { $exists: false } },
+              { agentLockUntil: null },
+              { agentLockUntil: { $lt: now } },
+            ],
+          },
+          { $set: { agentLockUntil: new Date(now.getTime() + AGENT_LOCK_MS) } },
+          { new: true },
+        )
+        .exec();
+      if (!claimed) continue;
+      try {
+        if (
+          claimed.autoReply &&
+          claimed.status !== 'closed' &&
+          !claimed.blocked &&
+          !(await this.isSuppressedContact(claimed))
+        ) {
+          await this.runAgent(claimed, pending, () => this.resolveAgentFor(id));
+          ok++;
+        }
+      } catch (err) {
+        this.logger.error(`Agente al día: falló ${id}: ${String(err)}`);
+      } finally {
+        await this.convModel
+          .updateOne({ _id: conv._id }, { $unset: { agentLockUntil: 1 } })
+          .exec();
+      }
+    }
+    this.logger.log(
+      `Agente al día: ${ok} de ${work.length} conversaciones procesadas`,
+    );
   }
 
   /** Genera y envía la respuesta del agente publicado para esta cuenta. */

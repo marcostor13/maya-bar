@@ -18,7 +18,12 @@ import {
 import { Types } from 'mongoose';
 import { ModuleGuard, RouteAction } from '../roles/module.guard';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { assertRole, CRM_ROLES, type AuthReq } from '../auth/permissions';
+import {
+  assertRole,
+  CRM_ROLES,
+  LEAD_SUPERVISOR_ROLES,
+  type AuthReq,
+} from '../auth/permissions';
 import { ConversationsService } from './conversations.service';
 import {
   SendMessageDto,
@@ -603,6 +608,21 @@ export class ConversationsController {
       { userId: req.user.userId, role: req.user.role },
       dto.userId,
     );
+  }
+
+  /**
+   * El agente responde los chats que quedaron sin respuesta (dentro de 24 h).
+   * El superadmin indica la empresa en `tenantId`.
+   */
+  @Audit({ action: 'conversations.agent_catch_up', resource: 'conversation' })
+  @Post('agent/catch-up')
+  agentCatchUp(@Body() dto: { tenantId?: string }, @Request() req: AuthReq) {
+    assertRole(req.user.role, LEAD_SUPERVISOR_ROLES);
+    const tenantId =
+      req.user.role === 'SUPERADMIN' ? dto?.tenantId : req.user.tenantId;
+    if (!tenantId || !Types.ObjectId.isValid(tenantId))
+      throw new BadRequestException('Falta la empresa');
+    return this.service.agentCatchUp(tenantId);
   }
 
   /** Enciende/apaga la respuesta automática del agente en esta conversación. */

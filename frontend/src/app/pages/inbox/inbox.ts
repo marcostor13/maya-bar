@@ -286,6 +286,11 @@ const EMOJIS = [
                     <button type="button" role="menuitem" (click)="openBlocked()">
                       <lucide-icon [img]="ShieldBan" [size]="16" [strokeWidth]="2.2"></lucide-icon> Contactos bloqueados
                     </button>
+                    @if (isSupervisor()) {
+                      <button type="button" role="menuitem" (click)="agentCatchUp()">
+                        <lucide-icon [img]="Bot" [size]="16" [strokeWidth]="2.2"></lucide-icon> Responder pendientes con el agente
+                      </button>
+                    }
                   </div>
                 }
               </div>
@@ -3547,6 +3552,23 @@ export class InboxComponent implements OnInit, OnDestroy {
   openBlocked() {
     this.listMenu.set(false);
     this.blockedOpen.set(true);
+  }
+
+  isSupervisor = computed(() => ['SUPERADMIN', 'TENANT_ADMIN', 'MANAGER'].includes(this.auth.currentUser()?.role ?? ''));
+
+  /** El agente responde los chats que quedaron sin respuesta en las últimas 24 h. */
+  async agentCatchUp() {
+    this.listMenu.set(false);
+    const ok = await this.confirmSvc.confirm({
+      title: 'Responder pendientes',
+      message: 'El agente IA responderá ahora los chats en automático cuyo último mensaje es del cliente (de las últimas 24 h). Los mensajes salen a los clientes.',
+      confirmText: 'Responder',
+    });
+    if (!ok) return;
+    this.http.post<{ queued: number }>(`${API}/conversations/agent/catch-up`, {}).subscribe({
+      next: r => this.toast.success(r.queued ? `El agente está respondiendo ${r.queued} conversaciones` : 'No hay conversaciones pendientes de respuesta'),
+      error: err => this.toast.error(err.error?.message || 'No se pudo poner al día al agente'),
+    });
   }
 
   private loadPermissions() {
