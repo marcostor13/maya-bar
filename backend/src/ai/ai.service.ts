@@ -2,9 +2,13 @@ import {
   Injectable,
   Inject,
   BadRequestException,
+  Logger,
   Optional,
 } from '@nestjs/common';
-import { AiCreditsService } from '../billing/ai-credits.service';
+import {
+  AiCreditsException,
+  AiCreditsService,
+} from '../billing/ai-credits.service';
 import type { AiAction } from '../billing/usage-ledger.schema';
 import { ConfigService } from '@nestjs/config';
 import { getModelToken } from '@nestjs/mongoose';
@@ -75,8 +79,31 @@ const ERROR_LABEL: Record<string, string> = {
   gemini: 'Gemini',
 };
 
+/** Orden del proveedor "auto" (el mismo de `resolveProvider`). */
+const AUTO_ORDER = ['deepseek', 'claude', 'openai', 'gemini'] as const;
+
+const errText = (err: unknown) =>
+  err instanceof Error ? err.message : String(err);
+
+/**
+ * Fallo de la cuenta del proveedor (saldo, cuota, key, sobrecarga), no del
+ * pedido: otro proveedor sí puede responder. Los créditos de la empresa
+ * (AiCreditsException) no cuentan: se le acabaron a ella, no al proveedor.
+ */
+function isAccountError(err: unknown): boolean {
+  if (err instanceof AiCreditsException) return false;
+  const msg = errText(err);
+  return (
+    / API error: /.test(msg) &&
+    /insufficient|balance|quota|billing|credential|authenticat|unauthori|invalid[^"]{0,20}(api[ _-]?)?key|permission|rate[ _-]?limit|overloaded/i.test(
+      msg,
+    )
+  );
+}
+
 @Injectable()
 export class AiService {
+  private readonly logger = new Logger(AiService.name);
   private deepseekKey: string;
   private claudeKey: string;
   private openaiKey: string;
@@ -319,14 +346,24 @@ export class AiService {
       source = 'platform';
     } else {
       const keys = this.resolveKeys(options.apiKeys);
-      const resolved =
-        options.prefer && keys[options.prefer]
-          ? options.prefer
-          : this.resolveProvider(provider, keys);
+      const preferred = !!options.prefer && !!keys[options.prefer];
+      const resolved = preferred
+        ? options.prefer!
+        : this.resolveProvider(provider, keys);
       req = { ...base, provider: resolved, apiKey: keys[resolved], model };
       // Con la key propia de la empresa no se descuentan créditos (HU43).
       source = options.apiKeys?.[resolved]?.trim() ? 'byok' : 'credits';
+      if (provider === 'auto' && !preferred)
+        return this.chatAuto(base, model, keys, options);
     }
+    return this.runChat(req, source, options);
+  }
+
+  private runChat(
+    req: ChatReq,
+    source: KeySource,
+    options: AiOptions,
+  ): Promise<string> {
     const { tools, runTool } = options;
     if (tools?.length && runTool)
       return this.metered(
@@ -343,6 +380,49 @@ export class AiService {
       (r) => this.chatProvider.chat(r),
       options.onUsage,
     );
+  }
+
+  /**
+   * Proveedor "auto": prueba los proveedores con key en orden y, si uno falla
+   * por la cuenta (sin saldo, cuota agotada o key inválida), pasa al
+   * siguiente. Antes se quedaba en el primero: con DeepSeek sin saldo todos
+   * los agentes en "auto" dejaron de responder (dic-2026).
+   */
+  private async chatAuto(
+    base: Omit<ChatReq, 'provider' | 'apiKey' | 'model'>,
+    model: string | undefined,
+    keys: Required<AiApiKeys>,
+    options: AiOptions,
+  ): Promise<string> {
+    const order = AUTO_ORDER.filter((p) => keys[p]);
+    if (!order.length) this.resolveProvider('auto', keys);
+    let lastErr: unknown;
+    for (const p of order) {
+      const source: KeySource = options.apiKeys?.[p]?.trim()
+        ? 'byok'
+        : 'credits';
+      try {
+        // El modelo pedido vale para el primero; al cambiar de proveedor,
+        // cada uno usa el suyo por defecto.
+        return await this.runChat(
+          {
+            ...base,
+            provider: p,
+            apiKey: keys[p],
+            model: p === order[0] ? model : undefined,
+          },
+          source,
+          options,
+        );
+      } catch (err) {
+        if (!isAccountError(err)) throw err;
+        lastErr = err;
+        this.logger.warn(
+          `IA "auto": ${p} no disponible (${errText(err).slice(0, 160)}); se prueba el siguiente proveedor`,
+        );
+      }
+    }
+    throw lastErr;
   }
 
   /** Modelos que la API key del tenant puede usar hoy en ese proveedor. */

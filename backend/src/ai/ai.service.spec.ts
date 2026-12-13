@@ -173,6 +173,58 @@ describe('AiService', () => {
       );
     });
 
+    it('auto: si DeepSeek no tiene saldo, responde con Claude', async () => {
+      mockProvider.chat
+        .mockRejectedValueOnce(
+          new BadRequestException(
+            'deepseek API error: {"error":{"message":"Insufficient Balance"}}',
+          ),
+        )
+        .mockResolvedValueOnce('desde claude');
+      const service = await makeService({
+        DEEPSEEK_API_KEY: 'dk',
+        CLAUDE_API_KEY: 'ck',
+      });
+
+      await expect(service.chatMessages(messages)).resolves.toBe(
+        'desde claude',
+      );
+      expect(mockProvider.chat.mock.calls.map((c) => c[0].provider)).toEqual([
+        'deepseek',
+        'claude',
+      ]);
+    });
+
+    it('auto: un error que no es de la cuenta no cambia de proveedor', async () => {
+      mockProvider.chat.mockRejectedValueOnce(
+        new BadRequestException('deepseek API error: context too long'),
+      );
+      const service = await makeService({
+        DEEPSEEK_API_KEY: 'dk',
+        CLAUDE_API_KEY: 'ck',
+      });
+
+      await expect(service.chatMessages(messages)).rejects.toThrow(
+        'context too long',
+      );
+      expect(mockProvider.chat).toHaveBeenCalledTimes(1);
+    });
+
+    it('con proveedor fijo no cambia de proveedor', async () => {
+      mockProvider.chat.mockRejectedValueOnce(
+        new BadRequestException('deepseek API error: Insufficient Balance'),
+      );
+      const service = await makeService({
+        DEEPSEEK_API_KEY: 'dk',
+        CLAUDE_API_KEY: 'ck',
+      });
+
+      await expect(
+        service.chatMessages(messages, { provider: 'deepseek' }),
+      ).rejects.toThrow('Insufficient Balance');
+      expect(mockProvider.chat).toHaveBeenCalledTimes(1);
+    });
+
     it('propagates provider errors', async () => {
       mockProvider.chat.mockRejectedValue(
         new BadRequestException('openai API error: boom'),
