@@ -1302,6 +1302,9 @@ export class AiAgentsComponent implements OnInit {
           this.form = { ...this.form, _id: a._id };
           this.loadFiles(a._id);
         }
+        // El editor sigue abierto: lo guardado pasa a ser la referencia para
+        // `dirty`, o volver avisaría de cambios sin guardar que ya se guardaron.
+        this.formSnapshot = snapshotOf(this.form);
         this.load();
       },
       error: (err) => { this.toast.error(err?.error?.message || 'Error al guardar'); this.saving.set(false); },
