@@ -121,12 +121,17 @@ describe('MetaTrackingService (HU84)', () => {
       t.accept();
       expect(gaScripts()).toBe(1);
       const events = () => (w.dataLayer ?? []).map((a) => Array.from(a).slice(0, 2));
-      expect(events()).toEqual(expect.arrayContaining([['config', 'G-TEST'], ['event', 'page_view']]));
+      const views = () => events().filter((e) => e[1] === 'page_view').length;
+      // La primera vista la manda la propia etiqueta al hacer `config`.
+      expect(events()).toContainEqual(['config', 'G-TEST']);
+      expect(views()).toBe(0);
       expect(w['ga-disable-G-TEST']).toBe(false);
       t.onPage('/dashboard');
       expect(w['ga-disable-G-TEST']).toBe(true);
-      expect(events().filter((e) => e[1] === 'page_view').length).toBe(1);
+      expect(views()).toBe(0);
       t.onPage('/recursos');
+      expect(w['ga-disable-G-TEST']).toBe(false);
+      expect(views()).toBe(1);
       t.reject();
       expect(w['ga-disable-G-TEST']).toBe(true);
     } finally {

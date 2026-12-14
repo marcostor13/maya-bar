@@ -113,13 +113,15 @@ export class MetaTrackingService {
     this.syncGa();
     if (!this.active) return;
     this.ensurePixel();
+    // Al cargarse, la etiqueta de Google manda ella misma la primera vista.
+    const gaFirst = !this.gaLoaded;
     this.ensureGa();
     // Saltar a una sección de la misma página (`/#precios`) no es otra visita.
     const page = url.split('#')[0];
     if (page !== this.trackedPage) {
       this.trackedPage = page;
       this.fbq('track', 'PageView');
-      this.gtag('event', 'page_view', { page_location: this.doc.location?.href, page_title: this.doc.title });
+      if (!gaFirst) this.gtag('event', 'page_view', { page_location: this.doc.location?.href, page_title: this.doc.title });
     }
     this.watchPricing();
   }
@@ -318,8 +320,9 @@ export class MetaTrackingService {
     s.src = `https://www.googletagmanager.com/gtag/js?id=${this.gaId}`;
     this.doc.head.appendChild(s);
     w.gtag('js', new Date());
-    // Los page_view los manda onPage(): la SPA cambia de ruta sin recargar.
-    w.gtag('config', this.gaId, { send_page_view: false });
+    // `config` manda la primera vista (ignora `send_page_view: false`); las
+    // siguientes las manda onPage(), porque la SPA cambia de ruta sin recargar.
+    w.gtag('config', this.gaId);
   }
 
   private gtag(...args: unknown[]): void {
