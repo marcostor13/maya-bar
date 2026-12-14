@@ -62,7 +62,7 @@ const LEGAL_PATHS: Record<LegalDocKey, string> = {
         <a routerLink="/privacidad">Política de privacidad</a>
         <a routerLink="/terminos">Términos del servicio</a>
         <a routerLink="/eliminacion-datos">Eliminación de datos</a>
-        @if (tracking.pixelId) {
+        @if (tracking.pixelId || tracking.gaId) {
           <button type="button" class="lg-link" (click)="tracking.reopen()">Preferencias de cookies</button>
         }
       </nav>

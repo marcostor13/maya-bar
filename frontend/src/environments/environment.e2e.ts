@@ -13,4 +13,6 @@ export const environment = {
   turnstileSiteKey: '',
   /** Píxel de Meta de la publicidad propia (HU84). Vacío = sin medición ni aviso de cookies. */
   metaPixelId: '',
+  /** ID de medición de Google Analytics 4. Vacío = sin GA4. */
+  ga4MeasurementId: '',
 };

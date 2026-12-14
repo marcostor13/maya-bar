@@ -107,6 +107,34 @@ describe('MetaTrackingService (HU84)', () => {
     expect(q).toContainEqual(['track', 'CompleteRegistration', { content_name: 'Registro' }, { eventID: 'reg_abc' }]);
   });
 
+  it('GA4: solo carga gtag tras aceptar, manda page_view y se apaga en rutas privadas', () => {
+    type GW = Window & { dataLayer?: ArrayLike<unknown>[] } & Record<string, unknown>;
+    const w = window as unknown as GW;
+    const gaScripts = () => document.querySelectorAll('script[src*="gtag/js?id=G-TEST"]').length;
+    delete w.dataLayer;
+    (environment as { ga4MeasurementId: string }).ga4MeasurementId = 'G-TEST';
+    try {
+      const t = make('');
+      t.onPage('/');
+      expect(t.bannerVisible()).toBe(true);
+      expect(gaScripts()).toBe(0);
+      t.accept();
+      expect(gaScripts()).toBe(1);
+      const events = () => (w.dataLayer ?? []).map((a) => Array.from(a).slice(0, 2));
+      expect(events()).toEqual(expect.arrayContaining([['config', 'G-TEST'], ['event', 'page_view']]));
+      expect(w['ga-disable-G-TEST']).toBe(false);
+      t.onPage('/dashboard');
+      expect(w['ga-disable-G-TEST']).toBe(true);
+      expect(events().filter((e) => e[1] === 'page_view').length).toBe(1);
+      t.onPage('/recursos');
+      t.reject();
+      expect(w['ga-disable-G-TEST']).toBe(true);
+    } finally {
+      (environment as { ga4MeasurementId: string }).ga4MeasurementId = '';
+      document.querySelectorAll('script[src*="gtag/js"]').forEach((s) => s.remove());
+    }
+  });
+
   it('atribución de primer toque: guarda UTM y fbclid; una campaña posterior no la pisa', () => {
     const t = make();
     t.captureAttribution('?utm_source=facebook&utm_campaign=ctwa&fbclid=XYZ', '/industrias/clinicas', '', 1000);

@@ -69,6 +69,9 @@ export class MetaTrackingService {
   private doc = inject(DOCUMENT);
   private browser = isPlatformBrowser(inject(PLATFORM_ID));
   readonly pixelId = environment.metaPixelId ?? '';
+  /** Google Analytics 4: mismas páginas y mismo consentimiento que el píxel. */
+  readonly gaId = environment.ga4MeasurementId ?? '';
+  private gaLoaded = false;
 
   readonly consent = signal<ConsentChoice | null>(null);
   readonly bannerVisible = signal(false);
@@ -96,7 +99,7 @@ export class MetaTrackingService {
 
   /** La página actual es del sitio público de Maya CRM y hay píxel configurado. */
   private eligible(url = this.currentUrl): boolean {
-    return !!this.pixelId && isPlatformHost(currentHost()) && isTrackedPath(url);
+    return (!!this.pixelId || !!this.gaId) && isPlatformHost(currentHost()) && isTrackedPath(url);
   }
 
   private get active(): boolean {
@@ -107,13 +110,16 @@ export class MetaTrackingService {
     this.currentUrl = url;
     this.pricingObserver?.disconnect();
     this.bannerVisible.set(this.eligible(url) && this.consent() === null);
+    this.syncGa();
     if (!this.active) return;
     this.ensurePixel();
+    this.ensureGa();
     // Saltar a una sección de la misma página (`/#precios`) no es otra visita.
     const page = url.split('#')[0];
     if (page !== this.trackedPage) {
       this.trackedPage = page;
       this.fbq('track', 'PageView');
+      this.gtag('event', 'page_view', { page_location: this.doc.location?.href, page_title: this.doc.title });
     }
     this.watchPricing();
   }
@@ -140,10 +146,16 @@ export class MetaTrackingService {
   /** Si el píxel ya estaba cargado, deja de enviar nada hasta un nuevo "Aceptar". */
   private revoke(): void {
     if (this.pixelLoaded) this.fbq('consent', 'revoke');
+    this.syncGa();
   }
 
   trackRegistration(eventId?: string): void {
-    if (!eventId || this.consent() !== 'all' || !this.pixelId || !isPlatformHost(currentHost())) return;
+    if (this.consent() !== 'all' || !isPlatformHost(currentHost())) return;
+    if (this.gaId && this.active) {
+      this.ensureGa();
+      this.gtag('event', 'sign_up', { method: 'email' });
+    }
+    if (!eventId || !this.pixelId) return;
     this.ensurePixel();
     this.fbq('track', 'CompleteRegistration', { content_name: 'Registro' }, { eventID: eventId });
   }
@@ -204,7 +216,9 @@ export class MetaTrackingService {
 
   private onClick(ev: Event): void {
     const a = (ev.target as Element | null)?.closest?.('a[href*="wa.me/"]');
-    if (a && this.active) this.fbq('track', 'Contact', { content_name: 'WhatsApp' });
+    if (!a || !this.active) return;
+    this.fbq('track', 'Contact', { content_name: 'WhatsApp' });
+    this.gtag('event', 'generate_lead', { method: 'whatsapp' });
   }
 
   private watchPricing(): void {
@@ -217,6 +231,7 @@ export class MetaTrackingService {
         this.pricingSeen = true;
         this.pricingObserver?.disconnect();
         this.fbq('track', 'ViewContent', { content_name: 'Precios', content_category: 'planes' });
+        this.gtag('event', 'view_pricing');
       }, { threshold: 0.25 });
       this.pricingObserver.observe(el);
     }, 0);
@@ -244,7 +259,7 @@ export class MetaTrackingService {
 
   /** Código base del píxel de Meta, cargado solo tras el consentimiento. */
   private ensurePixel(): void {
-    if (this.pixelLoaded) return;
+    if (this.pixelLoaded || !this.pixelId) return;
     this.pixelLoaded = true;
     const w = this.doc.defaultView as (Window & { fbq?: Fbq; _fbq?: Fbq }) | null;
     if (!w) return;
@@ -274,5 +289,40 @@ export class MetaTrackingService {
 
   private fbq(...args: unknown[]): void {
     (this.doc.defaultView as (Window & { fbq?: Fbq }) | null)?.fbq?.(...args);
+  }
+
+  private get gaWindow(): (Window & { dataLayer?: unknown[]; gtag?: (...a: unknown[]) => void } & Record<string, unknown>) | null {
+    return this.doc.defaultView as never;
+  }
+
+  /**
+   * Interruptor oficial de GA4 (`ga-disable-<ID>`): fuera de las páginas
+   * públicas o sin consentimiento no sale ningún evento, tampoco los
+   * automáticos de la medición mejorada.
+   */
+  private syncGa(): void {
+    const w = this.gaWindow;
+    if (w && this.gaId) w[`ga-disable-${this.gaId}`] = !this.active;
+  }
+
+  /** Etiqueta de Google (gtag.js), cargada solo tras el consentimiento. */
+  private ensureGa(): void {
+    const w = this.gaWindow;
+    if (this.gaLoaded || !this.gaId || !w) return;
+    this.gaLoaded = true;
+    w.dataLayer = w.dataLayer ?? [];
+    // gtag.js solo entiende el objeto `arguments`, no un array.
+    w.gtag = function () { w.dataLayer!.push(arguments); }; // eslint-disable-line prefer-rest-params
+    const s = this.doc.createElement('script');
+    s.async = true;
+    s.src = `https://www.googletagmanager.com/gtag/js?id=${this.gaId}`;
+    this.doc.head.appendChild(s);
+    w.gtag('js', new Date());
+    // Los page_view los manda onPage(): la SPA cambia de ruta sin recargar.
+    w.gtag('config', this.gaId, { send_page_view: false });
+  }
+
+  private gtag(...args: unknown[]): void {
+    if (this.gaLoaded) this.gaWindow?.gtag?.(...args);
   }
 }

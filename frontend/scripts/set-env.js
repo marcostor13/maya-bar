@@ -14,6 +14,8 @@ const whatsappNumber = process.env.WHATSAPP_NUMBER || '51991172822';
 const turnstileSiteKey = process.env.TURNSTILE_SITE_KEY ?? '0x4AAAAAAFyRq2FkWFMu0uNq';
 // Píxel de Meta para la publicidad propia (HU84); público, va en el HTML. Vacío = sin píxel.
 const metaPixelId = process.env.META_PIXEL_ID ?? '1379074650817335';
+// ID de medición de GA4 (flujo "Maya CRM Web"); público, va en el HTML. Vacío = sin GA4.
+const ga4MeasurementId = process.env.GA4_MEASUREMENT_ID ?? 'G-ZPK7NNCWMM';
 
 const content = `export const environment = {
   production: true,
@@ -25,6 +27,8 @@ const content = `export const environment = {
   turnstileSiteKey: '${turnstileSiteKey}',
   /** Píxel de Meta (HU84): solo carga con consentimiento y en páginas públicas. */
   metaPixelId: '${metaPixelId}',
+  /** Google Analytics 4: mismas páginas y mismo consentimiento que el píxel. */
+  ga4MeasurementId: '${ga4MeasurementId}',
 };
 `;
 

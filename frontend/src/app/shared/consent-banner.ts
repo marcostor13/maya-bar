@@ -15,7 +15,7 @@ import { MetaTrackingService } from '../core/meta-tracking.service';
     @if (tracking.bannerVisible()) {
       <section class="consent" role="region" aria-live="polite" aria-label="Preferencias de cookies">
         <p>
-          Usamos cookies propias y de Meta para medir nuestros anuncios y saber qué funciona.
+          Usamos cookies propias, de Google y de Meta para medir las visitas y nuestros anuncios.
           Puedes aceptarlas o quedarte solo con las necesarias.
           <a routerLink="/privacidad">Más información</a>
         </p>
