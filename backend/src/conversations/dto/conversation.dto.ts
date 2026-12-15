@@ -244,6 +244,23 @@ export class SendToPipelineDto {
   priority?: string;
 }
 
+/** Venta cerrada desde el chat (HU110): el monto es obligatorio. */
+export class MarkSaleDto {
+  @IsNumber({}, { message: 'El monto debe ser un número' })
+  @Min(0.01, { message: 'El monto de la venta debe ser mayor que 0' })
+  value: number;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Z]{3}$/, { message: 'Moneda inválida (ej. PEN, USD)' })
+  currency?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  title?: string;
+}
+
 /** Alta/baja del contacto del chat en la lista de no contactar. */
 export class DoNotContactDto {
   @IsBoolean()

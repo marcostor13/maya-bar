@@ -8,6 +8,7 @@ import { ToastService } from '../../shared/toast';
 import { ConfirmService } from '../../shared/confirm';
 import { FormPageComponent, snapshotOf } from '../../shared/form-page';
 import { ReportViewComponent, type ReportChart, type ReportResult } from './report-view';
+import { AdsResultsComponent } from './ads-results';
 
 type Source = 'leads' | 'customers' | 'conversations' | 'campaigns' | 'registrations';
 interface Allowed { metrics: string[]; groups: string[]; dates: string[] }
@@ -41,7 +42,7 @@ const RANGES: [string, string][] = [
 @Component({
   selector: 'app-reports',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule, FormPageComponent, ReportViewComponent],
+  imports: [FormsModule, LucideAngularModule, FormPageComponent, ReportViewComponent, AdsResultsComponent],
   template: `
     <div class="page animate-fade-in">
       <div class="page-header">
@@ -53,6 +54,8 @@ const RANGES: [string, string][] = [
           <button class="btn btn-primary" (click)="openNew()"><lucide-icon [img]="Plus" [size]="16" /> Nuevo reporte</button>
         }
       </div>
+
+      <app-ads-results />
 
       @if (loading()) {
         <p class="muted">Cargando…</p>

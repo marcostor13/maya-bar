@@ -40,6 +40,7 @@ import {
   SendMessageDto,
   SaveContactDto,
   SendToPipelineDto,
+  MarkSaleDto,
 } from './dto/conversation.dto';
 import {
   WhatsAppService,
@@ -1515,6 +1516,54 @@ export class ConversationsService {
       conversationId: String(conv._id),
     });
     return { conversation: conv, customer, lead, created: true };
+  }
+
+  /**
+   * Marca el chat como venta (HU110): la oportunidad abierta del contacto —o
+   * una nueva enlazada al chat— queda ganada con el monto cobrado. Ganarla
+   * dispara la conversión `purchase` (HU109) si el chat vino de un anuncio.
+   */
+  async markSale(
+    id: string,
+    tenantId: string,
+    userId: string,
+    role: string,
+    dto: MarkSaleDto,
+  ): Promise<{
+    conversation: Conversation;
+    lead: Lead;
+    created: boolean;
+    attribution: { fromAd: boolean; metaEnabled: boolean };
+  }> {
+    // Antes de crear nada: sin etapa de ganado no hay venta que registrar.
+    await this.leads.wonStageKey(tenantId);
+    const { conversation, customer, lead, created } = await this.sendToPipeline(
+      id,
+      tenantId,
+      userId,
+      role,
+      {
+        title: dto.title,
+      },
+    );
+    const won = await this.leads.markWon(
+      String(lead._id),
+      tenantId,
+      userId,
+      role,
+      dto.value,
+      dto.currency,
+    );
+    const fromAd =
+      !!conversation.adReferral?.ctwaClid || !!customer.adReferral?.ctwaClid;
+    const metaEnabled =
+      (await this.conversions?.metaEnabled(tenantId)) ?? false;
+    return {
+      conversation,
+      lead: won,
+      created,
+      attribution: { fromAd, metaEnabled },
+    };
   }
 
   /** Contacto vinculado a la conversación y sus oportunidades abiertas. */

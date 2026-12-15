@@ -11,7 +11,7 @@ import {
   UserPlus, ContactRound, Target, MoreVertical, Tag, Ban as BanIcon,
   CheckCheck as ReadIcon, Reply, Sparkles, Mail, SquarePen, MessageCircle,
   CalendarPlus, ListChecks, ShieldBan, ShieldCheck, Users, UserCheck, UserMinus, Hand, Megaphone,
-  SquareCheck, WifiOff, Copy,
+  SquareCheck, WifiOff, Copy, CircleDollarSign,
 } from 'lucide-angular';
 import { AuthService } from '../../auth/auth.service';
 import { ToastService } from '../../shared/toast';
@@ -29,6 +29,7 @@ import { EmailComposeComponent } from './email-compose';
 import { InboxActionsComponent, type ActionKind } from './inbox-actions';
 import { InboxFiltersComponent } from './inbox-filters';
 import { BlockDialogComponent, type BlockDialogResult } from './block-dialog';
+import { SaleDialogComponent, type SaleDialogResult } from './sale-dialog';
 import { InboxTrashComponent } from './inbox-trash';
 import { highlightParts } from './search-highlight';
 import { mergeMessages } from './merge-messages';
@@ -231,7 +232,7 @@ const EMOJIS = [
   selector: 'app-inbox',
   standalone: true,
   imports: [LongPressDirective, FormsModule, RichText, LucideAngularModule, EmailComposeComponent, InboxActionsComponent, InboxFiltersComponent, ContactCareComponent,
-    BlockDialogComponent, InboxTrashComponent, InboxBlockedComponent, WaTemplatePickerComponent],
+    BlockDialogComponent, SaleDialogComponent, InboxTrashComponent, InboxBlockedComponent, WaTemplatePickerComponent],
   host: { '(document:paste)': 'onPaste($event)' },
   template: `
     <div class="inbox" [class.thread-open]="selectedId()">
@@ -1179,6 +1180,10 @@ const EMOJIS = [
                 </button>
               </div>
             }
+            <button class="btn btn-secondary cls-sale" [disabled]="savingClassify()" (click)="openSale()">
+              <lucide-icon [img]="CircleDollarSign" [size]="15" [strokeWidth]="2.5"></lucide-icon>
+              Marcar como venta
+            </button>
 
             <span class="cls-label">Comunicaciones</span>
             <label class="cls-block" [class.on]="blockedContact()">
@@ -1245,6 +1250,16 @@ const EMOJIS = [
       <div class="overlay" (click)="lightbox.set(null)">
         <img class="lightbox-img" [src]="url" alt="Imagen ampliada" (click)="$event.stopPropagation()" />
       </div>
+    }
+
+    <!-- ══ Venta desde el chat (HU110) ══ -->
+    @if (saleOpen() && selected(); as c) {
+      <app-sale-dialog
+        [name]="displayName(c)"
+        [initialCurrency]="openLead()?.currency"
+        [busy]="savingSale()"
+        (confirmed)="confirmSale($event)"
+        (cancelled)="closeSale()" />
     }
 
     <!-- ══ Asignación del chat ══ -->
@@ -1756,6 +1771,7 @@ const EMOJIS = [
     .cls-stage { display: flex; gap: 8px; align-items: center; }
     .cls-stage .select { flex: 1; min-width: 0; }
     .cls-stage .btn { flex-shrink: 0; gap: 6px; }
+    .cls-sale { gap: 6px; align-self: flex-start; margin-top: 8px; }
     .cls-lead {
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
       padding: 12px 14px; border-radius: var(--radius-md);
@@ -2396,6 +2412,7 @@ export class InboxComponent implements OnInit, OnDestroy {
   readonly UserPlus = UserPlus;
   readonly ContactRound = ContactRound;
   readonly Target = Target;
+  readonly CircleDollarSign = CircleDollarSign;
   readonly Phone = Phone;
   readonly MoreVertical = MoreVertical;
   readonly ShieldBan = ShieldBan;
@@ -2839,7 +2856,7 @@ export class InboxComponent implements OnInit, OnDestroy {
   knownTags = signal<string[]>([]);
   /** Selección en curso; no se guarda hasta pulsar "Guardar". */
   draftTags = signal<string[]>([]);
-  openLead = signal<{ _id: string; title: string; stage: string } | null>(null);
+  openLead = signal<{ _id: string; title: string; stage: string; currency?: string } | null>(null);
   newTag = '';
   pipelineStage = '';
   /** Etapas del embudo del tenant (las edita Seguimiento); se piden al abrir. */
@@ -2975,6 +2992,43 @@ export class InboxComponent implements OnInit, OnDestroy {
       error: err => {
         this.savingClassify.set(false);
         this.toast.error(err.error?.message || 'No se pudo enviar a seguimiento');
+      },
+    });
+  }
+
+  // ── Venta desde el chat (HU110) ──
+  saleOpen = signal(false);
+  savingSale = signal(false);
+
+  openSale() { this.saleOpen.set(true); }
+
+  closeSale() { this.saleOpen.set(false); }
+
+  confirmSale({ value, currency }: SaleDialogResult) {
+    const conv = this.selected();
+    if (!conv || this.savingSale()) return;
+    this.savingSale.set(true);
+    this.http.post<{
+      conversation: Conv;
+      lead: { _id: string; title: string; stage: string };
+      attribution: { fromAd: boolean; metaEnabled: boolean };
+    }>(`${API}/conversations/${conv._id}/sale`, { value, currency }).subscribe({
+      next: res => {
+        this.savingSale.set(false);
+        this.saleOpen.set(false);
+        // Ganada: ya no hay oportunidad abierta para este chat.
+        this.openLead.set(null);
+        this.upsertConv({ ...conv, ...res.conversation });
+        const { fromAd, metaEnabled } = res.attribution;
+        this.toast.success(
+          fromAd && metaEnabled ? 'Venta registrada. Meta Ads recibirá la compra de este anuncio.'
+          : fromAd ? 'Venta registrada. Activa «Enviar conversiones a Meta Ads» en Configuración → WhatsApp para que Meta la reciba.'
+          : 'Venta registrada. Este chat no vino de un anuncio.',
+        );
+      },
+      error: err => {
+        this.savingSale.set(false);
+        this.toast.error(err.error?.message || 'No se pudo registrar la venta');
       },
     });
   }

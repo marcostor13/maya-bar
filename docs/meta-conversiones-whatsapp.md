@@ -45,6 +45,50 @@ que pide reconectar: es lo esperado.
 
 No hace falta conectar la cuenta publicitaria ni pegar ningún id.
 
+## 2b. Registrar las ventas (HU110)
+
+Meta solo aprende de las ventas que Maya conoce. Cuando cierres una venta por chat, en la
+Bandeja abre **Clasificar → Marcar como venta** y escribe el monto cobrado. La oportunidad
+del cliente queda en **Ganado** con ese monto (se crea si no existía) y, si el chat vino de
+un anuncio, Meta recibe la compra. El aviso al guardar dice si la venta irá a Meta.
+
+## 2c. Ventas del checkout de Maya CRM (HU111, solo la plataforma)
+
+Las compras pagadas en el checkout de mayacrm.site se reportan como compra en la empresa
+que atiende los anuncios de Maya CRM, buscando el chat del anuncio por el teléfono del
+comprador. Para activarlo, en Coolify (backend) añade:
+
+```
+PLATFORM_SALES_TENANT_ID=6a99b637fa54dd576e1b0c41
+```
+
+(el id de la empresa IGNIA, admin@ignia.site) y vuelve a desplegar. Sin la variable no se
+reporta nada. Las renovaciones, subidas de plan y add-ons no se reportan: no son clientes
+nuevos de un anuncio. Si el cliente pagó con otro número distinto del chat, márcalo a mano
+con "Marcar como venta".
+
+## 2d. Público de compradores (HU113)
+
+La API de conversiones solo acepta ventas de los últimos 7 días que salieron de un anuncio.
+Para que Meta conozca a **todos** tus compradores, en **Configuración → WhatsApp** activa
+**Público de compradores en Meta Ads** en el número conectado y elige la cuenta
+publicitaria. Maya crea el público «Compradores — Maya CRM» y sube los teléfonos de los
+contactos con una oportunidad ganada. Solo sube el hash SHA-256 del número, nunca el número,
+el nombre ni el correo. Se vuelve a subir cada día a las 4:30 (hora de Lima) y con
+**Sincronizar ahora**.
+
+En el Administrador de anuncios úsalo para:
+
+- crear un **público similar** (1–3 %) y usarlo en campañas de captación;
+- **excluirlo** de las campañas de captación, para no pagar por quien ya compró.
+
+Paso tuyo, una vez por cuenta publicitaria: Meta exige aceptar los **términos de
+públicos personalizados**. Si no están aceptados, la tarjeta muestra el aviso con el
+enlace (`https://business.facebook.com/ads/manage/customaudiences/tos/?act=<id>`). Ábrelo
+con un administrador de la cuenta, acepta y pulsa **Sincronizar ahora**.
+
+Meta necesita al menos ~100 personas reconocidas para usar el público en anuncios.
+
 ## 3. Comprobar que llega
 
 1. Escribe al número desde un anuncio de Click-to-WhatsApp (puede ser con

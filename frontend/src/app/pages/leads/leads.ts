@@ -19,6 +19,7 @@ import { FormPageComponent, snapshotOf } from '../../shared/form-page';
 import { LeadQuotesComponent } from './lead-quotes';
 import { RoutingAvailabilityComponent } from './routing-availability';
 import { RichText } from '../../shared/rich-text';
+import { SaleDialogComponent, type SaleDialogResult } from '../inbox/sale-dialog';
 import { environment } from '../../../environments/environment';
 
 const API = environment.apiUrl;
@@ -155,7 +156,7 @@ function blankForm(stage: string): LeadForm {
 @Component({
   selector: 'app-leads',
   standalone: true,
-  imports: [FormsModule, RichText, LucideAngularModule, LeadAssignComponent, LeadStagesConfigComponent, FormPageComponent, RoutingAvailabilityComponent, LeadQuotesComponent, ScoreBadgeComponent],
+  imports: [FormsModule, RichText, LucideAngularModule, LeadAssignComponent, LeadStagesConfigComponent, FormPageComponent, RoutingAvailabilityComponent, LeadQuotesComponent, ScoreBadgeComponent, SaleDialogComponent],
   template: `
     <div class="page animate-fade-in">
       <div class="page-header">
@@ -319,6 +320,8 @@ function blankForm(stage: string): LeadForm {
                     </span>
                     @if (lead.value > 0) {
                       <span class="lead-value">{{ money(lead.value) }}</span>
+                    } @else if (lead.status === 'won') {
+                      <span class="badge-warning no-value" title="Ponle el monto para que la venta cuente en Meta Ads">Sin monto</span>
                     }
                     @if (lead.nextActionAt) {
                       <span class="next-action" [class.overdue]="isOverdue(lead.nextActionAt)">
@@ -374,7 +377,11 @@ function blankForm(stage: string): LeadForm {
                   </td>
                   <td data-label="Cliente">{{ customerName(lead) }}</td>
                   <td data-label="Etapa"><span class="badge" [style.background]="stageColor(lead.stage) + '1A'" [style.color]="stageColor(lead.stage)">{{ stageLabel(lead.stage) }}</span></td>
-                  <td data-label="Valor">{{ money(lead.value) }}</td>
+                  <td data-label="Valor">
+                    @if (lead.status === 'won' && !(lead.value > 0)) {
+                      <span class="badge-warning no-value">Sin monto</span>
+                    } @else { {{ money(lead.value) }} }
+                  </td>
                   <td data-label="Responsable">{{ ownerName(lead) }}</td>
                   <td data-label="Próximo paso">
                     @if (lead.nextActionAt) {
@@ -744,6 +751,15 @@ function blankForm(stage: string): LeadForm {
         </div>
       </div>
     }
+
+    @if (wonPrompt(); as w) {
+      <app-sale-dialog
+        [name]="customerName(w.lead)"
+        [initialCurrency]="w.lead.currency"
+        [busy]="savingWon()"
+        (confirmed)="confirmWon($event)"
+        (cancelled)="wonPrompt.set(null)" />
+    }
   `,
   styles: [`
     .page { width: 100%; box-sizing: border-box; padding: 32px 40px; }
@@ -796,6 +812,7 @@ function blankForm(stage: string): LeadForm {
     .prio[data-p="low"] { background: var(--color-success); }
     .lead-customer { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--color-text-muted); }
     .lead-value { font-size: 12.5px; font-weight: 700; color: var(--color-success); }
+    .no-value { align-self: flex-start; font-size: 11.5px; }
     .next-action { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--color-text-muted); background: var(--color-bg-light); padding: 4px 8px; border-radius: var(--radius-pill); }
     .next-action.overdue { background: #FEE2E2; color: #B91C1C; font-weight: 600; }
     .lead-foot { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
@@ -1169,6 +1186,36 @@ export class LeadsComponent implements OnInit {
       if (!ok) return;
       lostReason = lead.lostReason;
     }
+    // Ganar sin monto (HU112): primero el monto, para que la venta cuente en Meta.
+    if (this.isWon(stage) && !(lead.value > 0)) {
+      this.wonPrompt.set({ lead, stage });
+      return;
+    }
+    this.doMove(lead, stage, lostReason);
+  }
+
+  /** Pedido de monto al ganar una oportunidad sin valor (HU112). */
+  wonPrompt = signal<{ lead: Lead; stage: string } | null>(null);
+  savingWon = signal(false);
+
+  confirmWon({ value, currency }: SaleDialogResult) {
+    const pending = this.wonPrompt();
+    if (!pending || this.savingWon()) return;
+    this.savingWon.set(true);
+    this.http.patch<Lead>(`${API}/leads/${pending.lead._id}`, { value, currency }).subscribe({
+      next: () => {
+        this.savingWon.set(false);
+        this.wonPrompt.set(null);
+        this.doMove({ ...pending.lead, value, currency }, pending.stage);
+      },
+      error: err => {
+        this.savingWon.set(false);
+        this.toast.error(err?.error?.message || 'No se pudo guardar el monto');
+      },
+    });
+  }
+
+  private doMove(lead: Lead, stage: string, lostReason?: string) {
     this.http.patch<Lead>(`${API}/leads/${lead._id}/move`, { stage, lostReason }).subscribe({
       next: updated => {
         this.toast.success(`Movida a ${this.stageLabel(stage)}`);
@@ -1413,6 +1460,10 @@ export class LeadsComponent implements OnInit {
       this.toast.error('Elige un contacto existente o escribe el nombre de uno nuevo');
       return;
     }
+    if (this.isWon(this.form.stage) && !(Number(this.form.value) > 0)) {
+      this.toast.error('Indica el monto de la venta para marcarla como ganada');
+      return;
+    }
     this.saving.set(true);
     const body: Record<string, unknown> = {
       title: this.form.title.trim(),
@@ -1490,6 +1541,10 @@ export class LeadsComponent implements OnInit {
   }
 
   /** Etapa de desenlace "perdido" (la clave puede ser cualquiera). */
+  isWon(key: string): boolean {
+    return this.stages().find(s => s.key === key)?.outcome === 'won';
+  }
+
   isLost(key: string): boolean {
     return this.stages().find(s => s.key === key)?.outcome === 'lost';
   }

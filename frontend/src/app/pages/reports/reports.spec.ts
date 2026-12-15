@@ -40,7 +40,12 @@ describe('Reportes configurables (HU64)', () => {
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
   }
-  afterEach(() => { http?.verify(); vi.clearAllMocks(); });
+  // Resultados por anuncio (HU114): tienen su propia prueba.
+  afterEach(() => {
+    http?.match((r) => r.url === `${BASE}/ads`).forEach((r) => r.flush({ days: 30, rows: [], totals: { chats: 0, qualified: 0, sales: 0, amount: 0, sentToMeta: 0 } }));
+    http?.verify();
+    vi.clearAllMocks();
+  });
 
   it('lista los guardados con su resultado y crea uno nuevo con vista previa', async () => {
     await configure();

@@ -265,6 +265,65 @@ describe('ConversionsService', () => {
     expect(model.create.mock.calls[1][0]).toMatchObject({ event: 'purchase' });
   });
 
+  it('reports a purchase for a won stage with a custom key (HU110)', async () => {
+    customerModel.findOne.mockReturnValue(buildQuery({ adReferral: referral }));
+    await service.reportLeadStage(
+      {
+        _id: new Types.ObjectId(),
+        tenantId,
+        customerId,
+        stage: 'cerrado',
+        status: 'won',
+        value: 490,
+      },
+      'negotiation',
+    );
+    expect(model.create.mock.calls[0][0]).toMatchObject({
+      event: 'purchase',
+      value: 490,
+    });
+  });
+
+  it('HU112 C1: waits for the amount before reporting a won lead', async () => {
+    customerModel.findOne.mockReturnValue(buildQuery({ adReferral: referral }));
+    const lead = {
+      _id: new Types.ObjectId(),
+      tenantId,
+      customerId,
+      stage: 'won',
+      status: 'won',
+      value: 0,
+    };
+
+    expect(await service.reportLeadStage(lead, 'proposal')).toBeNull();
+    expect(model.create).not.toHaveBeenCalled();
+
+    await service.reportWonValue({ ...lead, value: 490 });
+    expect(model.create.mock.calls[0][0]).toMatchObject({
+      event: 'purchase',
+      value: 490,
+    });
+  });
+
+  it('HU112: reportWonValue ignores leads that are not won', async () => {
+    expect(
+      await service.reportWonValue({
+        _id: new Types.ObjectId(),
+        tenantId,
+        stage: 'proposal',
+        status: 'open',
+        value: 490,
+      }),
+    ).toBeNull();
+    expect(model.create).not.toHaveBeenCalled();
+  });
+
+  it('says whether the company sends conversions to Meta (HU110)', async () => {
+    expect(await service.metaEnabled(tenantId)).toBe(false);
+    waModel.find.mockReturnValue(buildQuery([{ _id: new Types.ObjectId() }]));
+    expect(await service.metaEnabled(tenantId)).toBe(true);
+  });
+
   it('ignores the stages that are not a conversion', async () => {
     const lead = {
       _id: new Types.ObjectId(),

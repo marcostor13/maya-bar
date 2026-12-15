@@ -32,6 +32,7 @@ import {
   SaveContactDto,
   SetTagsDto,
   SendToPipelineDto,
+  MarkSaleDto,
   DoNotContactDto,
   BlockContactDto,
   BulkDeleteDto,
@@ -547,6 +548,28 @@ export class ConversationsController {
   ) {
     assertRole(req.user.role, CRM_ROLES);
     return this.service.sendToPipeline(
+      id,
+      req.user.tenantId,
+      req.user.userId,
+      req.user.role,
+      dto,
+    );
+  }
+
+  /** Marca el chat como venta con su monto (HU110). */
+  @Post(':id/sale')
+  @Audit({
+    action: 'conversations.sale',
+    resource: 'conversation',
+    bodyFields: ['value', 'currency'],
+  })
+  markSale(
+    @Param('id') id: string,
+    @Body() dto: MarkSaleDto,
+    @Request() req: AuthReq,
+  ) {
+    assertRole(req.user.role, CRM_ROLES);
+    return this.service.markSale(
       id,
       req.user.tenantId,
       req.user.userId,

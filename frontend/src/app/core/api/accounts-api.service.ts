@@ -14,6 +14,8 @@ import {
   WaAccount,
   WaAccountPayload,
   WaMetaConversions,
+  WaMetaAudience,
+  AdAccountOption,
   WaOauthConfig,
   WaOauthConnectPayload,
   WaStatus,
@@ -83,6 +85,19 @@ export class AccountsApiService {
   /** Activa o desactiva el envío de conversiones a Meta Ads (obtiene o crea el dataset). */
   setWaMetaConversions(id: string, enabled: boolean): Observable<WaMetaConversions> {
     return this.http.patch<WaMetaConversions>(`${this.base}/whatsapp-accounts/${id}/meta-conversions`, { enabled });
+  }
+
+  /** Cuentas publicitarias del token del número (HU113). */
+  getWaAdAccounts(id: string): Observable<AdAccountOption[]> {
+    return this.http.get<AdAccountOption[]>(`${this.base}/whatsapp-accounts/${id}/ad-accounts`);
+  }
+
+  setWaMetaAudience(id: string, enabled: boolean, adAccountId?: string): Observable<WaMetaAudience | null> {
+    return this.http.patch<WaMetaAudience | null>(`${this.base}/whatsapp-accounts/${id}/meta-audience`, { enabled, ...(adAccountId ? { adAccountId } : {}) });
+  }
+
+  syncWaMetaAudience(id: string): Observable<WaMetaAudience | null> {
+    return this.http.post<WaMetaAudience | null>(`${this.base}/whatsapp-accounts/${id}/meta-audience/sync`, {});
   }
 
   getWaOauthConfig(): Observable<WaOauthConfig> {

@@ -45,6 +45,23 @@ export interface MetaConversionsPrefs {
   lastErrorAt?: Date;
 }
 
+/**
+ * Público personalizado de compradores en Meta Ads (HU113): teléfonos con
+ * hash de los contactos con una venta, en la cuenta publicitaria elegida.
+ */
+export interface MetaAudiencePrefs {
+  enabled: boolean;
+  /** Id numérico de la cuenta publicitaria, sin `act_`. */
+  adAccountId: string;
+  adAccountName?: string;
+  audienceId?: string;
+  /** Teléfonos subidos en la última sincronización. */
+  uploaded?: number;
+  lastSyncAt?: Date;
+  lastError?: string;
+  lastErrorAt?: Date;
+}
+
 export const DEFAULT_CALLING_PREFS: CallingPrefs = {
   ringTimeoutSec: 30,
   missedReplyEnabled: false,
@@ -80,6 +97,9 @@ export class WhatsAppAccount extends Document {
 
   @Prop({ type: Object })
   metaConversions?: MetaConversionsPrefs;
+
+  @Prop({ type: Object })
+  metaAudience?: MetaAudiencePrefs;
 
   @Prop({ type: Date })
   tokenExpiresAt?: Date; // vencimiento del access token (solo cuentas conectadas vía OAuth)

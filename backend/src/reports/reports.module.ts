@@ -17,6 +17,15 @@ import { User, UserSchema } from '../users/user.schema';
 import { Report, ReportSchema } from './report.schema';
 import { ReportsService } from './reports.service';
 import { ReportsController } from './reports.controller';
+import { AdsResultsService } from './ads-results.service';
+import {
+  LeadStageEntry,
+  LeadStageEntrySchema,
+} from '../leads/lead-stage.schema';
+import {
+  ConversionEvent,
+  ConversionEventSchema,
+} from '../conversions/conversion-event.schema';
 
 /** Reportes configurables (HU64). */
 @Module({
@@ -31,9 +40,12 @@ import { ReportsController } from './reports.controller';
       { name: EventRegistration.name, schema: EventRegistrationSchema },
       { name: Event.name, schema: EventSchema },
       { name: User.name, schema: UserSchema },
+      // Resultados por anuncio (HU114).
+      { name: LeadStageEntry.name, schema: LeadStageEntrySchema },
+      { name: ConversionEvent.name, schema: ConversionEventSchema },
     ]),
   ],
   controllers: [ReportsController],
-  providers: [ReportsService],
+  providers: [ReportsService, AdsResultsService],
 })
 export class ReportsModule {}

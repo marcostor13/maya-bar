@@ -68,7 +68,7 @@ function makeLead(overrides: Record<string, unknown> = {}) {
 
 describe('LeadsService', () => {
   let service: LeadsService;
-  let conversions: { reportLeadStage: jest.Mock };
+  let conversions: { reportLeadStage: jest.Mock; reportWonValue: jest.Mock };
   let leadModel: any;
   let activityModel: any;
   let customerModel: any;
@@ -83,7 +83,10 @@ describe('LeadsService', () => {
     activityModel = createMockModel();
     customerModel = createMockModel();
     activityModel.create.mockResolvedValue({ _id: new Types.ObjectId() });
-    conversions = { reportLeadStage: jest.fn().mockResolvedValue(null) };
+    conversions = {
+      reportLeadStage: jest.fn().mockResolvedValue(null),
+      reportWonValue: jest.fn().mockResolvedValue(null),
+    };
     userModel = createMockModel();
     push = {
       sendToUser: jest.fn().mockResolvedValue(1),
@@ -342,6 +345,66 @@ describe('LeadsService', () => {
           stage: 'won',
         }),
       ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('ventas (HU110 / HU112)', () => {
+    it('HU110: markWon lleva la oportunidad a la etapa ganada con el monto', async () => {
+      const lead = makeLead({ stage: 'contacted', value: 0 });
+      leadModel.find.mockReturnValue(buildQuery([lead]));
+
+      await service.markWon(
+        String(leadOid),
+        tenantId,
+        userId,
+        'TENANT_ADMIN',
+        490,
+        'PEN',
+      );
+
+      expect(lead.status).toBe('won');
+      expect(lead.value).toBe(490);
+      expect(conversions.reportLeadStage).toHaveBeenCalledWith(
+        lead,
+        'contacted',
+      );
+    });
+
+    it('HU110: markWon avisa si el embudo no tiene etapa de ganado', async () => {
+      stageModel.find.mockReturnValue(
+        buildQuery(
+          LEAD_STAGES.filter((s) => s.outcome !== 'won').map((s) => ({
+            ...s,
+          })),
+        ),
+      );
+      leadModel.find.mockReturnValue(buildQuery([makeLead()]));
+      await expect(
+        service.markWon(String(leadOid), tenantId, userId, 'TENANT_ADMIN', 10),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('HU112 C2: poner el monto a una ganada sin monto reporta la compra', async () => {
+      const lead = makeLead({ stage: 'won', status: 'won', value: 0 });
+      leadModel.find.mockReturnValue(buildQuery([lead]));
+
+      await service.update(String(leadOid), tenantId, userId, 'TENANT_ADMIN', {
+        value: 490,
+      });
+
+      expect(conversions.reportWonValue).toHaveBeenCalledWith(lead);
+      expect(conversions.reportLeadStage).not.toHaveBeenCalled();
+    });
+
+    it('HU112 C3: cambiar el monto de una ganada que ya lo tenía no reporta de nuevo', async () => {
+      const lead = makeLead({ stage: 'won', status: 'won', value: 300 });
+      leadModel.find.mockReturnValue(buildQuery([lead]));
+
+      await service.update(String(leadOid), tenantId, userId, 'TENANT_ADMIN', {
+        value: 490,
+      });
+
+      expect(conversions.reportWonValue).not.toHaveBeenCalled();
     });
   });
 

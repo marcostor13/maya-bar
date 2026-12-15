@@ -1,5 +1,10 @@
 import { ValidationPipe, BadRequestException } from '@nestjs/common';
-import { SendMessageDto, AutoReplyDto, StatusDto } from './conversation.dto';
+import {
+  SendMessageDto,
+  AutoReplyDto,
+  StatusDto,
+  MarkSaleDto,
+} from './conversation.dto';
 
 /**
  * El ValidationPipe global usa `whitelist: true` (main.ts): cualquier propiedad
@@ -54,6 +59,18 @@ describe('DTOs de conversaciones bajo el ValidationPipe global', () => {
   it('conserva el estado del chat', async () => {
     const dto = await run({ status: 'closed' }, StatusDto);
     expect(dto.status).toBe('closed');
+  });
+
+  it('HU110 C5: la venta exige un monto mayor que 0', async () => {
+    const ok = await run({ value: 490, currency: 'PEN' }, MarkSaleDto);
+    expect(ok.value).toBe(490);
+    for (const body of [{}, { value: 0 }, { value: -5 }, { value: 'mucho' }])
+      await expect(run(body, MarkSaleDto)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+    await expect(
+      run({ value: 10, currency: 'soles' }, MarkSaleDto),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('rechaza un estado inválido', async () => {

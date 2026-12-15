@@ -37,6 +37,9 @@ const mockApi = {
   waWebhookUrl: vi.fn((a: Pick<WaAccount, '_id'>) => `http://api/wa/webhook/cloud/${a._id}`),
   getWaWebhookConfig: vi.fn(),
   setWaMetaConversions: vi.fn(),
+  getWaAdAccounts: vi.fn(),
+  setWaMetaAudience: vi.fn(),
+  syncWaMetaAudience: vi.fn(),
 };
 const mockToast = { success: vi.fn(), error: vi.fn() };
 const mockConfirm = { confirm: vi.fn().mockResolvedValue(true) };
@@ -192,6 +195,69 @@ describe('WhatsappSettingsComponent', () => {
       expect(block.textContent).toContain('Enviados: 7');
       expect(block.querySelector('[role="alert"]')?.textContent).toContain('Permissions error');
       expect((fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#meta-conv-input-wa-1')!.checked).toBe(true);
+    });
+  });
+
+  describe('Público de compradores (HU113)', () => {
+    const el = () => fixture.nativeElement as HTMLElement;
+    const toggle = () => el().querySelector<HTMLInputElement>('#meta-aud-input-wa-1')!;
+    const turnOn = () => {
+      const input = toggle();
+      input.checked = true;
+      input.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      return input;
+    };
+
+    it('C8: activar pide la cuenta publicitaria, crea el público y avisa', () => {
+      mockApi.getWaAdAccounts.mockReturnValue(of([{ id: '123456', name: 'Maya CRM', status: 1 }]));
+      mockApi.setWaMetaAudience.mockReturnValue(of({ enabled: true, adAccountId: '123456', adAccountName: 'Maya CRM', audienceId: 'aud1', uploaded: 3, lastSyncAt: '2026-12-14T10:00:00Z' }));
+      expect(el().querySelector('label[for="meta-aud-input-wa-1"]')?.textContent).toContain('Público de compradores');
+      turnOn();
+      expect(mockApi.getWaAdAccounts).toHaveBeenCalledWith('wa-1');
+      const select = el().querySelector<HTMLSelectElement>('#meta-aud-select-wa-1')!;
+      expect(select.textContent).toContain('Maya CRM (123456)');
+      // Una sola cuenta: queda elegida.
+      expect(component.audPick()).toBe('123456');
+      (Array.from(el().querySelectorAll<HTMLButtonElement>('.meta-aud-setup button')).find((b) => b.textContent?.includes('Crear público'))!).click();
+      fixture.detectChanges();
+      expect(mockApi.setWaMetaAudience).toHaveBeenCalledWith('wa-1', true, '123456');
+      expect(mockToast.success).toHaveBeenCalledWith('Público creado: 3 compradores subidos');
+      const box = el().querySelector('[data-testid="meta-aud-wa-1"]')!;
+      expect(box.textContent).toContain('Compradores subidos: 3');
+      expect(box.querySelector('.meta-aud-setup')).toBeNull();
+    });
+
+    it('C8: si no se pueden leer las cuentas, avisa y el interruptor vuelve a apagado', () => {
+      mockApi.getWaAdAccounts.mockReturnValue(throwError(() => ({ error: { message: 'Sin ads_management' } })));
+      const input = turnOn();
+      expect(mockToast.error).toHaveBeenCalledWith('Sin ads_management');
+      expect(input.checked).toBe(false);
+      expect(el().querySelector('.meta-aud-setup')).toBeNull();
+    });
+
+    it('C8: muestra el error guardado, sincroniza y desactiva', () => {
+      mockApi.getWaAccounts.mockReturnValue(of([
+        { ...accounts[0], metaAudience: { enabled: true, adAccountId: '123456', audienceId: 'aud1', uploaded: 2, lastError: 'Meta pide aceptar los términos' } },
+      ]));
+      fixture = TestBed.createComponent(WhatsappSettingsComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      const box = el().querySelector('[data-testid="meta-aud-wa-1"]')!;
+      expect(box.querySelector('[role="alert"]')?.textContent).toContain('aceptar los términos');
+      expect(toggle().checked).toBe(true);
+
+      mockApi.syncWaMetaAudience.mockReturnValue(of({ enabled: true, adAccountId: '123456', audienceId: 'aud1', uploaded: 5 }));
+      (Array.from(box.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.includes('Sincronizar ahora'))!).click();
+      expect(mockApi.syncWaMetaAudience).toHaveBeenCalledWith('wa-1');
+      expect(mockToast.success).toHaveBeenCalledWith('Sincronizado: 5 compradores');
+
+      mockApi.setWaMetaAudience.mockReturnValue(of({ enabled: false, adAccountId: '123456', audienceId: 'aud1' }));
+      const input = toggle();
+      input.checked = false;
+      input.dispatchEvent(new Event('change'));
+      expect(mockApi.setWaMetaAudience).toHaveBeenCalledWith('wa-1', false);
+      expect(mockToast.success).toHaveBeenCalledWith('Público de compradores desactivado');
     });
   });
 });

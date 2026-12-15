@@ -22,6 +22,8 @@ export const CONVERSION_REF_TYPES = [
   'reservation',
   'manual',
   'conversation',
+  // Compra pagada en el checkout de la plataforma (HU111).
+  'checkout',
 ] as const;
 export type ConversionRefType = (typeof CONVERSION_REF_TYPES)[number];
 

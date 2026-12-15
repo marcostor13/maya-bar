@@ -5,6 +5,11 @@ La más reciente arriba. Cada carpeta contiene `hu.md`, `spec.md`, `plan.md`,
 
 | Fecha | Historia | Estado | Verificación |
 |---|---|---|---|
+| 2026-12-14 | [HU114 — Resultados por anuncio](2026-12-14-hu114-resultados-por-anuncio/cierre.md) | Terminada | 6 CUMPLE · 1 PARCIAL |
+| 2026-12-14 | [HU113 — Público de compradores en Meta Ads](2026-12-14-hu113-publico-compradores-meta/cierre.md) | Terminada con pendientes del usuario | 7 CUMPLE · 2 PARCIAL (corregidos) · 1 [usuario] |
+| 2026-12-14 | [HU112 — Ventas sin monto](2026-12-14-hu112-ventas-sin-monto/cierre.md) | Terminada | 4 CUMPLE · 1 PARCIAL (corregido) |
+| 2026-12-14 | [HU111 — Ventas del checkout a Meta Ads](2026-12-14-hu111-venta-checkout-a-meta/cierre.md) | Terminada con pendiente del usuario | 6 CUMPLE · 1 [usuario]; hallazgo medio corregido |
+| 2026-12-14 | [HU110 — Marcar como venta desde el chat](2026-12-14-hu110-marcar-venta-desde-chat/cierre.md) | Terminada | 5 CUMPLE · 2 PARCIAL |
 | 2026-12-11 | [HU109 — Conversiones de WhatsApp a Meta Ads](2026-12-11-hu109-conversiones-meta-ads/cierre.md) | Terminada con pendientes del usuario | 11 CUMPLE · 1 PARCIAL (corregido) · 1 NO VERIFICADO [usuario] |
 | 2026-12-09 | [HU108 — Prospección programada](2026-12-09-hu108-prospeccion-programada/cierre.md) | Terminada | 9 CUMPLE · 1 PARCIAL; hallazgos altos y medios corregidos sin 2.ª vuelta |
 | 2026-12-09 | [HU107 — Costo de cada búsqueda e informe de prospección](2026-12-09-hu107-costo-prospeccion/cierre.md) | Terminada | 5 CUMPLE · 1 PARCIAL; hallazgos altos corregidos sin 2.ª vuelta |

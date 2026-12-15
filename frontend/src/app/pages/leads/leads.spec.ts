@@ -136,6 +136,60 @@ describe('LeadsComponent — reparto', () => {
     http.match(() => true).forEach((r) => r.flush([]));
   });
 
+  describe('ventas sin monto (HU112)', () => {
+    const mine = { _id: ME, name: 'Yo Mismo', email: 'me@x.pe' };
+    const withWon = () => fixture.componentInstance.stages.set([
+      { key: 'new', label: 'Nuevo', order: 1, color: '#000', probability: 10 },
+      { key: 'cerrado', label: 'Cerrado', order: 2, color: '#111', probability: 100, outcome: 'won' },
+    ] as never);
+
+    it('C4: ganar sin monto pide el monto, lo guarda y luego mueve', async () => {
+      await setup([{ ...lead('a', mine), value: 0 }]);
+      withWon();
+      const c = fixture.componentInstance;
+      await c.moveTo(c.columns()[0].leads[0], 'cerrado');
+      fixture.detectChanges();
+      expect(el().querySelector('app-sale-dialog')).not.toBeNull();
+      http.expectNone((r) => r.url.endsWith('/move'));
+
+      c.confirmWon({ value: 490, currency: 'PEN' });
+      const patch = http.expectOne((r) => r.method === 'PATCH' && r.url.endsWith('/leads/a'));
+      expect(patch.request.body).toEqual({ value: 490, currency: 'PEN' });
+      patch.flush({ ...lead('a', mine), value: 490 });
+      const move = http.expectOne((r) => r.url.endsWith('/leads/a/move'));
+      expect(move.request.body.stage).toBe('cerrado');
+      move.flush({ ...lead('a', mine), stage: 'cerrado', status: 'won', value: 490 });
+      http.match(() => true).forEach((r) => r.flush([]));
+      expect(c.wonPrompt()).toBeNull();
+    });
+
+    it('C4: cancelar el monto no mueve la oportunidad', async () => {
+      await setup([{ ...lead('a', mine), value: 0 }]);
+      withWon();
+      const c = fixture.componentInstance;
+      await c.moveTo(c.columns()[0].leads[0], 'cerrado');
+      c.wonPrompt.set(null);
+      fixture.detectChanges();
+      expect(el().querySelector('app-sale-dialog')).toBeNull();
+      http.expectNone((r) => r.url.includes('/leads/a'));
+    });
+
+    it('C4: con monto, ganar mueve directo', async () => {
+      await setup([lead('a', mine)]);
+      withWon();
+      const c = fixture.componentInstance;
+      await c.moveTo(c.columns()[0].leads[0], 'cerrado');
+      http.expectOne((r) => r.url.endsWith('/leads/a/move')).flush({ ...lead('a', mine), stage: 'cerrado', status: 'won' });
+      http.match(() => true).forEach((r) => r.flush([]));
+      expect(c.wonPrompt()).toBeNull();
+    });
+
+    it('C5: una ganada sin monto muestra "Sin monto"', async () => {
+      await setup([{ ...lead('a', mine), status: 'won', value: 0 }]);
+      expect(el().querySelector('.lead-card .no-value')?.textContent).toContain('Sin monto');
+    });
+  });
+
   describe('móvil (HU36)', () => {
     it('C1: en el móvil abre en lista y recuerda la vista elegida', () => {
       localStorage.removeItem('maya.leads.view');

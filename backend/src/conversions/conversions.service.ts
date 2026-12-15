@@ -81,16 +81,19 @@ export interface LeadStageChange {
   tenantId: Types.ObjectId | string;
   customerId?: Types.ObjectId | string;
   stage: string;
+  /** Resultado de la etapa: `won` cuenta como venta aunque la etapa tenga otra clave. */
+  status?: string;
   value?: number;
   currency?: string;
   title?: string;
 }
 
-/** Etapa del embudo → conversión que se reporta al llegar a ella. */
-const EVENT_BY_STAGE: Record<string, ConversionEventType | undefined> = {
-  qualified: 'lead',
-  won: 'purchase',
-};
+/** Conversión que corresponde a un movimiento del embudo, si la hay. */
+function eventForStage(lead: LeadStageChange): ConversionEventType | null {
+  if (lead.status === 'won' || lead.stage === 'won') return 'purchase';
+  if (lead.stage === 'qualified') return 'lead';
+  return null;
+}
 
 /**
  * Avisa a los sistemas de atribución cuando un chat que vino de un anuncio se
@@ -266,8 +269,24 @@ export class ConversionsService implements OnModuleInit {
   /** Traduce un movimiento del embudo a la conversión que le corresponde. */
   async reportLeadStage(lead: LeadStageChange, previousStage: string) {
     if (lead.stage === previousStage) return null;
-    const event = EVENT_BY_STAGE[lead.stage];
+    const event = eventForStage(lead);
     if (!event) return null;
+    // Una compra de 0 no le sirve a nadie para optimizar (HU112): se manda
+    // cuando la oportunidad ganada tenga su monto (`reportWonValue`).
+    if (event === 'purchase' && !((lead.value ?? 0) > 0)) return null;
+    return this.reportLeadEvent(lead, event);
+  }
+
+  /**
+   * La oportunidad ya ganada recibe su monto (HU112): ahora sí se reporta la
+   * compra. La clave única impide reportarla dos veces.
+   */
+  async reportWonValue(lead: LeadStageChange) {
+    if (lead.status !== 'won' || !((lead.value ?? 0) > 0)) return null;
+    return this.reportLeadEvent(lead, 'purchase');
+  }
+
+  private reportLeadEvent(lead: LeadStageChange, event: ConversionEventType) {
     return this.report({
       tenantId: lead.tenantId,
       event,
@@ -278,6 +297,11 @@ export class ConversionsService implements OnModuleInit {
       currency: lead.currency,
       notes: lead.title,
     });
+  }
+
+  /** ¿La empresa tiene algún número enviando conversiones a Meta Ads? */
+  async metaEnabled(tenantId: string | Types.ObjectId): Promise<boolean> {
+    return !!(await this.metaAccountFor(tenantId));
   }
 
   /** Últimas conversiones del tenant, para ver qué se envió y qué falló. */
@@ -604,7 +628,11 @@ export class ConversionsService implements OnModuleInit {
       currency: doc.currency,
       notes: doc.notes,
       tenant_id: String(doc.tenantId),
-      reference: { type: doc.refType, id: doc.refId },
+      // El contrato de Ignia no conoce `checkout` (HU111): para él es un cobro manual.
+      reference: {
+        type: doc.refType === 'checkout' ? 'manual' : doc.refType,
+        id: doc.refId,
+      },
     };
   }
 }

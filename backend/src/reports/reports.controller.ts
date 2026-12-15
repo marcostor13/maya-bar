@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Request,
   Res,
   StreamableFile,
@@ -15,6 +16,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ModuleGuard } from '../roles/module.guard';
 import type { AuthReq } from '../auth/permissions';
 import { Audit } from '../audit/audit.decorator';
+import { AdsResultsService } from './ads-results.service';
 import { ALLOWED, MAX_RANGE_DAYS } from './report-definition';
 import {
   ReportsService,
@@ -32,7 +34,16 @@ const viewer = (req: AuthReq): Viewer => ({
 @Controller('reports')
 @UseGuards(JwtAuthGuard, ModuleGuard('dashboard'))
 export class ReportsController {
-  constructor(private reports: ReportsService) {}
+  constructor(
+    private reports: ReportsService,
+    private ads: AdsResultsService,
+  ) {}
+
+  /** Resultados por anuncio de Click-to-WhatsApp (HU114). Antes de `:id`. */
+  @Get('ads')
+  adsResults(@Query('days') days: string, @Request() req: AuthReq) {
+    return this.ads.summary(req.user.tenantId, days);
+  }
 
   @Get('meta')
   meta() {

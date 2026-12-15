@@ -24,6 +24,7 @@ import { ConversationsGateway } from './conversations.gateway';
 import { HandoffService } from './handoff.service';
 import { LeadsService } from '../leads/leads.service';
 import { ConversationAssignmentService } from './conversation-assignment.service';
+import { ConversionsService } from '../conversions/conversions.service';
 
 /** Asignación simulada: escribir le da el chat a quien escribe. */
 const fakeAssignment = {
@@ -262,6 +263,8 @@ describe('ConversationsService — clasificación y seguimiento', () => {
   let leads: any;
   let gateway: any;
 
+  let conversions: { metaEnabled: jest.Mock };
+
   const build = async (conv: any, customer: any, openLeads: any[] = []) => {
     jest.clearAllMocks();
     convModel = { findOne: jest.fn().mockReturnValue(buildQuery(conv)) };
@@ -273,7 +276,14 @@ describe('ConversationsService — clasificación y seguimiento', () => {
       findCustomer: jest.fn().mockResolvedValue(customer),
       findByCustomer: jest.fn().mockResolvedValue(openLeads),
       contactInfoByCustomer: jest.fn().mockResolvedValue(new Map()),
+      wonStageKey: jest.fn().mockResolvedValue('won'),
+      markWon: jest
+        .fn()
+        .mockImplementation((id: string, _t, _u, _r, value: number) =>
+          Promise.resolve({ _id: id, status: 'won', stage: 'won', value }),
+        ),
     };
+    conversions = { metaEnabled: jest.fn().mockResolvedValue(true) };
     gateway = { emitConversation: jest.fn(), emitMessage: jest.fn() };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -308,6 +318,7 @@ describe('ConversationsService — clasificación y seguimiento', () => {
           provide: CampaignAttributionService,
           useValue: { lookup: jest.fn().mockResolvedValue(null) },
         },
+        { provide: ConversionsService, useValue: conversions },
         {
           provide: SuppressionService,
           useValue: {
@@ -326,6 +337,98 @@ describe('ConversationsService — clasificación y seguimiento', () => {
     }).compile();
     service = module.get<ConversationsService>(ConversationsService);
   };
+
+  // ─── venta desde el chat (HU110) ─────────────────────────────────────────
+
+  it('HU110 C1: crea la oportunidad enlazada al chat y la gana con el monto', async () => {
+    const conv = makeConv({ customerId: undefined });
+    await build(conv, makeCustomer());
+
+    const res = await service.markSale(
+      String(convOid),
+      tenantId,
+      userId,
+      'MANAGER',
+      { value: 490, currency: 'PEN' },
+    );
+
+    expect(res.created).toBe(true);
+    expect(leads.create.mock.calls[0][3]).toMatchObject({
+      conversationId: String(convOid),
+    });
+    expect(leads.markWon).toHaveBeenCalledWith(
+      expect.any(String),
+      tenantId,
+      userId,
+      'MANAGER',
+      490,
+      'PEN',
+    );
+    expect(res.lead).toMatchObject({ status: 'won', value: 490 });
+  });
+
+  it('HU110 C2: gana la oportunidad abierta en vez de crear otra', async () => {
+    const abierta = { _id: new Types.ObjectId(), status: 'open', stage: 'new' };
+    await build(makeConv({ customerId: customerOid }), makeCustomer(), [
+      abierta,
+    ]);
+
+    const res = await service.markSale(
+      String(convOid),
+      tenantId,
+      userId,
+      'MANAGER',
+      { value: 99 },
+    );
+
+    expect(leads.create).not.toHaveBeenCalled();
+    expect(leads.markWon.mock.calls[0][0]).toBe(String(abierta._id));
+    expect(res.created).toBe(false);
+  });
+
+  it('HU110: sin etapa de ganado no crea la oportunidad', async () => {
+    await build(makeConv({ customerId: customerOid }), makeCustomer());
+    leads.wonStageKey.mockRejectedValue(new Error('sin etapa de ganado'));
+    await expect(
+      service.markSale(String(convOid), tenantId, userId, 'MANAGER', {
+        value: 490,
+      }),
+    ).rejects.toThrow('sin etapa de ganado');
+    expect(leads.create).not.toHaveBeenCalled();
+    expect(leads.markWon).not.toHaveBeenCalled();
+  });
+
+  it('HU110 C4: dice si la venta irá a Meta Ads (chat de anuncio + envío activado)', async () => {
+    await build(
+      makeConv({
+        customerId: customerOid,
+        adReferral: { ctwaClid: 'ARclick', adId: '1' },
+      }),
+      makeCustomer(),
+    );
+    const res = await service.markSale(
+      String(convOid),
+      tenantId,
+      userId,
+      'MANAGER',
+      { value: 490 },
+    );
+    expect(res.attribution).toEqual({ fromAd: true, metaEnabled: true });
+
+    await build(makeConv({ customerId: customerOid }), makeCustomer());
+    conversions.metaEnabled.mockResolvedValue(false);
+    const sinAnuncio = await service.markSale(
+      String(convOid),
+      tenantId,
+      userId,
+      'MANAGER',
+      { value: 490 },
+    );
+    expect(sinAnuncio.attribution).toEqual({
+      fromAd: false,
+      metaEnabled: false,
+    });
+  });
 
   it('crea el contacto al clasificar un chat que aún no lo tenía', async () => {
     const conv = makeConv({ customerId: undefined });

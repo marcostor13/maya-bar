@@ -30,6 +30,8 @@ export interface WaAccount {
   isDefault?: boolean;
   /** Envío de conversiones a Meta Ads (HU109). Solo lectura: se cambia con su endpoint. */
   metaConversions?: WaMetaConversions;
+  /** Público de compradores en Meta Ads (HU113). Solo lectura: se cambia con su endpoint. */
+  metaAudience?: WaMetaAudience | null;
 }
 
 export interface WaMetaConversions {
@@ -42,7 +44,26 @@ export interface WaMetaConversions {
   lastErrorAt?: string;
 }
 
-export type WaAccountPayload = Omit<WaAccount, '_id' | 'metaConversions'>;
+export interface WaMetaAudience {
+  enabled: boolean;
+  adAccountId: string;
+  adAccountName?: string;
+  audienceId?: string;
+  uploaded?: number;
+  lastSyncAt?: string;
+  lastError?: string;
+  lastErrorAt?: string;
+}
+
+/** Cuenta publicitaria a la que llega el token del número (HU113). */
+export interface AdAccountOption {
+  id: string;
+  name: string;
+  /** 1 = activa. */
+  status: number;
+}
+
+export type WaAccountPayload = Omit<WaAccount, '_id' | 'metaConversions' | 'metaAudience'>;
 
 export interface WaStatus {
   connected: boolean;

@@ -4,13 +4,13 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
   LucideAngularModule, MessageSquare, CheckCircle2, RefreshCw, Save, WifiOff,
-  Eye, EyeOff, Plus, Trash2, Smartphone, Pencil, Star, Link, Copy, Phone, TrendingUp, AlertTriangle,
+  Eye, EyeOff, Plus, Trash2, Smartphone, Pencil, Star, Link, Copy, Phone, TrendingUp, AlertTriangle, Users,
 } from 'lucide-angular';
 import { CallSettingsComponent } from './call-settings';
 import { ToastService } from '../../shared/toast';
 import { ConfirmService } from '../../shared/confirm';
 import { AccountsApiService } from '../../core/api/accounts-api.service';
-import { WaAccount, WaStatus, WaTestResult, WebhookConfig, blankWaAccount } from '../../shared/models/accounts.model';
+import { AdAccountOption, WaAccount, WaStatus, WaTestResult, WebhookConfig, blankWaAccount } from '../../shared/models/accounts.model';
 import { AuthService } from '../../auth/auth.service';
 import { LegalPagesApiService, LegalPagesState } from '../../core/api/legal-pages-api.service';
 
@@ -193,6 +193,54 @@ declare const FB: any;
                   }
                 </div>
 
+                <!-- Público de compradores en Meta Ads (HU113) -->
+                <div class="meta-conv" [attr.data-testid]="'meta-aud-' + acc._id">
+                  <div class="meta-conv-head">
+                    <lucide-icon [img]="Users" [size]="15" aria-hidden="true"></lucide-icon>
+                    <label class="meta-conv-label" [for]="'meta-aud-input-' + acc._id">Público de compradores en Meta Ads</label>
+                    <input type="checkbox" role="switch" class="meta-conv-switch"
+                      [id]="'meta-aud-input-' + acc._id"
+                      [checked]="!!acc.metaAudience?.enabled || audSetup() === acc._id"
+                      [disabled]="audLoading() === acc._id"
+                      (change)="toggleAudience(acc, $any($event.target))" />
+                  </div>
+                  <p class="meta-conv-desc">Sube a tu cuenta publicitaria los teléfonos (cifrados con hash) de quienes te compraron, y lo actualiza cada día. En Meta úsalo para crear un público similar o para no mostrarles anuncios de captación.</p>
+                  @if (audSetup() === acc._id) {
+                    <div class="meta-aud-setup">
+                      <select class="select" aria-label="Cuenta publicitaria" [id]="'meta-aud-select-' + acc._id"
+                        [ngModel]="audPick()" (ngModelChange)="audPick.set($event)">
+                        <option value="">Elige la cuenta publicitaria…</option>
+                        @for (ad of audAccounts(); track ad.id) {
+                          <option [value]="ad.id">{{ ad.name }} ({{ ad.id }}){{ ad.status === 1 ? '' : ' · inactiva' }}</option>
+                        }
+                      </select>
+                      <button type="button" class="btn btn-primary btn-sm" [disabled]="!audPick() || audLoading() === acc._id" (click)="saveAudience(acc)">Crear público</button>
+                      <button type="button" class="btn btn-ghost btn-sm" (click)="audSetup.set('')">Cancelar</button>
+                    </div>
+                  }
+                  @if (acc.metaAudience?.enabled && acc.metaAudience?.audienceId) {
+                    <div class="meta-conv-stats" role="status">
+                      <span>Cuenta: {{ acc.metaAudience!.adAccountName || acc.metaAudience!.adAccountId }}</span>
+                      <span>Compradores subidos: {{ acc.metaAudience!.uploaded || 0 }}</span>
+                      @if (acc.metaAudience!.lastSyncAt) {
+                        <span>Última: {{ acc.metaAudience!.lastSyncAt | date:'d MMM, HH:mm' }}</span>
+                      }
+                      <button type="button" class="btn btn-ghost btn-sm" [disabled]="audLoading() === acc._id" (click)="syncAudience(acc)">
+                        <lucide-icon [img]="RefreshCw" [size]="13" aria-hidden="true"></lucide-icon> Sincronizar ahora
+                      </button>
+                    </div>
+                  }
+                  @if (acc.metaAudience?.lastError) {
+                    <div class="meta-conv-error" role="alert">
+                      <lucide-icon [img]="AlertTriangle" [size]="13" aria-hidden="true"></lucide-icon>
+                      <span>{{ acc.metaAudience!.lastError }}</span>
+                      @if (termsUrl(acc.metaAudience!.lastError)) {
+                        <a [href]="termsUrl(acc.metaAudience!.lastError)" target="_blank" rel="noopener">Aceptar términos en Meta</a>
+                      }
+                    </div>
+                  }
+                </div>
+
                 @if (acc.waVerifyToken) {
                   <div class="webhook-hint">
                     <span>Verify token:</span>
@@ -309,6 +357,9 @@ declare const FB: any;
     .meta-conv-desc { margin: 6px 0 0; font-size: 12px; color: var(--color-text-muted); }
     .meta-conv-stats { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--color-text-muted); }
     .meta-conv-stats code { background: var(--color-white); padding: 2px 6px; border-radius: 6px; font-size: 11px; }
+    .meta-aud-setup { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .meta-aud-setup .select { flex: 1; min-width: 220px; }
+    .meta-conv-stats .btn { margin-left: auto; gap: 4px; }
     .meta-conv-error { margin-top: 8px; display: flex; align-items: flex-start; gap: 6px; font-size: 12px; color: var(--color-error); }
     .acc-panel { margin-top: 14px; padding: 16px; background: var(--color-bg-app); border-radius: var(--radius-lg); }
     .panel-hint { font-size: 12px; color: var(--color-text-muted); margin: 0 0 12px; }
@@ -366,6 +417,7 @@ export class WhatsappSettingsComponent implements OnInit, OnDestroy {
   readonly Copy = Copy;
   readonly Phone = Phone;
   readonly TrendingUp = TrendingUp;
+  readonly Users = Users;
   readonly AlertTriangle = AlertTriangle;
   callSettings = signal<WaAccount | null>(null);
 
@@ -571,6 +623,92 @@ export class WhatsappSettingsComponent implements OnInit, OnDestroy {
         this.toast.error(err.error?.message || 'No se pudo cambiar el envío de conversiones a Meta');
       },
     });
+  }
+
+  // ── Público de compradores (HU113) ──
+  /** Cuenta cuyo selector de cuenta publicitaria está abierto. */
+  audSetup = signal('');
+  audAccounts = signal<AdAccountOption[]>([]);
+  audPick = signal('');
+  audLoading = signal('');
+
+  termsUrl(error?: string): string | null {
+    return error?.match(/https:\/\/business\.facebook\.com\/\S+/)?.[0] ?? null;
+  }
+
+  toggleAudience(a: WaAccount, input: HTMLInputElement) {
+    if (input.checked) {
+      this.audSetup.set(a._id);
+      this.audPick.set(a.metaAudience?.adAccountId ?? '');
+      this.audAccounts.set([]);
+      this.audLoading.set(a._id);
+      this.api.getWaAdAccounts(a._id).subscribe({
+        next: (list) => {
+          this.audAccounts.set(list);
+          if (!this.audPick() && list.length === 1) this.audPick.set(list[0].id);
+          this.audLoading.set('');
+          if (!list.length) this.toast.error('Este número no tiene acceso a ninguna cuenta publicitaria. Vuelve a conectarlo con una persona que administre la cuenta de anuncios.');
+        },
+        error: (err: { error?: { message?: string } }) => {
+          input.checked = false;
+          this.audSetup.set('');
+          this.audLoading.set('');
+          this.toast.error(err.error?.message || 'No se pudieron leer tus cuentas publicitarias');
+        },
+      });
+      return;
+    }
+    if (this.audSetup() === a._id) { this.audSetup.set(''); return; }
+    this.audLoading.set(a._id);
+    this.api.setWaMetaAudience(a._id, false).subscribe({
+      next: (metaAudience) => {
+        this.patchAudience(a._id, metaAudience);
+        this.toast.success('Público de compradores desactivado');
+      },
+      error: (err: { error?: { message?: string } }) => {
+        input.checked = true;
+        this.audLoading.set('');
+        this.toast.error(err.error?.message || 'No se pudo desactivar el público');
+      },
+    });
+  }
+
+  saveAudience(a: WaAccount) {
+    const adAccountId = this.audPick();
+    if (!adAccountId) return;
+    this.audLoading.set(a._id);
+    this.api.setWaMetaAudience(a._id, true, adAccountId).subscribe({
+      next: (metaAudience) => {
+        this.audSetup.set('');
+        this.patchAudience(a._id, metaAudience);
+        if (metaAudience?.lastError) this.toast.error('Público creado, pero Meta rechazó la subida. Revisa el aviso.');
+        else this.toast.success(`Público creado: ${metaAudience?.uploaded ?? 0} compradores subidos`);
+      },
+      error: (err: { error?: { message?: string } }) => {
+        this.audLoading.set('');
+        this.toast.error(err.error?.message || 'No se pudo crear el público');
+      },
+    });
+  }
+
+  syncAudience(a: WaAccount) {
+    this.audLoading.set(a._id);
+    this.api.syncWaMetaAudience(a._id).subscribe({
+      next: (metaAudience) => {
+        this.patchAudience(a._id, metaAudience);
+        if (metaAudience?.lastError) this.toast.error('Meta rechazó la sincronización. Revisa el aviso.');
+        else this.toast.success(`Sincronizado: ${metaAudience?.uploaded ?? 0} compradores`);
+      },
+      error: (err: { error?: { message?: string } }) => {
+        this.audLoading.set('');
+        this.toast.error(err.error?.message || 'No se pudo sincronizar el público');
+      },
+    });
+  }
+
+  private patchAudience(id: string, metaAudience: WaAccount['metaAudience']) {
+    this.accounts.update((list) => list.map((x) => (x._id === id ? { ...x, metaAudience } : x)));
+    this.audLoading.set('');
   }
 
   renewWaToken(a: WaAccount) {

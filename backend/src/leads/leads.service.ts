@@ -656,6 +656,7 @@ export class LeadsService {
   ): Promise<Lead> {
     const lead = await this.findWorkable(id, tenantId, userId, role);
     const previousStage = lead.stage;
+    const previousValue = lead.value ?? 0;
     const stageChanged = dto.stage !== undefined && dto.stage !== previousStage;
     const stages = await this.stagesService.list(tenantId);
     if (stageChanged)
@@ -697,6 +698,13 @@ export class LeadsService {
         leadId: String(lead._id),
         stage: lead.stage,
       });
+    } else if (
+      lead.status === 'won' &&
+      previousValue <= 0 &&
+      (lead.value ?? 0) > 0
+    ) {
+      // Ganada sin monto que ahora lo tiene (HU112): la compra sale ahora.
+      void this.conversions.reportWonValue(lead);
     }
 
     // Cambiar el responsable es derivar o soltar: pasa por su propio flujo,
@@ -754,6 +762,37 @@ export class LeadsService {
       });
     }
     return this.findOne(id, tenantId, userId, role);
+  }
+
+  /**
+   * Da la oportunidad por ganada con el monto cobrado (HU110). Pasa por
+   * `update` para dejar la actividad, las automatizaciones y la conversión.
+   */
+  /** Clave de la etapa de ganado del embudo; 400 si el embudo no tiene. */
+  async wonStageKey(tenantId: string): Promise<string> {
+    const won = (await this.stagesService.list(tenantId)).find(
+      (s) => s.outcome === 'won',
+    );
+    if (!won)
+      throw new BadRequestException(
+        'Tu embudo no tiene una etapa de ganado. Créala en Seguimiento → Etapas.',
+      );
+    return won.key;
+  }
+
+  async markWon(
+    id: string,
+    tenantId: string,
+    userId: string,
+    role: string,
+    value: number,
+    currency?: string,
+  ): Promise<Lead> {
+    return this.update(id, tenantId, userId, role, {
+      stage: await this.wonStageKey(tenantId),
+      value,
+      ...(currency ? { currency } : {}),
+    });
   }
 
   /** Etapa, estado y fecha de cierre van siempre juntos. */
