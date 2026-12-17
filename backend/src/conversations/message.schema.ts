@@ -13,6 +13,12 @@ export type MessageType =
   | 'contact'
   | 'unsupported';
 
+export interface MessageContext {
+  kind: 'story_reply' | 'story_mention' | 'share';
+  /** Miniatura o enlace que entrega Meta (las de historias caducan a las 24 h). */
+  url?: string;
+}
+
 export type MessageStatus =
   | 'pending'
   | 'sent'
@@ -118,6 +124,24 @@ export class Message extends Document {
    */
   @Prop({ type: Types.ObjectId, ref: 'Message' })
   replyToId?: Types.ObjectId;
+
+  /**
+   * De dónde viene el mensaje en Instagram o Messenger (HU119): respuesta a
+   * una historia, mención en una historia o publicación compartida.
+   */
+  @Prop({ type: Object })
+  context?: MessageContext;
+
+  /** Emoji con el que el cliente reaccionó a este mensaje (HU119). */
+  @Prop()
+  reaction?: string;
+
+  /**
+   * Foto de producto de la tienda que en Instagram y Messenger sale como
+   * tarjeta con precio y botón (HU120). En WhatsApp sigue como foto con pie.
+   */
+  @Prop({ type: Object })
+  card?: { title: string; subtitle?: string; url?: string };
 
   @Prop({
     enum: ['pending', 'sent', 'delivered', 'read', 'failed'],

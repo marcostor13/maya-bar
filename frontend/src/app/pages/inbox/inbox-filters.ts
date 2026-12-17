@@ -11,7 +11,7 @@ export type InboxStatusFilter = 'all' | 'unread' | 'auto' | 'mine' | 'unassigned
 interface AgentOption { _id: string; name: string; published: boolean }
 
 /** Campaña de la que vienen chats: anuncio de Meta (`ad`) o campaña de Maya. */
-export interface CampaignOption { key: string; kind: 'ad' | 'campaign'; id: string; name: string; count: number }
+export interface CampaignOption { key: string; kind: 'ad' | 'campaign' | 'link'; id: string; name: string; count: number }
 
 /**
  * Filtros de la bandeja. El estado (no leídos, agente/manual) se aplica en el
@@ -105,7 +105,7 @@ export interface CampaignOption { key: string; kind: 'ad' | 'campaign'; id: stri
               @for (c of campaigns(); track c.key) {
                 <button type="button" class="f-opt" [class.active]="draftCampaign() === c.key" (click)="draftCampaign.set(c.key)">
                   <lucide-icon [img]="Megaphone" [size]="13" [strokeWidth]="2.4"></lucide-icon>
-                  {{ c.name }} <em>· {{ c.kind === 'ad' ? 'anuncio' : 'campaña' }} · {{ c.count }}</em>
+                  {{ c.name }} <em>· {{ c.kind === 'ad' ? 'anuncio' : c.kind === 'link' ? 'link' : 'campaña' }} · {{ c.count }}</em>
                 </button>
               }
               @if (campaigns().length === 0) { <small class="f-none">Aún no hay chats que vengan de un anuncio o una campaña.</small> }

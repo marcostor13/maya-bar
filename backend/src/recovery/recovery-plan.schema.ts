@@ -104,7 +104,7 @@ export interface RecoverySegment {
 }
 
 export interface RecoveryCampaignFilter {
-  kind: 'ad' | 'campaign';
+  kind: 'ad' | 'campaign' | 'link';
   id: string;
   name: string;
 }

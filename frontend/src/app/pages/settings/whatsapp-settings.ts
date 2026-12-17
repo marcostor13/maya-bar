@@ -276,7 +276,7 @@ declare const FB: any;
           <div class="field">
             <label class="label">Access Token *</label>
             <div class="input-wrap">
-              <input class="input" [type]="showToken() ? 'text' : 'password'" [(ngModel)]="accForm()!.waAccessToken" placeholder="EAAG…" />
+              <input class="input" [type]="showToken() ? 'text' : 'password'" [(ngModel)]="accForm()!.waAccessToken" [placeholder]="accForm()!.hasToken ? 'Guardado · déjalo vacío para no cambiarlo' : 'EAAG…'" autocomplete="off" aria-label="Access token de WhatsApp" />
               <button class="eye-btn" (click)="showToken.set(!showToken())" type="button">
                 <lucide-icon [img]="showToken() ? EyeOff : Eye" [size]="16"></lucide-icon>
               </button>

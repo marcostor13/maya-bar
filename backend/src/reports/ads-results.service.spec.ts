@@ -28,6 +28,7 @@ describe('AdsResultsService (HU114)', () => {
             name: 'Demo gratis',
             chats: 3,
             customerIds: [ana, beto, caro],
+            channels: ['whatsapp', 'messenger'],
           },
           { _id: 'ad2', name: 'Precios', chats: 1, customerIds: [] },
         ]),
@@ -96,6 +97,7 @@ describe('AdsResultsService (HU114)', () => {
     expect(ad1).toEqual({
       adId: 'ad1',
       name: 'Demo gratis',
+      channels: ['messenger', 'whatsapp'],
       chats: 3,
       qualified: 2, // Ana (ganada) y Beto (calificado); Caro perdida no.
       sales: 1,
@@ -115,6 +117,17 @@ describe('AdsResultsService (HU114)', () => {
       amount: 1068.2,
       sentToMeta: 2,
     });
+  });
+
+  it('HU121: filtra por canal y descarta un canal desconocido', async () => {
+    await service.summary(tenantId, 30, 'instagram');
+    expect(convModel.aggregate.mock.calls[0][0][0].$match.channel).toBe(
+      'instagram',
+    );
+    await service.summary(tenantId, 30, 'telegram');
+    expect(
+      convModel.aggregate.mock.calls[1][0][0].$match.channel,
+    ).toBeUndefined();
   });
 
   it('C5: solo 7, 30 o 90 días; cualquier otro valor usa 30', async () => {

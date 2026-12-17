@@ -70,7 +70,7 @@ describe('Meta Lead Ads (HU60, e2e)', () => {
       .set('Content-Type', 'application/json')
       .set('X-Hub-Signature-256', `sha256=${sig}`)
       .send(body)
-      .expect(200);
+      .expect(opts.badSig ? 401 : 200);
   };
 
   const settled = async (leadgenId: string) => {

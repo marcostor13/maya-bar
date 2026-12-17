@@ -624,12 +624,13 @@ describe('Empresas, eventos, campañas y entradas públicas (e2e)', () => {
     });
 
     it('los webhooks aceptan basura sin caerse', async () => {
-      for (const path of [
-        '/wa/webhook/cloud',
-        '/ig/webhook',
-        '/messenger/webhook',
-      ])
-        await http().post(path).send({ cualquier: 'cosa' }).expect(200);
+      await http()
+        .post('/wa/webhook/cloud')
+        .send({ cualquier: 'cosa' })
+        .expect(200);
+      // Instagram y Messenger exigen la firma de Meta (HU115).
+      for (const path of ['/ig/webhook', '/messenger/webhook'])
+        await http().post(path).send({ cualquier: 'cosa' }).expect(401);
       // La app sigue viva después de procesarla en segundo plano.
       await http().get('/').expect(200);
     });

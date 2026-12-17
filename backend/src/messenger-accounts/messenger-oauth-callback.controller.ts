@@ -1,9 +1,10 @@
 import { Controller, Get, Query, Res, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Response } from 'express';
-import { MessengerAccountsService } from './messenger-accounts.service';
 import { MessengerOAuthService } from '../messenger/messenger-oauth.service';
-import { MessengerService } from '../messenger/messenger.service';
+import { ChannelOAuthPendingService } from '../channel-health/channel-oauth-pending';
+import { friendlyMetaError } from '../shared/meta-errors';
+import type { MsPendingOAuth } from './messenger-accounts.service';
 
 /**
  * Callback PÚBLICO (sin JWT) al que Meta redirige el navegador tras la autorización.
@@ -15,9 +16,8 @@ export class MessengerOAuthCallbackController {
   private readonly logger = new Logger(MessengerOAuthCallbackController.name);
 
   constructor(
-    private accounts: MessengerAccountsService,
     private oauth: MessengerOAuthService,
-    private ms: MessengerService,
+    private pending: ChannelOAuthPendingService,
     private config: ConfigService,
   ) {}
 
@@ -38,7 +38,10 @@ export class MessengerOAuthCallbackController {
       );
 
     if (errorDescription)
-      return redirect({ ms_oauth: 'error', reason: errorDescription });
+      return redirect({
+        ms_oauth: 'error',
+        reason: friendlyMetaError(errorDescription),
+      });
     if (!code || !state)
       return redirect({
         ms_oauth: 'error',
@@ -61,36 +64,26 @@ export class MessengerOAuthCallbackController {
       if (pages.length === 0)
         return redirect({
           ms_oauth: 'error',
-          reason: 'No autorizaste ninguna página de Facebook',
+          reason: friendlyMetaError('No autorizaste ninguna página'),
         });
 
-      const accounts = await this.accounts.upsertFromOAuth(
+      // HU118: no se conecta todo. Se guarda el paso (cifrado, 15 min) y el
+      // usuario elige qué Páginas conecta en Maya.
+      const pending = await this.pending.create<MsPendingOAuth>(
         decoded.tenantId,
-        pages,
-        long.expiresIn
-          ? new Date(Date.now() + long.expiresIn * 1000)
-          : undefined,
+        'messenger',
+        {
+          pages,
+          tokenExpiresAt: long.expiresIn
+            ? new Date(Date.now() + long.expiresIn * 1000).toISOString()
+            : undefined,
+          oauthUserId: await this.oauth.fetchUserId(long.accessToken),
+        },
       );
-
-      for (const account of accounts) {
-        const sub = await this.ms.subscribeWebhook(
-          this.accounts.toConfig(account),
-        );
-        if (!sub.success)
-          this.logger.warn(
-            `No se pudo suscribir webhook para la página ${account.pageId}: ${sub.message}`,
-          );
-      }
-      return redirect({
-        ms_oauth: 'success',
-        connected: String(accounts.length),
-      });
+      return redirect({ ms_oauth: 'select', pending });
     } catch (err) {
       this.logger.error(`Messenger OAuth callback error: ${String(err)}`);
-      return redirect({
-        ms_oauth: 'error',
-        reason: 'No se pudo completar la conexión con Messenger',
-      });
+      return redirect({ ms_oauth: 'error', reason: friendlyMetaError(err) });
     }
   }
 }

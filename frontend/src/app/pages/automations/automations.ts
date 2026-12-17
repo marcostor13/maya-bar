@@ -4,15 +4,15 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
   LucideAngularModule, Workflow, Plus, Trash2, ArrowUp, ArrowDown, Play, Pause, Clock, MessageCircle,
-  Mail, MessageSquare, Tag, Target, UserCheck, Bell, Webhook, GitBranch, Copy, LogOut,
+  Mail, MessageSquare, Tag, Target, UserCheck, Bell, Webhook, GitBranch, Copy, LogOut, Reply,
 } from 'lucide-angular';
 import { ToastService } from '../../shared/toast';
 import { ConfirmService } from '../../shared/confirm';
 import { FormPageComponent } from '../../shared/form-page';
 import { environment } from '../../../environments/environment';
 
-export type TriggerType = 'form_submitted' | 'contact_created' | 'tag_added' | 'stage_changed' | 'event_registered' | 'no_reply' | 'date_field' | 'email_opened' | 'email_clicked' | 'score_reached';
-export type StepType = 'wait' | 'whatsapp' | 'email' | 'sms' | 'tag' | 'untag' | 'stage' | 'assign' | 'reminder' | 'webhook' | 'condition';
+export type TriggerType = 'form_submitted' | 'contact_created' | 'tag_added' | 'stage_changed' | 'event_registered' | 'no_reply' | 'date_field' | 'email_opened' | 'email_clicked' | 'score_reached' | 'dm_received';
+export type StepType = 'wait' | 'whatsapp' | 'email' | 'sms' | 'tag' | 'untag' | 'stage' | 'assign' | 'reminder' | 'webhook' | 'condition' | 'reply_dm';
 
 export interface Step {
   id?: string;
@@ -23,7 +23,9 @@ export interface Step {
   tag?: string; stage?: string; userId?: string; title?: string; dueMinutes?: number; url?: string;
   condition?: 'replied' | 'not_replied' | 'has_tag' | 'lacks_tag' | 'score_at_least'; otherwise?: 'exit' | 'skip_next'; minScore?: number;
 }
-export interface Trigger { type: TriggerType; formId?: string; tag?: string; stage?: string; eventId?: string; hours?: number; field?: string; offsetDays?: number; campaignId?: string; minScore?: number }
+export interface Trigger { type: TriggerType; formId?: string; tag?: string; stage?: string; eventId?: string; hours?: number; field?: string; offsetDays?: number; campaignId?: string; minScore?: number;
+  /** dm_received (HU122) */
+  channel?: 'instagram' | 'messenger'; keywords?: string; firstMessage?: boolean; fromAd?: boolean }
 export interface Stats { entered: number; active: number; completed: number; replied: number; exited: number }
 export interface Automation {
   _id: string; name: string; active: boolean; trigger: Trigger; steps: Step[]; exitOnReply: boolean;
@@ -42,11 +44,12 @@ export const TRIGGER_LABEL: Record<TriggerType, string> = {
   no_reply: 'No responde en un tiempo', date_field: 'Llega una fecha del contacto',
   email_opened: 'Abre un email de campaña', email_clicked: 'Hace clic en un email de campaña',
   score_reached: 'El puntaje del lead llega a un valor',
+  dm_received: 'Escribe por Instagram o Messenger',
 };
 export const STEP_LABEL: Record<StepType, string> = {
   wait: 'Esperar', whatsapp: 'Enviar WhatsApp', email: 'Enviar email', sms: 'Enviar SMS', tag: 'Añadir etiqueta',
   untag: 'Quitar etiqueta', stage: 'Mover de etapa', assign: 'Asignar responsable', reminder: 'Crear recordatorio',
-  webhook: 'Llamar a un webhook', condition: 'Condición',
+  webhook: 'Llamar a un webhook', condition: 'Condición', reply_dm: 'Responder por Instagram o Messenger',
 };
 const EXIT_LABEL: Record<string, string> = {
   replied: 'Respondió', suppressed: 'No contactar', left_rule: 'Salió de la regla', condition: 'No cumplió la condición',
@@ -172,6 +175,18 @@ const EXIT_LABEL: Record<string, string> = {
                     @for (c of emailCampaigns(); track c._id) { <option [value]="c._id">{{ c.name }}</option> }
                   </select></div>
               }
+              @case ('dm_received') {
+                <div><label for="t-ch">Canal</label>
+                  <select id="t-ch" class="select" name="channel" [(ngModel)]="e.trigger.channel">
+                    <option [ngValue]="undefined">Instagram y Messenger</option>
+                    <option value="instagram">Instagram</option>
+                    <option value="messenger">Messenger</option>
+                  </select></div>
+                <div><label for="t-kw">Palabras clave (separadas por coma)</label>
+                  <input id="t-kw" class="input" name="keywords" maxlength="300" [(ngModel)]="e.trigger.keywords" placeholder="precio, costo, cuánto" /></div>
+                <label class="check check-inline"><input type="checkbox" name="firstMessage" [(ngModel)]="e.trigger.firstMessage" /> Solo la primera vez que escribe</label>
+                <label class="check check-inline"><input type="checkbox" name="fromAd" [(ngModel)]="e.trigger.fromAd" /> Solo si vino de un anuncio</label>
+              }
               @case ('score_reached') {
                 <div><label for="t-score">Puntaje mínimo (1–100)</label><input id="t-score" class="input" type="number" min="1" max="100" name="minScore" [(ngModel)]="e.trigger.minScore" /></div>
               }
@@ -233,6 +248,10 @@ const EXIT_LABEL: Record<string, string> = {
                   @case ('email') {
                     <div class="full"><label [for]="'sj' + i">Asunto</label><input [id]="'sj' + i" class="input" [name]="'sj' + i" [(ngModel)]="s.subject" /></div>
                     <div class="full"><label [for]="'eb' + i">Texto</label><textarea [id]="'eb' + i" class="textarea" rows="4" [name]="'eb' + i" [(ngModel)]="s.text"></textarea></div>
+                  }
+                  @case ('reply_dm') {
+                    <div class="full"><label [for]="'rd' + i">Respuesta</label><textarea [id]="'rd' + i" class="textarea" rows="3" maxlength="1000" [name]="'rd' + i" [(ngModel)]="s.text"></textarea>
+                      <p class="muted small">Sale por el mismo chat. Meta solo deja escribir hasta 24 h después del último mensaje del cliente: fuera de ese plazo el paso se salta y queda anotado.</p></div>
                   }
                   @case ('sms') {
                     <div class="full"><label [for]="'sm' + i">SMS</label><textarea [id]="'sm' + i" class="textarea" rows="2" maxlength="480" [name]="'sm' + i" [(ngModel)]="s.text"></textarea></div>
@@ -362,6 +381,8 @@ const EXIT_LABEL: Record<string, string> = {
     .grow { flex: 1; }
     .add-step { margin-bottom: 20px; max-width: 320px; }
     .check { display: flex; align-items: center; gap: 8px; color: var(--color-text-main); font-weight: 500; margin: 8px 0; }
+    /* Junto a campos con etiqueta: a la altura del campo, no de la etiqueta. */
+    .check-inline { align-self: end; min-height: 44px; margin: 0; }
     .secret { display: block; word-break: break-all; padding: 12px; background: var(--color-bg-light); border-radius: var(--radius-md); font-size: 13px; }
     .runs { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
     .runs li { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
@@ -383,7 +404,7 @@ export class AutomationsComponent implements OnInit {
   readonly stepTypes = Object.keys(STEP_LABEL) as StepType[];
   readonly stepIcon: Record<StepType, typeof Clock> = {
     wait: Clock, whatsapp: MessageCircle, email: Mail, sms: MessageSquare, tag: Tag, untag: Tag, stage: Target,
-    assign: UserCheck, reminder: Bell, webhook: Webhook, condition: GitBranch,
+    assign: UserCheck, reminder: Bell, webhook: Webhook, condition: GitBranch, reply_dm: Reply,
   };
 
   items = signal<Automation[]>([]);
@@ -438,6 +459,11 @@ export class AutomationsComponent implements OnInit {
     if (t.type === 'no_reply' && t.hours) return `${base}: ${t.hours} h`;
     if (t.type === 'date_field' && t.field) return `${base}: ${t.field}`;
     if (t.type === 'score_reached' && t.minScore) return `${base}: ${t.minScore}`;
+    if (t.type === 'dm_received') {
+      const ch = t.channel === 'instagram' ? 'Instagram' : t.channel === 'messenger' ? 'Messenger' : '';
+      const parts = [ch ? 'Escribe por ' + ch : base, t.keywords ? '«' + t.keywords + '»' : ''].filter(Boolean);
+      return parts.join(': ');
+    }
     return base;
   }
 

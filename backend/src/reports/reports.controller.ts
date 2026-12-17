@@ -39,10 +39,14 @@ export class ReportsController {
     private ads: AdsResultsService,
   ) {}
 
-  /** Resultados por anuncio de Click-to-WhatsApp (HU114). Antes de `:id`. */
+  /** Resultados por anuncio de WhatsApp, Instagram y Messenger (HU114, HU121). Antes de `:id`. */
   @Get('ads')
-  adsResults(@Query('days') days: string, @Request() req: AuthReq) {
-    return this.ads.summary(req.user.tenantId, days);
+  adsResults(
+    @Query('days') days: string,
+    @Query('channel') channel: string,
+    @Request() req: AuthReq,
+  ) {
+    return this.ads.summary(req.user.tenantId, days, channel);
   }
 
   @Get('meta')

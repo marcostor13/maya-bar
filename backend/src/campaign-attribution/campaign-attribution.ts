@@ -1,10 +1,15 @@
 import { Types, type Model } from 'mongoose';
 import type { AdReferral } from '../shared/ad-referral';
 
+export type CampaignKind = 'ad' | 'campaign' | 'link';
+
 /** Origen de campaña de una conversación (primer toque). */
 export interface ConversationCampaign {
-  /** `ad`: anuncio de Meta (Click-to-WhatsApp). `campaign`: campaña de Maya. */
-  kind: 'ad' | 'campaign';
+  /**
+   * `ad`: anuncio de Meta (WhatsApp, Instagram o Messenger). `campaign`:
+   * campaña de Maya. `link`: link corto a m.me / ig.me con `ref` (HU121).
+   */
+  kind: CampaignKind;
   /** Id del anuncio o de la campaña de Maya. */
   id: string;
   name: string;
@@ -53,14 +58,16 @@ export function campaignFromReferral(
   };
 }
 
-/** `ad:<id>` o `campaign:<ObjectId>`; cualquier otra cosa es inválida. */
+/** `ad:<id>`, `campaign:<ObjectId>` o `link:<ObjectId>`; lo demás es inválido. */
 export function parseCampaignFilter(
   value?: string | null,
-): { kind: 'ad' | 'campaign'; id: string } | null {
-  const m = /^(ad|campaign):([A-Za-z0-9_-]{1,64})$/.exec((value ?? '').trim());
+): { kind: CampaignKind; id: string } | null {
+  const m = /^(ad|campaign|link):([A-Za-z0-9_-]{1,64})$/.exec(
+    (value ?? '').trim(),
+  );
   if (!m) return null;
-  const kind = m[1] as 'ad' | 'campaign';
-  if (kind === 'campaign' && !Types.ObjectId.isValid(m[2])) return null;
+  const kind = m[1] as CampaignKind;
+  if (kind !== 'ad' && !Types.ObjectId.isValid(m[2])) return null;
   return { kind, id: m[2] };
 }
 

@@ -56,6 +56,23 @@ electrónico SUNAT por correo → renovación, fallo, cambio y cancelación.
 | HU72 | Plan agencia y marca blanca |
 | HU73 | Agente de IA por voz |
 
+## Bloque D — Instagram y Messenger con los permisos aprobados (2026-12-16)
+
+Orden: primero la seguridad (D1), luego la conexión y la Bandeja (D2), después el crecimiento (D3).
+
+| HU | Título | Grupo | Depende de |
+|---|---|---|---|
+| ~~HU115~~ | Webhooks seguros y sin pérdidas — **terminada 2026-12-16** | D1 | — |
+| ~~HU116~~ | Tokens cifrados, renovados solos y nunca en el navegador — **terminada 2026-12-16** | D1 | — |
+| ~~HU117~~ | Desautorización y borrado de datos que exige Meta — **terminada 2026-12-16** | D1 | HU116 |
+| ~~HU118~~ | Conectar Instagram y Messenger en un minuto — **terminada 2026-12-16** | D2 | HU116 |
+| ~~HU119~~ | Bandeja completa (24 h, ecos, leído, historias, contacto automático) — **terminada 2026-12-17** | D2 | HU115 |
+| ~~HU120~~ | Botones, preguntas frecuentes y menú — **terminada 2026-12-17** | D3 | HU119 |
+| ~~HU121~~ | Medir los anuncios a Instagram y Messenger — **terminada 2026-12-17** | D3 | HU115 |
+| ~~HU122~~ | Automatizaciones y seguimiento — **terminada 2026-12-17** | D3 | HU119 |
+| ~~HU123~~ | Salud de los canales y pruebas de punta a punta — **terminada 2026-12-17** | D1–D3 (se va completando) | HU115 |
+| HU124 | Permisos de Meta adicionales | Decisión del usuario | — |
+
 Fuera del backlog por ahora (no es para esta etapa): marketplace de apps,
 objetos a medida, certificación SOC 2.
 

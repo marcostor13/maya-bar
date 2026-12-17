@@ -14,10 +14,13 @@ import {
 } from '../whatsapp-accounts/whatsapp-account.schema';
 import { Customer } from '../customers/customer.schema';
 import { Lead } from '../leads/lead.schema';
-import { MetaApiError, MetaGraphClient } from '../shared/meta-graph.client';
+import {
+  MetaApiError,
+  MetaGraphClient,
+  graphVersion,
+} from '../shared/meta-graph.client';
 import { phoneDigits } from '../shared/phone';
 
-const GRAPH_VERSION = 'v23.0';
 /** Máximo de filas por llamada a `/{audience}/users`. */
 export const AUDIENCE_BATCH = 10_000;
 const AUDIENCE_NAME = 'Compradores — Maya CRM';
@@ -66,7 +69,7 @@ export class MetaAudienceService {
         }[];
       }>('/me/adaccounts', {
         accessToken: token,
-        version: GRAPH_VERSION,
+        version: graphVersion(),
         params: { fields: 'name,account_id,account_status', limit: '100' },
       });
       return (res.data ?? [])
@@ -118,7 +121,7 @@ export class MetaAudienceService {
           `/act_${adAccountId}/customaudiences`,
           {
             accessToken: token,
-            version: GRAPH_VERSION,
+            version: graphVersion(),
             json: {
               name: AUDIENCE_NAME,
               subtype: 'CUSTOM',
@@ -189,7 +192,7 @@ export class MetaAudienceService {
       for (let i = 0; i < hashes.length; i += AUDIENCE_BATCH) {
         await this.graph.post(`/${prefs.audienceId}/users`, {
           accessToken: account.waAccessToken,
-          version: GRAPH_VERSION,
+          version: graphVersion(),
           json: {
             payload: {
               schema: 'PHONE_SHA256',

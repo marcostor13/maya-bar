@@ -60,7 +60,7 @@ describe('MessengerOAuthService', () => {
     it('pide los permisos de páginas y mensajería', () => {
       const url = new URL(service.buildAuthorizeUrl('st1'));
       expect(url.origin + url.pathname).toBe(
-        'https://www.facebook.com/v21.0/dialog/oauth',
+        'https://www.facebook.com/v23.0/dialog/oauth',
       );
       expect(url.searchParams.get('client_id')).toBe('app1');
       expect(url.searchParams.get('redirect_uri')).toBe(

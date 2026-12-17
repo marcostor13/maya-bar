@@ -191,9 +191,10 @@ describe('ConversationsService — ventana de 24 h (HU27)', () => {
       applies: false,
       open: true,
     });
+    // Instagram y Messenger sí tienen ventana desde HU119.
     conv = makeConv({ channel: 'instagram' });
     expect((await service.getWindow(String(convOid), tenantId)).applies).toBe(
-      false,
+      true,
     );
     conv = makeConv({ channel: 'email' });
     expect((await service.getWindow(String(convOid), tenantId)).applies).toBe(

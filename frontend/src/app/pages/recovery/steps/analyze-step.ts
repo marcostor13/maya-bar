@@ -101,7 +101,7 @@ const WORKING_TIPS = [
             <select id="rec-campaign" class="select" [(ngModel)]="campaign">
               <option value="">Todas las conversaciones</option>
               @for (c of campaigns(); track c.key) {
-                <option [value]="c.key">{{ c.name }} · {{ c.kind === 'ad' ? 'anuncio' : 'campaña' }} ({{ c.count }} chats)</option>
+                <option [value]="c.key">{{ c.name }} · {{ c.kind === 'ad' ? 'anuncio' : c.kind === 'link' ? 'link' : 'campaña' }} ({{ c.count }} chats)</option>
               }
             </select>
           </div>

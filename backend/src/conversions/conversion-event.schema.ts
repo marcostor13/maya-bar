@@ -67,6 +67,13 @@ export class ConversionEvent extends Document {
   @Prop({ type: Types.ObjectId })
   waAccountId?: Types.ObjectId;
 
+  /** Página de Messenger por la que se manda a Meta (HU121). */
+  @Prop({ type: Types.ObjectId })
+  msAccountId?: Types.ObjectId;
+
+  /** Id del cliente en esa Página (PSID): con él Meta casa el chat del anuncio. */
+  @Prop() psid?: string;
+
   // --- Atribución (de dónde salió el cliente) ---
   @Prop() ctwaClid?: string;
   @Prop() adId?: string;

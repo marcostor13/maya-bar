@@ -9,7 +9,7 @@ import {
   Mic, Square, Bot, Plug, Search, Check, CheckCheck, Clock, AlertCircle, X, Trash2, ArrowLeft,
   Download, MapPin, Instagram, Facebook, Globe, RefreshCw, Smile, UserRound, Phone, PhoneForwarded,
   UserPlus, ContactRound, Target, MoreVertical, Tag, Ban as BanIcon,
-  CheckCheck as ReadIcon, Reply, Sparkles, Mail, SquarePen, MessageCircle,
+  CheckCheck as ReadIcon, Reply, Sparkles, Link2, Mail, SquarePen, MessageCircle,
   CalendarPlus, ListChecks, ShieldBan, ShieldCheck, Users, UserCheck, UserMinus, Hand, Megaphone,
   SquareCheck, WifiOff, Copy, CircleDollarSign,
 } from 'lucide-angular';
@@ -90,6 +90,12 @@ interface Msg {
   at: string;
   /** Mensaje citado, como en WhatsApp. */
   replyToId?: string;
+  /** Historia, mención o publicación de la que viene (Instagram/Messenger, HU119). */
+  context?: { kind: 'story_reply' | 'story_mention' | 'share'; url?: string };
+  /** Emoji con el que reaccionó el cliente (HU119). */
+  reaction?: string;
+  /** Producto enviado como tarjeta en Instagram/Messenger (HU120). */
+  card?: { title: string; subtitle?: string; url?: string };
   /** Solo correo: asunto del mensaje. */
   subject?: string;
   /** El cliente mandó un adjunto que el canal no entregó o no se pudo bajar. */
@@ -186,7 +192,7 @@ interface Conv {
   escalationReason?: string;
   escalationNotifiedTo?: string[];
   /** Campaña de la que vino el chat (anuncio de Meta o campaña de Maya). */
-  campaign?: { kind: 'ad' | 'campaign'; id: string; name: string; at?: string };
+  campaign?: { kind: 'ad' | 'campaign' | 'link'; id: string; name: string; at?: string };
   /** Etiquetas del contacto vinculado; las adjunta el backend al listar. */
   tags?: string[];
   /** Pidió no recibir comunicaciones: fuera de campañas y sin agente IA. */
@@ -480,7 +486,7 @@ const EMOJIS = [
                       </span>
                     }
                     @if (c.campaign) {
-                      <span class="tag tag-campaign" [title]="(c.campaign.kind === 'ad' ? 'Vino del anuncio ' : 'Vino de la campaña ') + c.campaign.name">
+                      <span class="tag tag-campaign" [title]="(c.campaign.kind === 'ad' ? 'Vino del anuncio ' : c.campaign.kind === 'link' ? 'Vino del link ' : 'Vino de la campaña ') + c.campaign.name">
                         <lucide-icon [img]="Megaphone" [size]="11" [strokeWidth]="2.4"></lucide-icon> {{ c.campaign.name }}
                       </span>
                     }
@@ -574,7 +580,7 @@ const EMOJIS = [
                 </button>
               }
               @if (selected()!.campaign; as camp) {
-                <span class="tag tag-campaign" [title]="(camp.kind === 'ad' ? 'Vino del anuncio ' : 'Vino de la campaña ') + camp.name">
+                <span class="tag tag-campaign" [title]="(camp.kind === 'ad' ? 'Vino del anuncio ' : camp.kind === 'link' ? 'Vino del link ' : 'Vino de la campaña ') + camp.name">
                   <lucide-icon [img]="Megaphone" [size]="12" [strokeWidth]="2.4"></lucide-icon> {{ camp.name }}
                 </span>
               }
@@ -887,7 +893,31 @@ const EMOJIS = [
                     }
                     }
 
-                    @if (m.text && m.type !== 'location') {
+                    @if (m.context; as ctx) {
+                      <div class="msg-context">
+                        @if (ctx.kind === 'story_reply' && ctx.url && !brokenStory().has(m._id)) {
+                          <img class="msg-story" [src]="ctx.url" alt="Historia a la que respondió" loading="lazy" (error)="markStoryBroken(m._id)" />
+                        }
+                        <span class="msg-context-label">
+                          <lucide-icon [img]="ctx.kind === 'share' ? Link2 : Sparkles" [size]="12" [strokeWidth]="2.4" aria-hidden="true"></lucide-icon>
+                          {{ ctx.kind === 'story_reply' ? (brokenStory().has(m._id) || !ctx.url ? 'Respondió a tu historia (ya no está disponible)' : 'Respondió a tu historia')
+                            : ctx.kind === 'story_mention' ? 'Te mencionó en su historia' : 'Compartió una publicación' }}
+                        </span>
+                        @if (ctx.kind === 'share' && ctx.url) {
+                          <a class="msg-context-link" [href]="ctx.url" target="_blank" rel="noopener noreferrer">Ver publicación</a>
+                        }
+                      </div>
+                    }
+
+                    @if (m.card; as card) {
+                      <div class="msg-card">
+                        <strong>{{ card.title }}</strong>
+                        @if (card.subtitle) { <span>{{ card.subtitle }}</span> }
+                        @if (card.url) { <a class="msg-context-link" [href]="card.url" target="_blank" rel="noopener noreferrer">Ver producto</a> }
+                      </div>
+                    }
+
+                    @if (m.text && m.type !== 'location' && m.text !== m.card?.title) {
                       <p class="bubble-text"><app-rich-text [text]="m.text" /></p>
                     }
 
@@ -909,6 +939,9 @@ const EMOJIS = [
                       </div>
                     }
 
+                    @if (m.reaction) {
+                      <span class="msg-reaction" role="img" [attr.aria-label]="'Reacción del cliente: ' + m.reaction">{{ m.reaction }}</span>
+                    }
                     <span class="meta">
                       {{ shortTime(m.at) }}
                       @if (m.direction === 'out') {
@@ -962,10 +995,14 @@ const EMOJIS = [
             }
           </footer>
           } @else if (!chatWindow().open) {
-          <footer class="composer composer-blocked composer-window">
+          <footer class="composer composer-blocked composer-window" role="status">
             <lucide-icon [img]="Clock" [size]="16" [strokeWidth]="2.4"></lucide-icon>
-            <span>Pasaron más de 24 h desde el último mensaje del cliente: WhatsApp solo permite enviarle una plantilla aprobada. Cuando responda, podrás escribirle normal.</span>
-            <button class="btn btn-sm btn-primary" (click)="templateOpen.set(true)">Enviar plantilla</button>
+            @if (isMetaDm()) {
+              <span>Pasaron más de 24 h desde el último mensaje del cliente: {{ channelName() }} no permite escribirle hasta que vuelva a escribir. Cuando responda, podrás contestarle normal.</span>
+            } @else {
+              <span>Pasaron más de 24 h desde el último mensaje del cliente: WhatsApp solo permite enviarle una plantilla aprobada. Cuando responda, podrás escribirle normal.</span>
+              <button class="btn btn-sm btn-primary" (click)="templateOpen.set(true)">Enviar plantilla</button>
+            }
           </footer>
           } @else {
           <footer class="composer">
@@ -1031,7 +1068,9 @@ const EMOJIS = [
               <div class="window-hint" [class.window-soon]="chatWindow().msLeft < 2 * 3600000">
                 <lucide-icon [img]="Clock" [size]="12" [strokeWidth]="2.4"></lucide-icon>
                 Puedes escribir libremente {{ windowLeft() }} más
-                <button type="button" class="window-tpl" (click)="templateOpen.set(true)">Enviar plantilla</button>
+                @if (!isMetaDm()) {
+                  <button type="button" class="window-tpl" (click)="templateOpen.set(true)">Enviar plantilla</button>
+                }
               </div>
             }
             <div class="composer-row">
@@ -1499,8 +1538,10 @@ const EMOJIS = [
 
 
     .channel-tabs { display: flex; gap: 4px; padding: 3px; border-radius: var(--radius-pill);
-      background: var(--color-bg-app); border: 1px solid var(--color-border); min-width: 0; }
-    .channel-tab { flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center;
+      background: var(--color-bg-app); border: 1px solid var(--color-border); min-width: 0;
+      overflow-x: auto; scrollbar-width: none; }
+    .channel-tabs::-webkit-scrollbar { display: none; }
+    .channel-tab { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center;
       gap: 5px; padding: 6px 12px; border: none; background: none; cursor: pointer;
       border-radius: var(--radius-pill); font-size: 12.5px; font-weight: 600;
       color: var(--color-text-muted); transition: all .18s; white-space: nowrap; }
@@ -1510,7 +1551,7 @@ const EMOJIS = [
       .channel-tabs::-webkit-scrollbar { display: none; }
       .channel-tab { flex: 0 0 auto; min-height: 40px; max-width: 160px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
     }
-    .channel-tab.active { background: #fff; color: var(--color-brand);
+    .channel-tab.active { background: var(--color-white); color: var(--color-brand);
       box-shadow: var(--shadow-sm); }
     .tab-badge { background: var(--color-brand); color: #fff; border-radius: var(--radius-pill);
       font-size: 10px; font-weight: 700; padding: 1px 6px; min-width: 16px; }
@@ -1978,6 +2019,15 @@ const EMOJIS = [
     .msg-menu-preview { margin: 0 4px 4px; font-size: 13px; color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .msg-menu .btn { min-height: 48px; justify-content: flex-start; gap: 10px; font-size: 15px; }
 
+    /* Contexto de Instagram/Messenger y reacción del cliente (HU119). */
+    .msg-context { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; border-radius: 12px; background: var(--color-bg-light); }
+    .msg-story { width: 96px; max-height: 170px; object-fit: cover; border-radius: 10px; }
+    .msg-context-label { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--color-text-muted); }
+    .msg-context-link { font-size: 12px; font-weight: 600; color: var(--color-primary); }
+    .msg-card { display: flex; flex-direction: column; gap: 2px; font-size: 13px; padding: 4px 2px; }
+    .msg-card span { color: var(--color-text-muted); }
+    .msg-reaction { position: absolute; bottom: -12px; right: 10px; font-size: 14px; line-height: 1; background: var(--color-white); border-radius: 9999px; padding: 3px 5px; box-shadow: var(--shadow-sm); }
+    .row:has(.msg-reaction) { margin-bottom: 10px; }
     .quote {
       display: flex; flex-direction: column; gap: 1px; width: 100%;
       text-align: left; border: none; cursor: pointer;
@@ -2379,6 +2429,7 @@ export class InboxComponent implements OnInit, OnDestroy {
   readonly Reply = Reply;
   readonly Copy = Copy;
   readonly Sparkles = Sparkles;
+  readonly Link2 = Link2;
   readonly Mail = Mail;
   readonly SquarePen = SquarePen;
   readonly MessageCircle = MessageCircle;
@@ -2451,6 +2502,12 @@ export class InboxComponent implements OnInit, OnDestroy {
 
   /** El hilo abierto es un correo: cambia el redactor (asunto, sin emojis ni voz). */
   isEmail = computed(() => this.selected()?.channel === 'email');
+  /** Instagram y Messenger: ventana de 24 h sin plantillas (HU119). */
+  isMetaDm = computed(() => ['instagram', 'messenger'].includes(this.selected()?.channel ?? ''));
+  channelName = computed(() => (this.selected()?.channel === 'instagram' ? 'Instagram' : 'Messenger'));
+  /** Historias cuya miniatura ya caducó en Meta (se muestran sin imagen). */
+  brokenStory = signal<ReadonlySet<string>>(new Set());
+  markStoryBroken(id: string) { this.brokenStory.update(s => new Set(s).add(id)); }
   /** Asunto del correo que se va a enviar; se propone "Re: <asunto del hilo>". */
   subject = signal('');
 

@@ -28,6 +28,18 @@ describe('InstagramService', () => {
       expect(graph.post).not.toHaveBeenCalled();
     });
 
+    it('HU123: en producción no simula: sin acceso el envío falla', async () => {
+      const prev = process.env.NODE_ENV;
+      process.env.NODE_ENV = 'production';
+      try {
+        await expect(service.sendMessage('123', 'hola', {})).rejects.toThrow(
+          /vuelve a conectarla/,
+        );
+      } finally {
+        process.env.NODE_ENV = prev;
+      }
+      expect(graph.post).not.toHaveBeenCalled();
+    });
     it('modo mock: no llama a la API si falta token o IG ID', async () => {
       await service.sendMessage('123', 'hola', {});
       expect(graph.post).not.toHaveBeenCalled();
@@ -86,7 +98,10 @@ describe('InstagramService', () => {
       expect(graph.post).toHaveBeenCalledWith(
         '/me/subscribed_apps',
         expect.objectContaining({
-          params: { subscribed_fields: 'messages' },
+          params: {
+            subscribed_fields:
+              'messages,messaging_seen,message_reactions,messaging_postbacks,messaging_referral',
+          },
         }),
       );
     });

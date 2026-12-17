@@ -19,6 +19,44 @@ export interface AdReferral {
   body?: string;
   /** Cuándo entró el chat por ese anuncio. */
   at?: Date;
+  /** `ref` de un link m.me / ig.me (HU121): atribuye el chat a un link corto. */
+  ref?: string;
+}
+
+/** `referral` que mandan los webhooks de Instagram y Messenger (HU121). */
+export interface MetaDmReferral {
+  ref?: string;
+  ad_id?: string | number;
+  source?: string;
+  type?: string;
+  ads_context_data?: {
+    ad_title?: string;
+    photo_url?: string;
+    post_id?: string;
+  };
+}
+
+/**
+ * Anuncio o link de origen de un chat de Instagram o Messenger. Meta lo manda
+ * en `message.referral`, `postback.referral` o en un evento `referral`
+ * suelto (el cliente ya tenía chat). Sin anuncio ni `ref` no hay nada.
+ */
+export function referralFromDm(
+  r?: MetaDmReferral | null,
+  at?: Date,
+): AdReferral | undefined {
+  if (!r) return undefined;
+  const adId = r.ad_id ? String(r.ad_id).slice(0, 64) : undefined;
+  const ref = r.ref ? String(r.ref).trim().slice(0, 200) : undefined;
+  if (!adId && !ref) return undefined;
+  return {
+    adId,
+    ref: ref || undefined,
+    sourceType: adId ? 'ad' : (r.source || 'link').toLowerCase(),
+    headline: r.ads_context_data?.ad_title,
+    sourceUrl: r.ads_context_data?.photo_url,
+    at: at ?? new Date(),
+  };
 }
 
 /** ¿Trae algo aprovechable? Un referral sin clic no sirve para atribuir. */

@@ -1,0 +1,20 @@
+{
+  "object": "page",
+  "entry": [
+    {
+      "id": "__PAGE_ID__",
+      "time": __TS__,
+      "messaging": [
+        {
+          "sender": { "id": "__CONTACT__" },
+          "recipient": { "id": "__PAGE_ID__" },
+          "timestamp": __TS__,
+          "message": {
+            "mid": "m_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefghijklmnopqrstuvwxyzAB",
+            "text": "Buenas tardes, quiero información del plan"
+          }
+        }
+      ]
+    }
+  ]
+}

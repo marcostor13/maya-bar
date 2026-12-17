@@ -27,6 +27,10 @@ import {
  * solo se leen para resolver de qué anuncio salió el cliente, y traer los
  * módulos enteros crearía un ciclo (oportunidades → conversiones → …).
  */
+import {
+  MessengerAccount,
+  MessengerAccountSchema,
+} from '../messenger-accounts/messenger-account.schema';
 @Module({
   imports: [
     ConfigModule,
@@ -35,6 +39,7 @@ import {
       { name: Conversation.name, schema: ConversationSchema },
       { name: Customer.name, schema: CustomerSchema },
       { name: WhatsAppAccount.name, schema: WhatsAppAccountSchema },
+      { name: MessengerAccount.name, schema: MessengerAccountSchema },
       // Compradores del público de Meta Ads (HU113).
       { name: Lead.name, schema: LeadSchema },
     ]),

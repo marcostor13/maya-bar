@@ -108,6 +108,10 @@ export class Conversation extends Document {
   @Prop({ type: Date })
   takenOverAt?: Date;
 
+  /** Última respuesta fuera de horario enviada en este chat (HU122). */
+  @Prop({ type: Date })
+  awaySentAt?: Date;
+
   @Prop({ enum: ['open', 'closed'], default: 'open' })
   status: string;
 

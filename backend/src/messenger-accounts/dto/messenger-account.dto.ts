@@ -1,4 +1,26 @@
-import { IsBoolean, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayNotEmpty,
+  IsArray,
+  IsBoolean,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+} from 'class-validator';
+
+/** Páginas elegidas tras Facebook Login (HU118). */
+export class ConnectPendingPagesDto {
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(100)
+  @IsString({ each: true })
+  pageIds: string[];
+
+  /** Confirma mover las Páginas que están activas en otra empresa. */
+  @IsOptional()
+  @IsBoolean()
+  move?: boolean;
+}
 
 export class CreateMessengerAccountDto {
   @IsString()

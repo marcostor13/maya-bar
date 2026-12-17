@@ -4,8 +4,9 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
   LucideAngularModule, Plus, X, Copy, BarChart3, Pause, Play, Trash2, Search, Link2, Layers, Globe,
-  ChevronDown, ChevronUp, ExternalLink, MousePointerClick, Users, Pencil,
+  ChevronDown, ChevronUp, ExternalLink, MousePointerClick, Users, Pencil, MessageCircle,
 } from 'lucide-angular';
+import { AccountsApiService } from '../../core/api/accounts-api.service';
 import { ToastService } from '../../shared/toast';
 import { ConfirmService } from '../../shared/confirm';
 import { FormPageComponent, snapshotOf } from '../../shared/form-page';
@@ -171,6 +172,18 @@ type Tab = 'links' | 'batches' | 'domains';
               <input class="input" id="link-destination" [(ngModel)]="form.destination" maxlength="2000"
                 placeholder="https://tu-sitio.com/pagina" />
             </label>
+            @if (!editing() && chatTargets().length) {
+              <div class="chat-targets" role="group" aria-label="Abrir un chat">
+                <span class="hint">O que abra un chat (los chats que entren quedan atribuidos a este link):</span>
+                <div class="chat-target-list">
+                  @for (t of chatTargets(); track t.url) {
+                    <button type="button" class="btn btn-sm btn-secondary" (click)="useChatTarget(t.url)">
+                      <lucide-icon [img]="MessageCircle" [size]="14" aria-hidden="true"></lucide-icon> {{ t.label }}
+                    </button>
+                  }
+                </div>
+              </div>
+            }
             <label class="field">
               <span class="label">Título (para reconocerlo)</span>
               <input class="input" [(ngModel)]="form.title" maxlength="120" placeholder="Ej. Catálogo de octubre" />
@@ -259,6 +272,8 @@ type Tab = 'links' | 'batches' | 'domains';
     .label { font-size:13px; font-weight:600; color:var(--color-text-main); }
     .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
     .hint { margin:0; font-size:12px; color:var(--color-text-muted); overflow-wrap:anywhere; }
+    .chat-targets { display:flex; flex-direction:column; gap:8px; }
+    .chat-target-list { display:flex; flex-wrap:wrap; gap:8px; }
     .toggle { align-self:flex-start; }
     @media (max-width: 768px) {
       .page { padding:20px 16px; }
@@ -272,6 +287,36 @@ export class LinksComponent implements OnInit {
   private toast = inject(ToastService);
   private confirm = inject(ConfirmService);
   private permissions = inject(PermissionsService);
+  private accountsApi = inject(AccountsApiService);
+  readonly MessageCircle = MessageCircle;
+
+  /** Chats de Messenger e Instagram que puede abrir un link (HU121). */
+  chatTargets = signal<{ label: string; url: string }[]>([]);
+  private chatTargetsLoaded = false;
+
+  private loadChatTargets() {
+    if (this.chatTargetsLoaded) return;
+    this.chatTargetsLoaded = true;
+    const add = (items: { label: string; url: string }[]) => this.chatTargets.update((l) => [...l, ...items]);
+    this.accountsApi.getMsAccounts().subscribe({
+      next: (list) => add(list.filter((a) => a.active && a.pageId).map((a) => ({
+        label: 'Messenger · ' + (a.pageName || a.label), url: 'https://m.me/' + a.pageId,
+      }))),
+      error: () => undefined,
+    });
+    this.accountsApi.getIgAccounts().subscribe({
+      next: (list) => add(list.filter((a) => a.active && a.username).map((a) => ({
+        label: 'Instagram · @' + a.username, url: 'https://ig.me/m/' + a.username,
+      }))),
+      error: () => undefined,
+    });
+  }
+
+  /** Destino m.me / ig.me con un `ref` propio: así Maya reconoce el chat. */
+  useChatTarget(base: string) {
+    const ref = 'maya-' + Math.random().toString(36).slice(2, 8);
+    this.form.destination = base + '?ref=' + ref;
+  }
 
   readonly Plus = Plus; readonly X = X; readonly Copy = Copy; readonly BarChart3 = BarChart3;
   readonly Pause = Pause; readonly Play = Play; readonly Trash2 = Trash2; readonly Search = Search;
@@ -376,6 +421,7 @@ export class LinksComponent implements OnInit {
     this.moreOpen.set(!!link && (!!link.expiresAt || Object.values(this.utm).some(Boolean)));
     this.formOpen.set(true);
     this.formSnapshot = snapshotOf({ form: this.form, utm: this.utm });
+    if (!link) this.loadChatTargets();
     setTimeout(() => document.getElementById('link-destination')?.focus());
   }
 

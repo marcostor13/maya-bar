@@ -10,6 +10,7 @@ import { TenantSettings } from '../../shared/models/accounts.model';
 import { WhatsappSettingsComponent } from './whatsapp-settings';
 import { InstagramSettingsComponent } from './instagram-settings';
 import { MessengerSettingsComponent } from './messenger-settings';
+import { ChannelsOverviewComponent } from './channels-overview';
 import { NotificationsSettingsComponent } from './notifications-settings';
 import { EmailSettingsComponent } from './email-settings';
 import { SmsSettingsComponent } from './sms-settings';
@@ -28,7 +29,7 @@ type ProspectingKey = 'googlePlacesApiKey' | 'pageSpeedApiKey' | 'serperApiKey' 
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [
+  imports: [ChannelsOverviewComponent, 
     FormsModule, RouterLink, LucideAngularModule, WhatsappSettingsComponent,
     InstagramSettingsComponent, MessengerSettingsComponent,
     NotificationsSettingsComponent, EmailSettingsComponent, SmsSettingsComponent, ResendSettingsComponent, CalendarSettingsComponent, EventPaymentsSettingsComponent, ProductsSettingsComponent, WebchatSettingsComponent,
@@ -91,6 +92,7 @@ type ProspectingKey = 'googlePlacesApiKey' | 'pageSpeedApiKey' | 'serperApiKey' 
       @if (canRoute()) { <section id="cfg-routing" class="cfg-section"><app-routing-settings /></section> }
 
       <!-- WhatsApp Accounts Card -->
+      <section id="cfg-channels" class="cfg-section"><app-channels-overview /></section>
       <section id="cfg-wa" class="cfg-section"><app-whatsapp-settings /></section>
 
       <!-- Instagram Accounts Card -->

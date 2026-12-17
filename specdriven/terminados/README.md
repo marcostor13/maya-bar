@@ -5,6 +5,15 @@ La más reciente arriba. Cada carpeta contiene `hu.md`, `spec.md`, `plan.md`,
 
 | Fecha | Historia | Estado | Verificación |
 |---|---|---|---|
+| 2026-12-17 | [HU123 — Salud de los canales y pruebas de punta a punta](2026-12-17-hu123-salud-canales-e2e/cierre.md) | Terminada con pendiente del usuario | 4 CUMPLE (autoverificada) |
+| 2026-12-17 | [HU122 — Automatizaciones y seguimiento con Instagram y Messenger](2026-12-17-hu122-automatizaciones-ig-messenger/cierre.md) | Terminada | 4 CUMPLE (autoverificada) |
+| 2026-12-17 | [HU121 — Medir los anuncios a Instagram y Messenger](2026-12-17-hu121-medir-anuncios-ig-messenger/cierre.md) | Terminada con pendientes del usuario | 5 CUMPLE · 1 [usuario] (autoverificada) |
+| 2026-12-17 | [HU120 — Botones, preguntas frecuentes y menú](2026-12-17-hu120-mensajes-interactivos-ig-messenger/cierre.md) | Terminada con pendiente del usuario | 5 CUMPLE · 1 [usuario] (autoverificada) |
+| 2026-12-17 | [HU119 — Bandeja completa para Instagram y Messenger](2026-12-17-hu119-bandeja-ig-messenger-completa/cierre.md) | Terminada con pendiente del usuario | 7 CUMPLE · 1 [usuario] (autoverificada) |
+| 2026-12-16 | [HU118 — Conectar Instagram y Messenger en un minuto](2026-12-16-hu118-conectar-canales-facil/cierre.md) | Terminada con pendiente del usuario | 7 CUMPLE · 1 [usuario] (autoverificada) |
+| 2026-12-16 | [HU117 — Desautorizar y borrar datos desde Meta](2026-12-16-hu117-callbacks-meta-desautorizar-borrar/cierre.md) | Terminada con pendiente del usuario | 3 CUMPLE · 1 PARCIAL (corregido) · 1 [usuario] |
+| 2026-12-16 | [HU116 — Tokens de Meta seguros](2026-12-16-hu116-tokens-meta-seguros/cierre.md) | Terminada con pendientes del usuario | 7 CUMPLE · 1 PARCIAL (corregido) · 1 [usuario] |
+| 2026-12-16 | [HU115 — Webhooks seguros de Instagram y Messenger](2026-12-16-hu115-webhooks-seguros-ig-messenger/cierre.md) | Terminada con pendiente del usuario | 6 CUMPLE · 2 PARCIAL (1 corregido) |
 | 2026-12-14 | [HU114 — Resultados por anuncio](2026-12-14-hu114-resultados-por-anuncio/cierre.md) | Terminada | 6 CUMPLE · 1 PARCIAL |
 | 2026-12-14 | [HU113 — Público de compradores en Meta Ads](2026-12-14-hu113-publico-compradores-meta/cierre.md) | Terminada con pendientes del usuario | 7 CUMPLE · 2 PARCIAL (corregidos) · 1 [usuario] |
 | 2026-12-14 | [HU112 — Ventas sin monto](2026-12-14-hu112-ventas-sin-monto/cierre.md) | Terminada | 4 CUMPLE · 1 PARCIAL (corregido) |

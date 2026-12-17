@@ -21,7 +21,7 @@ import {
   LayoutTemplate,
   MailPlus,
   Link2,
-  MessageSquareText, FileText, Target, LayoutGrid, BanIcon, HeartHandshake, Workflow, Radar, Phone, Plug, type LucideIconData,
+  MessageSquareText, FileText, Target, LayoutGrid, BanIcon, HeartHandshake, Workflow, Radar, Radio, Phone, Plug, type LucideIconData,
 } from 'lucide-angular';
 
 /** Una entrada del menú. La misma alimenta el lateral, la barra inferior y la hoja "Más". */
@@ -835,6 +835,7 @@ export class ShellComponent {
           { key: 'admin-onboarding', label: 'Implementaciones', icon: ClipboardCheck, route: '/admin/onboarding' },
           { key: 'admin-ai', label: 'IA de la plataforma', icon: Bot, route: '/admin/ai' },
           { key: 'admin-seo', label: 'SEO y GEO', icon: Radar, route: '/admin/seo' },
+      { key: 'admin-channels', label: 'Canales de Meta', icon: Radio, route: '/admin/channels' },
         ],
       }];
     }

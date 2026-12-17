@@ -1,4 +1,4 @@
-# Pendientes de tu lado (al 2026-11-24)
+# Pendientes de tu lado (al 2026-12-17)
 
 Lo que el código no puede hacer solo: consolas externas, términos legales,
 credenciales y pruebas con cuentas, números y dinero reales.
@@ -24,6 +24,17 @@ tarda hasta 20 días). Resultado de la primera solicitud:
 | 1.5 | Videos de Messenger e Instagram subidos y solicitud enviada (2026-11-24). **Esperar el resultado** y responder si Meta pide algo. | Revisión de la app > Solicitudes |
 | 1.6 | Cuenta de prueba del revisor — **hecha**. No la borres mientras dure la revisión. | mayacrm.site |
 | 1.7 | **Lead Ads (HU60):** cuando quieras pedir `leads_retrieval` y `pages_read_engagement`, primero pon `META_LEAD_ADS_ENABLED=true` en el backend. Hasta entonces Maya no los pide al conectar Páginas, para que el video de la revisión muestre solo los 3 permisos solicitados. | Coolify > backend |
+
+### Permisos aprobados (2026-12) — qué falta de tu lado (HU115–HU123)
+
+| # | Qué | Dónde |
+|---|---|---|
+| 1.8 | Desplegar HU115–HU123 **antes del 29/12** y no cambiar `EMAIL_ENCRYPTION_KEY` ni `JWT_SECRET` (cifran los tokens de Meta: si cambian, todas las cuentas quedan en «Reconectar»). Respaldar antes las colecciones `instagramaccounts`, `messengeraccounts` y `whatsappaccounts`. | Coolify |
+| 1.9 | Comprobar en Coolify `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, `FACEBOOK_APP_ID` y `FACEBOOK_APP_SECRET`: en **/admin/channels → Salud de las cuentas** salen en verde o rojo (sin mostrar su valor). Sin secreto, los webhooks se rechazan. | /admin/channels |
+| 1.10 | Pegar en la app de Meta las URL de **desautorizar** y **borrar datos** que muestra /admin/channels (Instagram → Configuración de la API, y Facebook Login → Configuración). | developers.facebook.com |
+| 1.11 | En cada cuenta de Instagram y Página ya conectada, pulsar una vez **«Reactivar la recepción de mensajes»** para sumar los campos nuevos (`messaging_referral(s)`, reacciones, leído, postbacks). | Configuración → Instagram / Messenger |
+| 1.12 | Pruebas reales: un DM a Instagram y a Messenger respondido por el agente; preguntas frecuentes y «Saludo y menú» visibles en la app; un clic en un anuncio de Messenger con «Enviar conversiones a Meta Ads» activo y una venta marcada; un link `m.me`/`ig.me` creado en Links. | Apps de Instagram y Messenger |
+| 1.13 | **HU124**: decidir si se piden permisos extra (conversiones de Instagram a Meta Ads, `page_events`). | — |
 
 ## 2. Variables nuevas en Coolify (backend)
 

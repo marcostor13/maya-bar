@@ -20,7 +20,10 @@ export interface WaAccount {
   provider: 'cloudapi';
   phoneNumber?: string;
   waPhoneNumberId?: string;
+  /** Solo se envía al guardar; la API nunca lo devuelve (HU116). */
   waAccessToken?: string;
+  /** La cuenta tiene token guardado (cifrado). */
+  hasToken?: boolean;
   waBusinessAccountId?: string;
   waVerifyToken?: string;
   /** Solo se envía al guardar; la API nunca lo devuelve. */
@@ -63,7 +66,7 @@ export interface AdAccountOption {
   status: number;
 }
 
-export type WaAccountPayload = Omit<WaAccount, '_id' | 'metaConversions' | 'metaAudience'>;
+export type WaAccountPayload = Omit<WaAccount, '_id' | 'metaConversions' | 'metaAudience' | 'hasToken'>;
 
 export interface WaStatus {
   connected: boolean;
@@ -92,6 +95,9 @@ export interface WaOauthConnectPayload {
   coexistence?: boolean;
 }
 
+/** Estado del acceso de una cuenta de Instagram o Messenger (HU116). */
+export type ChannelHealth = 'ok' | 'expiring' | 'needs_reconnect';
+
 // ── Instagram ─────────────────────────────────────────────────────────────
 
 export interface IgAccount {
@@ -100,12 +106,17 @@ export interface IgAccount {
   username?: string;
   igBusinessAccountId?: string;
   pageId?: string;
+  /** Solo se envía al guardar; la API nunca lo devuelve (HU116). */
   pageAccessToken?: string;
+  hasToken?: boolean;
   tokenExpiresAt?: string;
   active: boolean;
+  health?: ChannelHealth;
+  lastError?: string;
+  lastErrorAt?: string;
 }
 
-export type IgAccountPayload = Omit<IgAccount, '_id'>;
+export type IgAccountPayload = Omit<IgAccount, '_id' | 'hasToken' | 'health' | 'lastError' | 'lastErrorAt'>;
 
 export interface IgStatus {
   connected: boolean;
@@ -121,13 +132,20 @@ export interface MsAccount {
   username?: string;
   pageId?: string;
   pageName?: string;
+  /** Solo se envía al guardar; la API nunca lo devuelve (HU116). */
   pageAccessToken?: string;
+  hasToken?: boolean;
   tokenExpiresAt?: string;
   active: boolean;
   isDefault?: boolean;
+  health?: ChannelHealth;
+  lastError?: string;
+  lastErrorAt?: string;
+  /** Conversiones de los chats de anuncios a Meta Ads (HU121). */
+  metaConversions?: WaMetaConversions;
 }
 
-export type MsAccountPayload = Omit<MsAccount, '_id'>;
+export type MsAccountPayload = Omit<MsAccount, '_id' | 'hasToken' | 'health' | 'lastError' | 'lastErrorAt' | 'metaConversions'>;
 
 export interface MsStatus {
   connected: boolean;
@@ -283,3 +301,45 @@ export function blankMsAccount(): MsAccount {
     pageAccessToken: '', active: true,
   };
 }
+
+// ── Conexión guiada de canales (HU118) ───────────────────────────────────
+
+export type ChannelKey = 'whatsapp' | 'instagram' | 'messenger';
+
+export interface ChannelOverviewAccount {
+  _id: string;
+  label: string;
+  handle: string | null;
+  active: boolean;
+  health: ChannelHealth;
+  lastError: string | null;
+  tokenExpiresAt: string | null;
+}
+
+export interface ChannelOverview {
+  channel: ChannelKey;
+  lastActivityAt: string | null;
+  accounts: ChannelOverviewAccount[];
+}
+
+export interface FirstMessageResult {
+  received: boolean;
+  conversationId?: string;
+  contactName?: string | null;
+}
+
+export interface MsPendingPage {
+  id: string;
+  name?: string;
+  username?: string;
+  picture?: string;
+  connectedHere: boolean;
+  inOtherCompany: boolean;
+}
+
+/** Saludo, "Empezar" y menú de Messenger (HU120). */
+export interface MsMenuItem { title: string; type: 'url' | 'message'; value: string; }
+export interface MsProfile { greeting: string; getStarted: boolean; menu: MsMenuItem[]; }
+
+/** Respuesta fuera de horario de Instagram o Messenger (HU122). Horas en Lima. */
+export interface AwayMessage { enabled: boolean; text: string; from: number; to: number; }

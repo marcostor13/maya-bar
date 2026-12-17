@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Types } from 'mongoose';
+import { hideTokens, openToken, sealToken } from '../shared/token-crypt';
 
 /** Ajustes locales de las llamadas (lo que vive en Meta se lee de su API). */
 export interface CallingPrefs {
@@ -83,7 +84,9 @@ export class WhatsAppAccount extends Document {
 
   // WhatsApp Cloud API
   @Prop() waPhoneNumberId?: string;
-  @Prop() waAccessToken?: string;
+  // Cifrado en reposo (HU116); nunca sale en la API.
+  @Prop({ type: String, get: openToken, set: sealToken })
+  waAccessToken?: string;
   @Prop() waBusinessAccountId?: string;
   @Prop() waVerifyToken?: string; // token de verificación del webhook (Meta)
   /**
@@ -113,3 +116,4 @@ export class WhatsAppAccount extends Document {
 
 export const WhatsAppAccountSchema =
   SchemaFactory.createForClass(WhatsAppAccount);
+WhatsAppAccountSchema.set('toJSON', { transform: hideTokens });

@@ -26,6 +26,11 @@ import {
   WaTestResult,
   WebhookConfig,
   WebhookResult,
+  ChannelOverview,
+  FirstMessageResult,
+  MsPendingPage,
+  MsProfile,
+  AwayMessage,
 } from '../../shared/models/accounts.model';
 
 /** Capa de datos de configuración (cuentas WhatsApp/Instagram/Messenger, plantillas, keys de IA). Los componentes no usan HttpClient directamente. */
@@ -231,5 +236,58 @@ export class AccountsApiService {
 
   deleteTemplate(id: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/whatsapp-templates/${id}`);
+  }
+
+  // ── Conexión guiada de canales (HU118) ─────────────────────────────────
+
+  getChannelsOverview(): Observable<ChannelOverview[]> {
+    return this.http.get<ChannelOverview[]>(`${this.base}/channels/overview`);
+  }
+
+  getFirstMessage(channel: string, accountId: string, since: string): Observable<FirstMessageResult> {
+    return this.http.get<FirstMessageResult>(`${this.base}/channels/first-message`, { params: { channel, accountId, since } });
+  }
+
+  getMsPendingPages(pendingId: string): Observable<{ pages: MsPendingPage[] }> {
+    return this.http.get<{ pages: MsPendingPage[] }>(`${this.base}/messenger-accounts/oauth/pending/${pendingId}`);
+  }
+
+  connectMsPendingPages(pendingId: string, pageIds: string[], move = false): Observable<MsAccount[]> {
+    return this.http.post<MsAccount[]>(`${this.base}/messenger-accounts/oauth/pending/${pendingId}/connect`, { pageIds, move });
+  }
+
+  confirmIgPending(pendingId: string): Observable<IgAccount> {
+    return this.http.post<IgAccount>(`${this.base}/instagram-accounts/oauth/pending/${pendingId}/confirm`, {});
+  }
+
+  // ── Botones, preguntas frecuentes y menú (HU120) ──
+  getIgIceBreakers(id: string): Observable<{ questions: string[] }> {
+    return this.http.get<{ questions: string[] }>(`${this.base}/instagram-accounts/${id}/ice-breakers`);
+  }
+
+  setIgIceBreakers(id: string, questions: string[]): Observable<{ questions: string[] }> {
+    return this.http.put<{ questions: string[] }>(`${this.base}/instagram-accounts/${id}/ice-breakers`, { questions });
+  }
+
+  getMsProfile(id: string): Observable<MsProfile> {
+    return this.http.get<MsProfile>(`${this.base}/messenger-accounts/${id}/profile`);
+  }
+
+  setMsProfile(id: string, profile: MsProfile): Observable<MsProfile> {
+    return this.http.put<MsProfile>(`${this.base}/messenger-accounts/${id}/profile`, profile);
+  }
+
+  /** Respuesta fuera de horario de una cuenta de Instagram o Messenger (HU122). */
+  getAway(channel: 'instagram' | 'messenger', id: string): Observable<AwayMessage> {
+    return this.http.get<AwayMessage>(`${this.base}/${channel}-accounts/${id}/away`);
+  }
+
+  setAway(channel: 'instagram' | 'messenger', id: string, cfg: AwayMessage): Observable<AwayMessage> {
+    return this.http.put<AwayMessage>(`${this.base}/${channel}-accounts/${id}/away`, cfg);
+  }
+
+  /** Conversiones de los chats de anuncios a Messenger hacia Meta Ads (HU121). */
+  setMsMetaConversions(id: string, enabled: boolean): Observable<WaMetaConversions> {
+    return this.http.patch<WaMetaConversions>(`${this.base}/messenger-accounts/${id}/meta-conversions`, { enabled });
   }
 }

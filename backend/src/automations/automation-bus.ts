@@ -54,6 +54,17 @@ export type AutomationEvent =
       previous: number;
     }
   | {
+      /** Mensaje directo por Instagram o Messenger (HU122). */
+      type: 'dm_received';
+      tenantId: string;
+      customerId: string;
+      conversationId: string;
+      channel: 'instagram' | 'messenger';
+      text?: string;
+      firstMessage: boolean;
+      fromAd: boolean;
+    }
+  | {
       type: 'event_registered';
       tenantId: string;
       eventId: string;

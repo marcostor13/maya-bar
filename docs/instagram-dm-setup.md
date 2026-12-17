@@ -23,6 +23,8 @@ En el producto Instagram → **Business login settings** → **Valid OAuth Redir
 
 ### A.3. Configurar el webhook (uno solo para toda la app)
 
+> Los datos del webhook (URL y token de verificación) solo los ve el superadmin, en **/admin/channels → Canales de Meta**. Las empresas no los ven ni los necesitan.
+
 Meta permite **una única URL de webhook por app** — no una distinta por cuenta conectada. Todas las cuentas de Instagram de todos los tenants comparten esta misma URL; el backend distingue la cuenta usando el ID que Meta manda en cada evento.
 
 1. App Dashboard → producto Instagram → **Webhooks**.
@@ -53,19 +55,20 @@ Mientras la app esté en modo **Desarrollo**, solo cuentas agregadas como *teste
 
 ## Parte B — Conectar una cuenta (self-service, cada negocio/tenant)
 
-1. En MAYA: **Agentes IA → Cuentas Instagram**.
+1. En MAYA: **Configuración → Instagram**.
 2. Click en **"Conectar con Instagram"**.
 3. Se abre la pantalla de autorización de Instagram — el dueño de la cuenta se loguea y acepta los permisos.
 4. Vuelve automáticamente a MAYA con la cuenta ya creada, el token guardado y el webhook suscripto — no hay que copiar ni pegar nada.
 5. Repetir el proceso para cada cuenta adicional que se quiera conectar (n cuentas por tenant).
+6. Si esa cuenta ya estaba conectada en otra empresa de Maya, se pide confirmar **«Mover a esta empresa»**: una cuenta recibe mensajes en una sola empresa.
 
 ### Renovación del token
 
-El token dura ~60 días. La lista de cuentas muestra la fecha de vencimiento; antes de que expire, usa el botón de renovar (ícono ↻ junto al nombre de la cuenta) — llama a Meta y extiende el token otros 60 días sin volver a pasar por la autorización completa.
+El token dura ~60 días y **Maya lo renueva sola** cada madrugada (03:15, hora de Lima) cuando le quedan pocos días. La tarjeta muestra «Acceso renovado automáticamente · vence …» y el botón **«Renovar acceso ahora»** lo hace en el momento. Si Meta revoca el acceso, la cuenta pasa a **«Reconectar»** y se avisa al equipo: basta con volver a pulsar «Conectar con Instagram».
 
-### Vía manual (avanzado / legacy)
+### Sin alta manual
 
-Si preferís generar el token vos mismo desde Graph API Explorer en vez de usar el botón de conectar, existe **"Añadir manualmente"** en la misma pantalla, pidiendo Instagram User ID + Access Token. Tras guardar, usa el botón de enlace (🔗) en la cuenta para suscribirla al webhook — sin esto, Meta no envía los mensajes entrantes.
+Ya no existe «Añadir manualmente» ni se pegan tokens: la única vía es «Conectar con Instagram». Si una cuenta deja de recibir mensajes, el botón **«Reactivar la recepción de mensajes»** la vuelve a suscribir al webhook (campos `messages`, `messaging_seen`, `message_reactions`, `messaging_postbacks` y `messaging_referral`). Las cuentas conectadas antes de que se agregaran campos nuevos necesitan pulsarlo una vez.
 
 ---
 
@@ -80,6 +83,16 @@ Si preferís generar el token vos mismo desde Graph API Explorer en vez de usar 
 - Desde una cuenta personal de Instagram (agregada como tester si la app sigue en modo Desarrollo), envía un DM a la cuenta profesional conectada.
 - MAYA recibe el evento por el webhook único, identifica la cuenta y el tenant, genera la respuesta con IA y contesta.
 - Restricción de Meta: solo se puede responder dentro de las **24 horas** posteriores al último mensaje del usuario (ventana de mensajería estándar).
+
+## Funciones del canal (en la tarjeta de cada cuenta)
+
+- **Preguntas frecuentes** (ícono de pregunta): hasta 4 botones que el cliente ve al abrir el chat por primera vez (ice breakers).
+- **Mensaje de ausencia** (ícono de luna): respuesta automática fuera del horario elegido (hora de Lima), una vez por periodo de cierre.
+- **Automatizaciones → «Llega un mensaje directo»**: disparador por canal, palabras clave, primer mensaje o mensaje que viene de un anuncio; el paso «Responder por mensaje directo» solo envía dentro de la ventana de 24 h.
+- **Links** → destino «Instagram · @usuario» (`https://ig.me/m/<usuario>?ref=maya-…`): los chats que llegan por ese link se atribuyen al link en la Bandeja y en Resultados de anuncios.
+- Los chats que vienen de un anuncio guardan el anuncio y salen en **Reportes → Resultados de anuncios** con el filtro por canal. (Instagram no envía conversiones a Meta Ads: está pendiente, ver HU124.)
+- En producción, si una cuenta perdió el acceso, el envío **falla con un aviso** en vez de simularse.
+- El superadmin ve en **/admin/channels → Salud de las cuentas** el último mensaje recibido y enviado de cada cuenta; se marca la activa que lleva más de 48 h sin recibir.
 
 ---
 
@@ -129,5 +142,5 @@ Una vez aprobados los permisos, arriba del App Dashboard hay un switch **Develop
 
 - No hace falta Página de Facebook vinculada con este flujo (a diferencia del método clásico "Instagram Graph API" de años anteriores).
 - El webhook es **único a nivel de app**, compartido por todas las cuentas/tenants — cada cuenta debe estar *suscripta* individualmente (`subscribed_apps`), lo cual el flujo OAuth hace automáticamente.
-- El token de larga duración expira a los ~60 días — hay que renovarlo (botón ↻) antes de que venza, o la cuenta deja de responder.
+- El token de larga duración expira a los ~60 días; Maya lo renueva sola. Si la renovación falla, la cuenta pasa a «Reconectar».
 - Documentación oficial de referencia: [Instagram API with Instagram Login — Messaging](https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/messaging-api/) y [Webhooks](https://developers.facebook.com/docs/instagram-platform/webhooks).

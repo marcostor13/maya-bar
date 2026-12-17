@@ -18,14 +18,27 @@ describe('Bandeja: reenvío sin duplicar y reintento manual (HU24, e2e)', () => 
   const tenantOf = (s: Session) =>
     new Types.ObjectId(s.user.tenantId as string);
 
-  const makeConv = (contact: string) =>
-    convs.create({
+  // Con un mensaje reciente del cliente: Instagram tiene ventana de 24 h (HU119).
+  const makeConv = async (contact: string) => {
+    const conv = await convs.create({
       tenantId: tenantOf(owner),
       channel: 'instagram',
       accountId: new Types.ObjectId(),
       contactName: 'Cliente',
       contact,
     });
+    await msgs.create({
+      tenantId: conv.tenantId,
+      conversationId: conv._id,
+      direction: 'in',
+      author: 'customer',
+      type: 'text',
+      text: 'hola',
+      status: 'read',
+      at: new Date(),
+    });
+    return conv;
+  };
 
   const failedMsg = (conv: Conversation, data: Record<string, unknown> = {}) =>
     msgs.create({

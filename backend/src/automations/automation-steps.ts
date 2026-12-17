@@ -11,6 +11,7 @@ export const TRIGGER_TYPES = [
   'email_opened',
   'email_clicked',
   'score_reached',
+  'dm_received',
 ] as const;
 export type TriggerType = (typeof TRIGGER_TYPES)[number];
 
@@ -26,10 +27,11 @@ export const STEP_TYPES = [
   'reminder',
   'webhook',
   'condition',
+  'reply_dm',
 ] as const;
 export type StepType = (typeof STEP_TYPES)[number];
 
-export const SEND_STEPS: StepType[] = ['whatsapp', 'email', 'sms'];
+export const SEND_STEPS: StepType[] = ['whatsapp', 'email', 'sms', 'reply_dm'];
 
 export interface AutomationTrigger {
   type: TriggerType;
@@ -50,6 +52,45 @@ export interface AutomationTrigger {
   campaignId?: string;
   /** score_reached: puntaje mínimo (HU70). */
   minScore?: number;
+  /** dm_received (HU122): canal (vacío = Instagram y Messenger). */
+  channel?: 'instagram' | 'messenger';
+  /** dm_received: palabras clave separadas por coma (vacío = cualquier mensaje). */
+  keywords?: string;
+  /** dm_received: solo la primera vez que escribe. */
+  firstMessage?: boolean;
+  /** dm_received: solo si el chat vino de un anuncio (HU121). */
+  fromAd?: boolean;
+}
+
+/** Datos del mensaje directo que puede disparar una regla (HU122). */
+export interface DmFacts {
+  channel: string;
+  text?: string;
+  firstMessage: boolean;
+  fromAd: boolean;
+}
+
+/** Texto comparable: sin tildes ni mayúsculas. */
+export function normalizeText(s: string): string {
+  return s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+/** ¿El mensaje directo cumple las condiciones del disparador? */
+export function matchesDmTrigger(t: AutomationTrigger, e: DmFacts): boolean {
+  if (t.channel && t.channel !== e.channel) return false;
+  if (t.firstMessage && !e.firstMessage) return false;
+  if (t.fromAd && !e.fromAd) return false;
+  const keywords = (t.keywords ?? '')
+    .split(',')
+    .map(normalizeText)
+    .filter(Boolean);
+  if (!keywords.length) return true;
+  const text = normalizeText(e.text ?? '');
+  return keywords.some((k) => text.includes(k));
 }
 
 export interface AutomationStep {
@@ -171,6 +212,8 @@ export function stepError(s: AutomationStep, i: number): string | null {
         : `${n}: escribe el mensaje o elige una plantilla.`;
     case 'sms':
       return s.text?.trim() ? null : `${n}: escribe el SMS.`;
+    case 'reply_dm':
+      return s.text?.trim() ? null : `${n}: escribe la respuesta.`;
     case 'email':
       return s.subject?.trim() && s.text?.trim()
         ? null
@@ -222,6 +265,12 @@ export function triggerError(t: AutomationTrigger): string | null {
       return t.minScore! >= 1 && t.minScore! <= 100
         ? null
         : 'Indica el puntaje (de 1 a 100) que dispara la regla.';
+    case 'dm_received':
+      return !t.channel ||
+        t.channel === 'instagram' ||
+        t.channel === 'messenger'
+        ? null
+        : 'El canal debe ser Instagram o Messenger.';
     default:
       return TRIGGER_TYPES.includes(t.type) ? null : 'Disparador desconocido.';
   }

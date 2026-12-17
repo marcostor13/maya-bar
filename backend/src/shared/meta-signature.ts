@@ -22,6 +22,15 @@ export function verifyMetaSignature(
   );
 }
 
+/** Válida si la firma corresponde a alguno de los secretos configurados (vacíos se ignoran). */
+export function verifyAnyMetaSignature(
+  rawBody: Buffer | undefined,
+  header: string | undefined,
+  secrets: (string | undefined)[],
+): boolean {
+  return secrets.some((s) => !!s && verifyMetaSignature(rawBody, header, s));
+}
+
 /** Firma un cuerpo como lo haría Meta (pruebas y herramientas). */
 export function signMetaBody(body: string | Buffer, secret: string): string {
   return 'sha256=' + createHmac('sha256', secret).update(body).digest('hex');

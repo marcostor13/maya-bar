@@ -22,7 +22,7 @@ describe('MetaGraphClient', () => {
     fetchSpy.mockResolvedValue(mockResponse({ id: '1' }));
     await client.get('/123', { params: { fields: 'name' } });
     expect(fetchSpy).toHaveBeenCalledWith(
-      'https://graph.facebook.com/v21.0/123?fields=name',
+      'https://graph.facebook.com/v23.0/123?fields=name',
       expect.objectContaining({ method: 'GET' }),
     );
   });

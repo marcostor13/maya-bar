@@ -394,6 +394,12 @@ export const routes: Routes = [
         canActivate: [roleGuard('SUPERADMIN')],
       },
       {
+        // Canales de Meta: webhooks de la app y salud de las cuentas (HU118, HU123).
+        path: 'admin/channels',
+        loadComponent: () => import('./pages/admin/channels-admin').then(m => m.AdminChannelsComponent),
+        canActivate: [roleGuard('SUPERADMIN')],
+      },
+      {
         // Monitoreo SEO/GEO diario y guías en borrador (HU103, HU104).
         path: 'admin/seo',
         loadComponent: () => import('./pages/admin/seo-admin').then(m => m.AdminSeoComponent),

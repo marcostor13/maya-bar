@@ -239,6 +239,16 @@ export class AutomationsService {
       ...(input.trigger.campaignId
         ? { campaignId: String(input.trigger.campaignId) }
         : {}),
+      ...(input.trigger.minScore
+        ? { minScore: Math.round(Number(input.trigger.minScore)) }
+        : {}),
+      // Mensaje por Instagram o Messenger (HU122).
+      ...(input.trigger.channel ? { channel: input.trigger.channel } : {}),
+      ...(input.trigger.keywords?.trim()
+        ? { keywords: input.trigger.keywords.trim().slice(0, 300) }
+        : {}),
+      ...(input.trigger.firstMessage ? { firstMessage: true } : {}),
+      ...(input.trigger.fromAd ? { fromAd: true } : {}),
     };
     const te = triggerError(trigger);
     if (te) throw new BadRequestException(te);

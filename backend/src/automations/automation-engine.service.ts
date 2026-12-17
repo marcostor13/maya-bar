@@ -48,6 +48,7 @@ import {
 } from './automation.schema';
 import {
   SEND_STEPS,
+  matchesDmTrigger,
   monthDay,
   waitUntil,
   withinWindow,
@@ -191,6 +192,13 @@ export class AutomationEngineService
           if (r.trigger.stage === e.stage)
             await this.enroll(r, e.customerId, { leadId: e.leadId });
         return;
+      case 'dm_received':
+        for (const r of rules)
+          if (matchesDmTrigger(r.trigger, e))
+            await this.enroll(r, e.customerId, {
+              conversationId: e.conversationId,
+            });
+        return;
       case 'event_registered': {
         const matching = rules.filter(
           (r) => !r.trigger.eventId || r.trigger.eventId === e.eventId,
@@ -296,6 +304,8 @@ export class AutomationEngineService
         tenantId: new Types.ObjectId(tenantId),
         customerId: conv.customerId,
         status: 'active',
+        // Lo que inscribió este mismo mensaje (HU122) no cuenta como respuesta.
+        enrolledAt: { $lt: msg.at ?? new Date() },
       })
       .exec();
     if (!active.length) return;
@@ -733,6 +743,8 @@ export class AutomationEngineService
       }
       case 'whatsapp':
         return this.sendWhatsApp(rule, step, customer);
+      case 'reply_dm':
+        return this.replyDm(rule, run, step, customer);
       case 'email':
         return this.sendEmail(rule, step, customer);
       case 'sms': {
@@ -952,6 +964,57 @@ export class AutomationEngineService
       direction: 'in',
       at: { $gte: since },
     }));
+  }
+
+  /**
+   * Respuesta por el chat de Instagram o Messenger del contacto (HU122): el que
+   * disparó la regla o el más reciente. Solo dentro de la ventana de 24 h; si
+   * está cerrada se salta y el motivo queda en la bitácora.
+   */
+  private async replyDm(
+    rule: Automation,
+    run: AutomationRun,
+    step: AutomationStep,
+    customer: Customer,
+  ): Promise<StepOutcome> {
+    const fromRun = run.context?.conversationId;
+    const conv =
+      fromRun && Types.ObjectId.isValid(fromRun)
+        ? await this.convs
+            .findOne({
+              _id: new Types.ObjectId(fromRun),
+              tenantId: rule.tenantId,
+            })
+            .select('_id')
+            .lean()
+            .exec()
+        : await this.convs
+            .findOne({
+              tenantId: rule.tenantId,
+              customerId: customer._id,
+              channel: { $in: ['instagram', 'messenger'] },
+            })
+            .sort({ lastMessageAt: -1 })
+            .select('_id')
+            .lean()
+            .exec();
+    if (!conv)
+      return {
+        kind: 'next',
+        result: 'skipped',
+        detail: 'Sin chat de Instagram o Messenger',
+      };
+    const company = await this.company(rule.tenantId);
+    const text = fillTokensMultiline(step.text ?? '', this.tokens(customer), {
+      empresa: company,
+    });
+    const r = await this.conversations.sendAutomated(conv._id, text);
+    if (r.ok) return { kind: 'next', result: 'ok', detail: 'Respuesta' };
+    return {
+      kind: 'next',
+      result: r.skipped ? 'skipped' : 'failed',
+      detail: r.reason?.slice(0, 300),
+    };
   }
 
   private async sendWhatsApp(

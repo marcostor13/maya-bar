@@ -17,6 +17,8 @@ const mockApi = {
   subscribeIgWebhook: vi.fn(),
   igWebhookUrl: vi.fn(() => 'http://api/ig/webhook'),
   getIgWebhookConfig: vi.fn(),
+  confirmIgPending: vi.fn(),
+  getFirstMessage: vi.fn(() => of({ received: false })),
 };
 const mockToast = { success: vi.fn(), error: vi.fn() };
 const mockConfirm = { confirm: vi.fn().mockResolvedValue(true) };
@@ -73,6 +75,24 @@ describe('InstagramSettingsComponent', () => {
   it('subscribeIgWebhook muestra toast de éxito con el mensaje del backend', () => {
     component.subscribeIgWebhook(accounts[0]);
     expect(mockApi.subscribeIgWebhook).toHaveBeenCalledWith('ig-1');
-    expect(mockToast.success).toHaveBeenCalledWith('Webhook suscrito');
+    expect(mockToast.success).toHaveBeenCalledWith('Recepción de mensajes activa');
+  });
+
+  it('C1 (HU118): la empresa no ve el webhook de la app ni el alta manual', () => {
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).not.toMatch(/Webhook de la app|Token de verificación|Añadir manualmente/);
+    expect(mockApi.getIgWebhookConfig).not.toHaveBeenCalled();
+  });
+
+  it('C4 (HU118): al volver con una cuenta de otra empresa pide "Mover a esta empresa"', async () => {
+    mockApi.confirmIgPending.mockReturnValue(of({ ...accounts[0], _id: 'ig-1' }));
+    history.replaceState(null, '', '/settings?ig_oauth=conflict&pending=p123&username=mi_bar');
+    const f = TestBed.createComponent(InstagramSettingsComponent);
+    f.detectChanges();
+    await Promise.resolve();
+    expect(mockConfirm.confirm).toHaveBeenCalledWith(expect.objectContaining({ confirmText: 'Mover a esta empresa' }));
+    expect(mockApi.confirmIgPending).toHaveBeenCalledWith('p123');
+    expect(window.location.search).toBe('');
+    expect(f.componentInstance.wizard()).toEqual({ id: 'ig-1', label: '@mi_bar' });
   });
 });

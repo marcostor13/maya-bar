@@ -9,9 +9,15 @@ import { ConversionEvent } from '../conversions/conversion-event.schema';
 
 export const ADS_RESULTS_DAYS = [7, 30, 90] as const;
 
+/** Canales que pueden venir de un anuncio de Meta (HU121). */
+export const AD_CHANNELS = ['whatsapp', 'instagram', 'messenger'] as const;
+export type AdChannel = (typeof AD_CHANNELS)[number];
+
 export interface AdResultRow {
   adId: string;
   name: string;
+  /** Canales por los que entraron los chats de ese anuncio (HU121). */
+  channels: string[];
   chats: number;
   qualified: number;
   sales: number;
@@ -22,7 +28,7 @@ export interface AdResultRow {
 export interface AdsResults {
   days: number;
   rows: AdResultRow[];
-  totals: Omit<AdResultRow, 'adId' | 'name'>;
+  totals: Omit<AdResultRow, 'adId' | 'name' | 'channels'>;
 }
 
 type StageLite = { key: string; order: number; outcome?: string };
@@ -42,8 +48,15 @@ export class AdsResultsService {
     private eventModel: Model<ConversionEvent>,
   ) {}
 
-  async summary(tenantId: string, rawDays?: unknown): Promise<AdsResults> {
+  async summary(
+    tenantId: string,
+    rawDays?: unknown,
+    rawChannel?: unknown,
+  ): Promise<AdsResults> {
     const days = normalizeDays(rawDays);
+    const channel = AD_CHANNELS.includes(rawChannel as AdChannel)
+      ? (rawChannel as AdChannel)
+      : undefined;
     const tid = new Types.ObjectId(tenantId);
     const since = new Date(Date.now() - days * 86_400_000);
 
@@ -53,12 +66,14 @@ export class AdsResultsService {
         name: string;
         chats: number;
         customerIds: Types.ObjectId[];
+        channels: string[];
       }>([
         {
           $match: {
             tenantId: tid,
             'campaign.kind': 'ad',
             'campaign.at': { $gte: since },
+            ...(channel ? { channel } : {}),
           },
         },
         { $sort: { 'campaign.at': -1 } },
@@ -68,6 +83,7 @@ export class AdsResultsService {
             name: { $first: '$campaign.name' },
             chats: { $sum: 1 },
             customerIds: { $addToSet: '$customerId' },
+            channels: { $addToSet: '$channel' },
           },
         },
       ])
@@ -127,6 +143,7 @@ export class AdsResultsService {
       const row: AdResultRow = {
         adId: String(ad._id),
         name: ad.name || `Anuncio ${ad._id}`,
+        channels: [...(ad.channels ?? [])].sort(),
         chats: ad.chats,
         qualified: 0,
         sales: 0,

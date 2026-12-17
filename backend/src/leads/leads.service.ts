@@ -633,6 +633,45 @@ export class LeadsService {
     });
   }
 
+  /**
+   * Contacto de un chat de Instagram o Messenger (HU119): se busca por su id en
+   * el canal y, si no existe, se crea con el nombre que trae el perfil. Nace sin
+   * dueño: lo toma quien atiende el chat.
+   */
+  async ensureSocialCustomer(
+    tenantId: string,
+    field: 'instagramId' | 'messengerId',
+    externalId: string,
+    name: string | undefined,
+    source: string,
+  ): Promise<Customer> {
+    const tid = new Types.ObjectId(tenantId);
+    const key = `customFields.${field}`;
+    const existing = await this.customerModel
+      .findOne({ tenantId: tid, [key]: externalId })
+      .exec();
+    if (existing) return existing;
+    const created = await this.customerModel.create({
+      tenantId: tid,
+      name:
+        name ||
+        (field === 'instagramId'
+          ? 'Contacto de Instagram'
+          : 'Contacto de Messenger'),
+      tags: [],
+      source,
+      customFields: { [field]: externalId },
+    });
+    // Reparto automático y automatizaciones de contacto nuevo (HU122): una
+    // regla «Canal del contacto = messenger» asigna estos chats a su equipo.
+    emitAutomation({
+      type: 'contact_created',
+      tenantId,
+      customerId: String(created._id),
+    });
+    return created;
+  }
+
   /** Compara teléfonos ignorando los espacios del formato de almacenamiento. */
   private phoneRegex(digits: string): RegExp {
     return new RegExp(`^\\+?\\s*${digits.split('').join('\\s*')}$`);

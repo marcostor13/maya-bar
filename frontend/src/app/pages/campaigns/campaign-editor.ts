@@ -82,6 +82,8 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
           </div>
           @if (editingId()) {
             <span class="hint">El canal no se puede cambiar en una campaña ya creada. Crea una nueva para otro canal.</span>
+          } @else {
+            <span class="hint">¿Instagram o Messenger? Meta no permite envíos masivos por mensaje directo: solo se puede escribir a quien te habló en las últimas 24 h. Para eso usa Automatizaciones; para llegar a todos, WhatsApp con plantilla.</span>
           }
         </div>
 

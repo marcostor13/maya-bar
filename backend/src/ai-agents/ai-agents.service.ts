@@ -35,6 +35,7 @@ import {
   parseOptionsToken,
   storeUrlsIn,
   WHATSAPP_FORMAT_HINT,
+  META_DM_OPTIONS_HINT,
 } from './chat-links';
 import { LinksService } from '../links/links.service';
 import type { LinkChannel } from '../links/link.schemas';
@@ -74,6 +75,8 @@ export interface AgentFileSend {
    * el mensaje del agente; vacío, el pie es el nombre del producto.
    */
   caption?: string;
+  /** Instagram y Messenger: la foto sale como tarjeta con precio y botón (HU120). */
+  card?: { title: string; subtitle?: string; url?: string };
 }
 
 /** WhatsApp admite pies de foto de hasta 1024 caracteres. */
@@ -798,7 +801,9 @@ export class AiAgentsService {
       `\n\nFecha de hoy: ${todayLabel(cal.timeZone)}.`,
       options.channel === 'whatsapp' || options.channel === 'prueba'
         ? `\n\n${WHATSAPP_FORMAT_HINT}`
-        : '',
+        : options.channel === 'instagram' || options.channel === 'messenger'
+          ? `\n\n${META_DM_OPTIONS_HINT}`
+          : '',
       options.channelHint ? `\n\n${options.channelHint}` : '',
     ].join('');
 
@@ -878,8 +883,15 @@ export class AiAgentsService {
       withoutOptions,
       agentFiles,
     );
-    // Solo WhatsApp tiene botones nativos: en el resto van como lista numerada.
-    const nativeOptions = options.channel === 'whatsapp';
+    // WhatsApp, Instagram y Messenger tienen botones nativos (HU120); en el
+    // resto van como lista numerada.
+    const nativeOptions =
+      options.channel === 'whatsapp' ||
+      options.channel === 'instagram' ||
+      options.channel === 'messenger';
+    // Instagram y Messenger muestran la foto de producto como tarjeta (HU120).
+    const cards =
+      options.channel === 'instagram' || options.channel === 'messenger';
     const text = nativeOptions
       ? withoutFiles
       : optionsAsText(withoutFiles, chatOptions);
@@ -918,6 +930,9 @@ export class AiAgentsService {
       name: p.name,
       contentType: /\.png(\?|$)/i.test(p.url) ? 'image/png' : 'image/jpeg',
       caption: single ? reply : '',
+      ...(cards
+        ? { card: { title: p.name, subtitle: p.price, url: p.link } }
+        : {}),
     }));
     if (single) reply = '';
     // Los botones necesitan un texto al que acompañar.

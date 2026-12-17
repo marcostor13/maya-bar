@@ -8,7 +8,7 @@ const URL = `${environment.apiUrl}/reports/ads`;
 const DATA: AdsResults = {
   days: 30,
   rows: [
-    { adId: 'ad1', name: 'Demo gratis', chats: 12, qualified: 5, sales: 2, amount: 980, sentToMeta: 3 },
+    { adId: 'ad1', name: 'Demo gratis', channels: ['instagram', 'whatsapp'], chats: 12, qualified: 5, sales: 2, amount: 980, sentToMeta: 3 },
     { adId: 'ad2', name: 'Precios', chats: 4, qualified: 1, sales: 0, amount: 0, sentToMeta: 0 },
   ],
   totals: { chats: 16, qualified: 6, sales: 2, amount: 980, sentToMeta: 3 },
@@ -55,6 +55,18 @@ describe('AdsResultsComponent (HU114)', () => {
     req.flush({ ...DATA, days: 7 });
     fixture.detectChanges();
     expect(btn.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('HU121: muestra los canales de cada anuncio y filtra por canal', () => {
+    http.expectOne((r) => r.url === URL).flush(DATA);
+    fixture.detectChanges();
+    expect(el().querySelector('tbody tr .ch-instagram')?.textContent).toContain('Instagram');
+    const select = el().querySelector<HTMLSelectElement>('select[aria-label="Canal"]')!;
+    select.value = 'messenger';
+    select.dispatchEvent(new Event('change'));
+    const req = http.expectOne((r) => r.url === URL);
+    expect(req.request.params.get('channel')).toBe('messenger');
+    req.flush({ ...DATA, rows: [] });
   });
 
   it('C7: si falla, muestra el error', () => {

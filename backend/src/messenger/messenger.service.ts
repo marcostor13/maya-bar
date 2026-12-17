@@ -1,5 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { MetaGraphClient, MetaApiError } from '../shared/meta-graph.client';
+import {
+  messengerProfilePayload,
+  messengerProfileToDelete,
+  productCardMessage,
+  quickRepliesMessage,
+  type MessengerProfileConfig,
+  type ProductCard,
+} from '../shared/meta-interactive';
 
 export interface MsConfig {
   pageId?: string; // ID de la Página de Facebook
@@ -21,6 +29,9 @@ const SUBSCRIBED_FIELDS = [
   'messaging_postbacks',
   'message_echoes',
   'message_reads',
+  'message_deliveries',
+  'message_reactions',
+  'messaging_referrals',
 ].join(',');
 
 /** Con `leadgen` llegan además los formularios de anuncios (HU60). */
@@ -57,6 +68,11 @@ export class MessengerService {
       return undefined;
     }
     if (!config.pageAccessToken || !config.pageId) {
+      // En producción no se simula: sería un "enviado" que nadie recibe (HU123).
+      if (process.env.NODE_ENV === 'production')
+        throw new Error(
+          'La Página de Messenger no tiene acceso: vuelve a conectarla con «Conectar con Facebook».',
+        );
       this.logger.log(
         `[MOCK MS] To: …${to.slice(-4)} (${body.length} caracteres)`,
       );
@@ -97,6 +113,79 @@ export class MessengerService {
         attachment: { type, payload: { url: mediaUrl, is_reusable: true } },
       },
     });
+  }
+
+  /** Texto con botones de respuesta rápida (HU120). */
+  async sendOptions(
+    to: string,
+    body: string,
+    options: string[],
+    config: MsConfig,
+  ): Promise<string | undefined> {
+    if (!to || !config.pageAccessToken || !config.pageId) return undefined;
+    return this.post(config, {
+      recipient: { id: to },
+      messaging_type: 'RESPONSE',
+      message: quickRepliesMessage(body, options),
+    });
+  }
+
+  /** Tarjeta de producto con imagen y botón (HU120). */
+  async sendCard(
+    to: string,
+    card: ProductCard,
+    imageUrl: string | undefined,
+    config: MsConfig,
+  ): Promise<string | undefined> {
+    if (!to || !config.pageAccessToken || !config.pageId) return undefined;
+    return this.post(config, {
+      recipient: { id: to },
+      messaging_type: 'RESPONSE',
+      message: productCardMessage(card, imageUrl),
+    });
+  }
+
+  /**
+   * Saludo, "Empezar" y menú de la Página (HU120). Publica lo que tiene valor y
+   * borra en Meta lo que quedó vacío. Lanza el error de Meta.
+   */
+  async setProfile(
+    config: MsConfig,
+    cfg: MessengerProfileConfig,
+  ): Promise<void> {
+    if (!config.pageAccessToken || !config.pageId) return;
+    const payload = messengerProfilePayload(cfg);
+    const remove = messengerProfileToDelete(cfg);
+    // El menú se borra antes que "Empezar": Meta no deja quitarlo con menú.
+    if (remove.length)
+      await this.graph.delete('/me/messenger_profile', {
+        accessToken: config.pageAccessToken,
+        json: { fields: remove },
+      });
+    if (Object.keys(payload).length)
+      await this.graph.post('/me/messenger_profile', {
+        accessToken: config.pageAccessToken,
+        json: payload,
+      });
+  }
+
+  /**
+   * Dataset de la Página para la API de conversiones de mensajería (HU121):
+   * el que ya tenga o uno nuevo. Lanza el error de Meta tal cual.
+   */
+  async pageDataset(config: MsConfig): Promise<string> {
+    type DatasetRes = { id?: string; data?: { id?: string }[] };
+    const idOf = (r: DatasetRes) => r.id ?? r.data?.[0]?.id;
+    const opts = { accessToken: config.pageAccessToken };
+    const existing = idOf(
+      await this.graph.get<DatasetRes>(`/${config.pageId}/dataset`, opts),
+    );
+    if (existing) return existing;
+    const created = idOf(
+      await this.graph.post<DatasetRes>(`/${config.pageId}/dataset`, opts),
+    );
+    if (!created) throw new Error('Meta no devolvió el dataset de la Página');
+    return created;
   }
 
   /** Burbuja de "escribiendo…" en el chat del cliente. Nunca rompe el envío. */
@@ -173,6 +262,22 @@ export class MessengerService {
       }
     } catch (err) {
       return { success: false, message: this.errorMessage(err) };
+    }
+  }
+
+  /** Quita la suscripción de la Página al borrarla en Maya (HU117). Nunca lanza. */
+  async unsubscribeWebhook(config: MsConfig): Promise<boolean> {
+    if (!config.pageAccessToken || !config.pageId) return false;
+    try {
+      await this.graph.delete(`/${config.pageId}/subscribed_apps`, {
+        accessToken: config.pageAccessToken,
+      });
+      return true;
+    } catch (err) {
+      this.logger.warn(
+        `No se pudo desuscribir la Página: ${this.errorMessage(err)}`,
+      );
+      return false;
     }
   }
 

@@ -13,7 +13,11 @@ import {
   MetaConversionsPrefs,
   WhatsAppAccount,
 } from './whatsapp-account.schema';
-import { MetaApiError, MetaGraphClient } from '../shared/meta-graph.client';
+import {
+  MetaApiError,
+  MetaGraphClient,
+  graphVersion,
+} from '../shared/meta-graph.client';
 import {
   CreateWhatsAppAccountDto,
   UpdateWhatsAppAccountDto,
@@ -176,6 +180,8 @@ export class WhatsAppAccountsService {
     const patch: UpdateWhatsAppAccountDto = { ...dto };
     // Secreto vacío = no cambiarlo (el formulario nunca lo recibe de vuelta).
     if (!patch.waAppSecret?.trim()) delete patch.waAppSecret;
+    // Igual con el token (HU116): la API ya no lo devuelve al formulario.
+    if (!patch.waAccessToken?.trim()) delete patch.waAccessToken;
     const doc = await this.model
       .findOneAndUpdate(
         { _id: new Types.ObjectId(id), tenantId: new Types.ObjectId(tenantId) },
@@ -362,7 +368,7 @@ export class WhatsAppAccountsService {
   private async datasetFor(wabaId: string, token: string): Promise<string> {
     type DatasetRes = { id?: string; data?: { id?: string }[] };
     const idOf = (r: DatasetRes) => r.id ?? r.data?.[0]?.id;
-    const opts = { accessToken: token, version: 'v23.0' };
+    const opts = { accessToken: token, version: graphVersion() };
     try {
       const existing = idOf(
         await this.graph.get<DatasetRes>(`/${wabaId}/dataset`, opts),

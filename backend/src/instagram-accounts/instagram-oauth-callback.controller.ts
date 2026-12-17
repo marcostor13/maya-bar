@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { Response } from 'express';
 import { InstagramAccountsService } from './instagram-accounts.service';
 import { InstagramOAuthService } from '../instagram/instagram-oauth.service';
-import { InstagramService } from '../instagram/instagram.service';
+import { friendlyMetaError } from '../shared/meta-errors';
 
 /**
  * Callback PÚBLICO (sin JWT) al que Meta redirige el navegador tras la autorización.
@@ -17,7 +17,6 @@ export class InstagramOAuthCallbackController {
   constructor(
     private accounts: InstagramAccountsService,
     private oauth: InstagramOAuthService,
-    private ig: InstagramService,
     private config: ConfigService,
   ) {}
 
@@ -38,7 +37,10 @@ export class InstagramOAuthCallbackController {
       );
 
     if (errorDescription)
-      return redirect({ ig_oauth: 'error', reason: errorDescription });
+      return redirect({
+        ig_oauth: 'error',
+        reason: friendlyMetaError(errorDescription),
+      });
     if (!code || !state)
       return redirect({
         ig_oauth: 'error',
@@ -55,55 +57,38 @@ export class InstagramOAuthCallbackController {
     let step = 'canje del código';
     try {
       const short = await this.oauth.exchangeCodeForToken(code);
-      this.logger.log(
-        `IG OAuth: código canjeado (user_id=${short.userId}, token ${short.accessToken.slice(0, 4)}…)`,
-      );
+      this.logger.log(`IG OAuth: código canjeado (user_id=${short.userId})`);
       step = 'token de larga duración';
-      let long: { accessToken: string; expiresIn: number };
-      try {
-        long = await this.oauth.exchangeForLongLivedToken(short.accessToken);
-      } catch (err) {
-        this.logger.warn(`IG OAuth: canje a token largo falló: ${String(err)}`);
-        step = 'verificación del token corto (/me)';
-        // Algunas cuentas rechazan el canje ("Unsupported request"). Si el token
-        // del código funciona contra /me, se conecta con él (vence en ~1 h y se
-        // puede renovar desde Ajustes) en vez de abortar la conexión.
-        const check = await this.oauth.fetchProfile(short.accessToken);
-        if (!check.userId) throw err;
-        this.logger.warn(
-          `Canje a token largo falló (${String(err)}); se usa el token corto`,
-        );
-        long = { accessToken: short.accessToken, expiresIn: 3600 };
-      }
+      // HU116: sin token largo no se conecta. Un token de 1 h deja la cuenta
+      // "conectada" pero muda en una hora, sin que nadie se entere.
+      const long = await this.oauth.exchangeForLongLivedToken(
+        short.accessToken,
+      );
+      step = 'perfil de la cuenta';
       const profile = await this.oauth.fetchProfile(long.accessToken);
-      const account = await this.accounts.upsertFromOAuth(decoded.tenantId, {
+      const result = await this.accounts.connectFromOAuth(decoded.tenantId, {
         userId: profile.userId || short.userId,
         username: profile.username,
         accessToken: long.accessToken,
         expiresIn: long.expiresIn,
+        oauthUserId: short.userId,
       });
-      const sub = await this.ig.subscribeWebhook(
-        this.accounts.toConfig(account),
-      );
-      if (!sub.success)
-        this.logger.warn(
-          `No se pudo suscribir webhook para cuenta IG ${short.userId}: ${sub.message}`,
-        );
-      return redirect({ ig_oauth: 'success' });
+      // HU118: activa en otra empresa → el usuario confirma "Mover a esta empresa".
+      if (result.pendingId)
+        return redirect({
+          ig_oauth: 'conflict',
+          pending: result.pendingId,
+          ...(profile.username ? { username: profile.username } : {}),
+        });
+      return redirect({
+        ig_oauth: 'success',
+        account: String(result.account?._id ?? ''),
+      });
     } catch (err) {
       this.logger.error(
         `Instagram OAuth callback error en ${step}: ${String(err)}`,
       );
-      const detail = err instanceof Error ? err.message : '';
-      // Meta da un token pero rechaza toda consulta cuando la cuenta es personal:
-      // la API con Instagram Login solo admite cuentas profesionales.
-      const hint = /unsupported request/i.test(detail)
-        ? '. Verifica que la cuenta de Instagram sea profesional (Empresa o Creador) y que hayas aceptado todos los permisos'
-        : '';
-      return redirect({
-        ig_oauth: 'error',
-        reason: `No se pudo completar la conexión con Instagram${detail ? `: ${detail}` : ''}${hint}`,
-      });
+      return redirect({ ig_oauth: 'error', reason: friendlyMetaError(err) });
     }
   }
 }

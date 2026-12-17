@@ -1,7 +1,11 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
-import { MetaGraphClient, MetaApiError } from '../shared/meta-graph.client';
+import {
+  graphVersion,
+  MetaGraphClient,
+  MetaApiError,
+} from '../shared/meta-graph.client';
 
 export interface MsOAuthState {
   tenantId: string;
@@ -18,9 +22,12 @@ export interface MsPage {
   name?: string;
   username?: string;
   accessToken: string;
+  /** Foto de la Página (para el selector, HU118). */
+  picture?: string;
 }
 
-const AUTHORIZE_URL = 'https://www.facebook.com/v21.0/dialog/oauth';
+const authorizeUrl = () =>
+  `https://www.facebook.com/${graphVersion()}/dialog/oauth`;
 // `leads_retrieval` y `pages_read_engagement`: leer los formularios de anuncios (HU60).
 const SCOPES = ['pages_show_list', 'pages_messaging', 'pages_manage_metadata'];
 /**
@@ -120,7 +127,7 @@ export class MessengerOAuthService {
       scope: this.scopes().join(','),
       state,
     });
-    return `${AUTHORIZE_URL}?${params.toString()}`;
+    return `${authorizeUrl()}?${params.toString()}`;
   }
 
   /** Canjea el `code` del callback por un access token de usuario de corta duración. */
@@ -174,6 +181,26 @@ export class MessengerOAuthService {
     };
   }
 
+  /**
+   * ID app-scoped del usuario de Facebook que autorizó (HU117): es el `user_id`
+   * que llega en el `signed_request` de desautorización. Nunca lanza.
+   */
+  async fetchUserId(userAccessToken: string): Promise<string | undefined> {
+    try {
+      const me = await this.graph.get<{ id?: string }>('/me', {
+        accessToken: userAccessToken,
+        params: { fields: 'id' },
+      });
+      return me.id ? String(me.id) : undefined;
+    } catch (err) {
+      // Sin este id, desautorizar desde Facebook no encontrará la cuenta (HU117).
+      console.warn(
+        `[MS] No se pudo leer el usuario de Facebook (/me): ${(err as Error)?.message ?? String(err)}`,
+      );
+      return undefined;
+    }
+  }
+
   /** Páginas que el usuario autorizó, cada una con su Page Access Token. */
   async listPages(userAccessToken: string): Promise<MsPage[]> {
     const data = await this.request<{
@@ -182,11 +209,15 @@ export class MessengerOAuthService {
         name?: string;
         username?: string;
         access_token?: string;
+        picture?: { data?: { url?: string } };
       }[];
     }>('No se pudieron leer las páginas de Facebook', () =>
       this.graph.get('/me/accounts', {
         accessToken: userAccessToken,
-        params: { fields: 'id,name,username,access_token', limit: '100' },
+        params: {
+          fields: 'id,name,username,access_token,picture{url}',
+          limit: '100',
+        },
       }),
     );
     return (data.data ?? [])
@@ -196,6 +227,7 @@ export class MessengerOAuthService {
         name: p.name,
         username: p.username,
         accessToken: String(p.access_token),
+        picture: p.picture?.data?.url,
       }));
   }
 

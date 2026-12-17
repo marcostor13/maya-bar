@@ -1,5 +1,9 @@
 # Textos para pegar en la nueva solicitud (en inglés)
 
+> Actualizado el 2026-12-17 (HU123) a la interfaz actual: el selector de Páginas
+> está dentro de Maya y la suscripción al webhook es automática (ya no existe el
+> botón «Suscribir webhook»). Si se graban videos nuevos, deben mostrar esto.
+
 Reemplaza `<<REVIEWER_EMAIL>>` y `<<REVIEWER_PASSWORD>>` por la cuenta de prueba
 de Maya para el revisor.
 
@@ -19,15 +23,16 @@ The app UI is in Spanish; the screencasts include English captions that explain
 every screen and button.
 
 Messenger (Video A): Settings > Messenger > "Conectar con Facebook" (Connect with
-Facebook) runs Facebook Login and lists the user's Pages; the selected Page is
-connected and "Suscribir webhook" (Subscribe webhook) subscribes it to the
-"messages" field. Incoming messages arrive in "Bandeja de entrada" (Inbox),
+Facebook) runs Facebook Login; Maya then lists the user's Pages and the user
+chooses which ones to connect. Each selected Page is subscribed to our webhook
+automatically ("Reactivar la recepción de mensajes" / Re-enable message
+delivery repeats the subscription if ever needed). Incoming messages arrive in "Bandeja de entrada" (Inbox),
 where the agent replies with the "Enviar" (Send) button. The video shows the
 same reply delivered in Messenger.
 
 Instagram (Video B): Settings > Instagram > "Conectar con Instagram" (Connect
-with Instagram) runs Instagram Login. The connected account's username and
-picture are shown. Direct messages arrive in the Inbox and the reply sent from
+with Instagram) runs Instagram Login. The connected account's username is
+shown. Direct messages arrive in the Inbox and the reply sent from
 Maya is shown delivered in Instagram Direct.
 
 We only read and send messages in conversations that customers start with the
@@ -38,17 +43,17 @@ business, and we do not use the data for advertising.
 
 ```
 After Facebook Login, Maya calls /me/accounts to list the Pages the user manages
-so they can choose which Page to connect to their Maya inbox. Only the Page the
-user selects is stored. Shown in Video A, scenes 3–5.
+so they can choose which Pages to connect to their Maya inbox. Only the Pages
+the user selects are stored. Shown in Video A, scenes 3–5.
 ```
 
 ## pages_manage_metadata
 
 ```
 When a Page is connected, Maya subscribes it to our webhook
-(POST /{page-id}/subscribed_apps with the "messages" field) from the
-"Subscribe webhook" button, so that new messages sent to the Page are delivered
-to the business inbox in real time. Video A shows the subscription (scene 6) and
+(POST /{page-id}/subscribed_apps with the messaging fields) automatically after
+the user selects it, so that new messages sent to the Page are delivered to the
+business inbox in real time. Video A shows the subscription (scene 6) and
 a webhook event from that same Page arriving in the inbox (scenes 7–8).
 ```
 
@@ -64,9 +69,9 @@ the customer's Messenger (scene 10).
 ## instagram_business_basic
 
 ```
-After Instagram Login, Maya reads the professional account's ID, username, name
-and profile picture to identify the connected account in the settings and in
-the inbox, and the sender's username for each conversation. Video B, scenes 2–3
+After Instagram Login, Maya reads the professional account's ID and username to
+identify the connected account in the settings and in the inbox, and the
+sender's username for each conversation. Video B, scenes 2–3
 and 5.
 ```
 

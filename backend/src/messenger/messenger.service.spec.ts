@@ -28,6 +28,18 @@ describe('MessengerService', () => {
       expect(graph.post).not.toHaveBeenCalled();
     });
 
+    it('HU123: en producción no simula: sin acceso el envío falla', async () => {
+      const prev = process.env.NODE_ENV;
+      process.env.NODE_ENV = 'production';
+      try {
+        await expect(service.sendMessage('123', 'hola', {})).rejects.toThrow(
+          /vuelve a conectarla/,
+        );
+      } finally {
+        process.env.NODE_ENV = prev;
+      }
+      expect(graph.post).not.toHaveBeenCalled();
+    });
     it('modo mock: no llama a la API si falta token o Page ID', async () => {
       await service.sendMessage('123', 'hola', {});
       expect(graph.post).not.toHaveBeenCalled();
@@ -140,7 +152,7 @@ describe('MessengerService', () => {
         expect.objectContaining({
           params: {
             subscribed_fields:
-              'messages,messaging_postbacks,message_echoes,message_reads',
+              'messages,messaging_postbacks,message_echoes,message_reads,message_deliveries,message_reactions,messaging_referrals',
           },
         }),
       );
@@ -156,7 +168,7 @@ describe('MessengerService', () => {
         expect.objectContaining({
           params: {
             subscribed_fields:
-              'messages,messaging_postbacks,message_echoes,message_reads,leadgen',
+              'messages,messaging_postbacks,message_echoes,message_reads,message_deliveries,message_reactions,messaging_referrals,leadgen',
           },
         }),
       );
@@ -175,7 +187,7 @@ describe('MessengerService', () => {
         expect.objectContaining({
           params: {
             subscribed_fields:
-              'messages,messaging_postbacks,message_echoes,message_reads',
+              'messages,messaging_postbacks,message_echoes,message_reads,message_deliveries,message_reactions,messaging_referrals',
           },
         }),
       );

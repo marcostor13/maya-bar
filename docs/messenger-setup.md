@@ -23,6 +23,8 @@ En **Facebook Login → Settings → Valid OAuth Redirect URIs**, agrega exactam
 
 ### A.3. Configurar el webhook (uno solo para toda la app)
 
+> Los datos del webhook (URL y token de verificación) solo los ve el superadmin, en **/admin/channels → Canales de Meta**. Las empresas no los ven ni los necesitan.
+
 Meta permite **una única URL de webhook por app** — no una distinta por página conectada. Todas las páginas de todos los tenants comparten esta misma URL; el backend distingue la cuenta usando el `entry[].id` (Page ID) que Meta manda en cada evento.
 
 1. App Dashboard → producto **Messenger** → **Webhooks**.
@@ -57,17 +59,18 @@ Mientras la app esté en modo **Desarrollo**, solo pueden conectarse páginas cu
 
 1. En MAYA: **Configuración → Messenger**.
 2. Click en **"Conectar con Facebook"**.
-3. Se abre la pantalla de autorización de Facebook — el dueño se loguea y **elige qué páginas** dar de alta (Meta muestra el selector de páginas).
-4. Vuelve automáticamente a MAYA con una cuenta creada por cada página autorizada, el token guardado y el webhook suscripto — no hay que copiar ni pegar nada.
-5. Se puede repetir el proceso para agregar más páginas; las ya conectadas se actualizan en vez de duplicarse.
+3. Se abre la pantalla de autorización de Facebook — el dueño se loguea y acepta los permisos.
+4. Vuelve a MAYA, que muestra **las Páginas que administra** con su foto: elige cuáles conectar (las que ya están en esta empresa salen marcadas). Solo las elegidas se guardan y se suscriben al webhook — no hay que copiar ni pegar nada.
+5. Si una Página ya estaba conectada en otra empresa de Maya, se pide confirmar **«Mover a esta empresa»**.
+6. Se puede repetir con **«Añadir otra Página»**; las ya conectadas se actualizan en vez de duplicarse.
 
 ### Sobre los tokens
 
-El token de usuario se extiende a uno de larga duración (~60 días) y de ahí se derivan los *Page Access Tokens*, que **no caducan** mientras el administrador no revoque el permiso ni cambie su contraseña. Si Meta revoca el acceso, el estado de la cuenta pasa a "Desconectado" (botón ↻ de verificar estado) y basta con volver a pulsar **"Conectar con Facebook"** para renovarlo.
+El token de usuario se extiende a uno de larga duración (~60 días) y de ahí se derivan los *Page Access Tokens*, que **no caducan** mientras el administrador no revoque el permiso ni cambie su contraseña. Maya revisa cada madrugada el acceso de todas las Páginas: si Meta lo revocó, la Página pasa a **«Reconectar»**, se avisa al equipo y basta con volver a pulsar **«Conectar con Facebook»**.
 
-### Vía manual (avanzado / legacy)
+### Sin alta manual
 
-Si preferís generar el token vos mismo desde Graph API Explorer en vez de usar el botón de conectar, existe **"Añadir manualmente"** en la misma pantalla, pidiendo Page ID + Page Access Token. Tras guardar, usa el botón de enlace (🔗) en la cuenta para suscribirla al webhook — sin esto, Meta no envía los mensajes entrantes.
+Ya no existe «Añadir manualmente» ni se pegan tokens: la única vía es «Conectar con Facebook». Si una Página deja de recibir mensajes, el botón **«Reactivar la recepción de mensajes»** la vuelve a suscribir (campos `messages`, `messaging_postbacks`, `message_echoes`, `message_reads`, `message_deliveries`, `message_reactions` y `messaging_referrals`; más `leadgen` con Lead Ads). Las Páginas conectadas antes de que se agregaran campos nuevos necesitan pulsarlo una vez.
 
 ---
 
@@ -85,6 +88,16 @@ Un agente puede atender WhatsApp, Instagram y Messenger a la vez: las tres lista
 - MAYA recibe el evento por el webhook único, identifica la página y el tenant, genera la respuesta con IA y contesta.
 - El chat aparece en la **Bandeja de entrada** con el ícono de Messenger, y se puede tomar manualmente como cualquier otro.
 - Restricción de Meta: solo se puede responder dentro de las **24 horas** posteriores al último mensaje del usuario (ventana de mensajería estándar).
+
+## Funciones del canal (en la tarjeta de cada Página)
+
+- **Saludo y menú** (ícono de paneles): saludo de la pantalla de bienvenida, botón «Empezar» y hasta 3 opciones del menú persistente (mensaje o enlace https), con vista previa.
+- **Mensaje de ausencia** (ícono de luna): respuesta automática fuera del horario elegido (hora de Lima), una vez por periodo de cierre.
+- **«Enviar conversiones a Meta Ads»**: las ventas de chats que vinieron de un anuncio de clic a Messenger se reportan al conjunto de datos de la Página.
+- **Automatizaciones → «Llega un mensaje directo»** y el paso «Responder por mensaje directo» (solo dentro de la ventana de 24 h).
+- **Links** → destino «Messenger · Página» (`https://m.me/<pageId>?ref=maya-…`): los chats que llegan por ese link se atribuyen al link.
+- En producción, si una Página perdió el acceso, el envío **falla con un aviso** en vez de simularse.
+- El superadmin ve en **/admin/channels → Salud de las cuentas** el último mensaje recibido y enviado de cada Página; se marca la activa que lleva más de 48 h sin recibir.
 
 ---
 

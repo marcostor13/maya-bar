@@ -1,5 +1,5 @@
 import { TestBed, ComponentFixture } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { MessengerSettingsComponent } from './messenger-settings';
 import { AccountsApiService } from '../../core/api/accounts-api.service';
 import { ToastService } from '../../shared/toast';
@@ -17,6 +17,8 @@ const mockApi = {
   subscribeMsWebhook: vi.fn(),
   msWebhookUrl: vi.fn(() => 'http://api/messenger/webhook'),
   getMsWebhookConfig: vi.fn(),
+  getMsPendingPages: vi.fn(() => of({ pages: [] })),
+  setMsMetaConversions: vi.fn(),
 };
 const mockToast = { success: vi.fn(), error: vi.fn() };
 const mockConfirm = { confirm: vi.fn().mockResolvedValue(true) };
@@ -52,13 +54,22 @@ describe('MessengerSettingsComponent', () => {
     expect(component.msAccounts()).toHaveLength(1);
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Mi Bar');
-    expect(text).toContain('Page ID: 1020');
+    expect(text).not.toContain('Page ID'); // datos técnicos ocultos (HU118)
   });
 
-  it('muestra la URL y el verify token del webhook que resuelve el backend', () => {
-    expect(component.msWebhookUrl()).toBe('https://api.test/messenger/webhook');
+  it('C1 (HU118): la empresa no ve el webhook de la app ni el alta manual', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('mstok');
+    expect(text).not.toContain('mstok');
+    expect(text).not.toMatch(/Webhook de la app|Añadir manualmente/);
+    expect(mockApi.getMsWebhookConfig).not.toHaveBeenCalled();
+  });
+
+  it('C2 (HU118): al volver de Facebook Login abre el selector de Páginas', () => {
+    history.replaceState(null, '', '/settings?ms_oauth=select&pending=pend-1');
+    const f = TestBed.createComponent(MessengerSettingsComponent);
+    f.detectChanges();
+    expect(f.componentInstance.pickerId()).toBe('pend-1');
+    expect(window.location.search).toBe('');
   });
 
   it('checkMsStatus guarda el estado en msStatusMap', () => {
@@ -76,9 +87,25 @@ describe('MessengerSettingsComponent', () => {
     expect(mockApi.getMsAccounts).toHaveBeenCalled();
   });
 
+  it('HU121: el interruptor activa las conversiones y, si Meta falla, vuelve atrás', () => {
+    const sw = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#ms-conv-ms-1')!;
+    mockApi.setMsMetaConversions.mockReturnValue(of({ enabled: true, datasetId: 'ds1', sent: 0 }));
+    sw.checked = true;
+    sw.dispatchEvent(new Event('change'));
+    expect(mockApi.setMsMetaConversions).toHaveBeenCalledWith('ms-1', true);
+    expect(component.msAccounts()[0].metaConversions?.enabled).toBe(true);
+    expect(mockToast.success).toHaveBeenCalledWith('Conversiones a Meta Ads activadas');
+
+    mockApi.setMsMetaConversions.mockReturnValue(throwError(() => ({ error: { message: 'Falta el permiso page_events' } })));
+    sw.checked = false;
+    sw.dispatchEvent(new Event('change'));
+    expect(sw.checked).toBe(true);
+    expect(mockToast.error).toHaveBeenCalledWith('Falta el permiso page_events');
+  });
+
   it('subscribeMsWebhook muestra toast de éxito con el mensaje del backend', () => {
     component.subscribeMsWebhook(accounts[0]);
     expect(mockApi.subscribeMsWebhook).toHaveBeenCalledWith('ms-1');
-    expect(mockToast.success).toHaveBeenCalledWith('Webhook suscrito');
+    expect(mockToast.success).toHaveBeenCalledWith('Recepción de mensajes activa');
   });
 });

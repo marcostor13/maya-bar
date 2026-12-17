@@ -84,7 +84,7 @@ export interface RecoveryPlan {
   lookbackDays: number;
   context: string;
   /** Solo chats que vinieron de esta campaña. */
-  campaign?: { kind: 'ad' | 'campaign'; id: string; name: string };
+  campaign?: { kind: 'ad' | 'campaign' | 'link'; id: string; name: string };
   timezone: string;
   language: string;
   analysis: RecoveryAnalysis;
@@ -160,7 +160,7 @@ export function validateTemplateBody(body: string): string | null {
 /** Campaña elegible para recuperar: `key` es `ad:<id>` o `campaign:<id>`. */
 export interface RecoveryCampaignOption {
   key: string;
-  kind: 'ad' | 'campaign';
+  kind: 'ad' | 'campaign' | 'link';
   id: string;
   name: string;
   count: number;

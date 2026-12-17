@@ -65,6 +65,13 @@ export const WHATSAPP_FORMAT_HINT = [
   '- Cuando el cliente toque un botón, recibirás el texto de esa opción como su mensaje.',
 ].join('\n');
 
+/** Botones de respuesta rápida en Instagram y Messenger (HU120). */
+export const META_DM_OPTIONS_HINT = [
+  'BOTONES EN INSTAGRAM Y MESSENGER:',
+  '- Cuando el cliente deba elegir entre opciones concretas (2 a 10), NO las numeres en el texto: escribe al final, en su propia línea, [[OPCIONES: Opción 1 | Opción 2 | Opción 3]]. Cada opción de máximo 20 caracteres, sin emojis ni numeración; se muestran como botones. Úsalo solo para elecciones reales, no en cada mensaje.',
+  '- Cuando el cliente toque un botón, recibirás el texto de esa opción como su mensaje.',
+].join('\n');
+
 /** Máximo de opciones de una lista de WhatsApp (los botones son 3). */
 export const MAX_CHAT_OPTIONS = 10;
 /** Largo máximo del título de una fila de lista de WhatsApp. */

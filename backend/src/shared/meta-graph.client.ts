@@ -39,7 +39,13 @@ export interface MetaRequestOptions {
   version?: string;
 }
 
-const GRAPH_VERSION = 'v21.0';
+/**
+ * Versión de Graph para Instagram, Messenger y WhatsApp (HU115). Se lee en cada
+ * uso: así vale también la variable cargada desde `.env` después de importar.
+ */
+export function graphVersion(): string {
+  return process.env.META_GRAPH_VERSION || 'v23.0';
+}
 
 /**
  * Cliente único para la Meta Graph API (Facebook/Instagram/WhatsApp Cloud).
@@ -96,7 +102,9 @@ export class MetaGraphClient {
 
   private buildUrl(path: string, opts: MetaRequestOptions): string {
     const host = opts.host ?? 'https://graph.facebook.com';
-    const version = opts.unversioned ? '' : `/${opts.version ?? GRAPH_VERSION}`;
+    const version = opts.unversioned
+      ? ''
+      : `/${opts.version ?? graphVersion()}`;
     const cleanPath = path.startsWith('/') ? path : `/${path}`;
     const query = opts.params
       ? `?${new URLSearchParams(opts.params).toString()}`

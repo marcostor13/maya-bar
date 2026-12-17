@@ -31,6 +31,7 @@ import {
   MessageAuthor,
   MessageType,
   MessageStatus,
+  type MessageContext,
 } from './message.schema';
 import { WebWidget } from '../webchat/web-widget.schema';
 import { WebChatHub, type WebChatEvent } from './web-chat-hub';
@@ -90,6 +91,9 @@ import { NativePushService } from '../notifications/push.service';
 import { SuppressionService } from '../suppression/suppression.service';
 import { Customer } from '../customers/customer.schema';
 import { hasAttribution, type AdReferral } from '../shared/ad-referral';
+import { isInvalidTokenError } from '../shared/channel-health';
+import { friendlySendError } from '../shared/meta-errors';
+import { MetaTokenHealthService } from '../channel-health/meta-token-health.service';
 import { ConversionsService } from '../conversions/conversions.service';
 import { CampaignAttributionService } from '../campaign-attribution/campaign-attribution.service';
 import {
@@ -101,6 +105,7 @@ import {
 import { Lead } from '../leads/lead.schema';
 import { waCost, waMarket } from '../dashboard/message-pricing';
 import { emitAutomation } from '../automations/automation-bus';
+import { shouldSendAway } from '../shared/away-message';
 
 /** Respuestas del agente por hora en un mismo hilo de correo antes de pausarlo. */
 const MAX_AGENT_EMAILS_PER_HOUR = 5;
@@ -231,6 +236,10 @@ export interface InboundMessage {
   referral?: AdReferral;
   /** true cuando el mensaje lo envió el negocio desde su propio móvil. */
   fromMe?: boolean;
+  /** Historia, mención o publicación de la que viene (Instagram/Messenger, HU119). */
+  context?: MessageContext;
+  /** `mid` del mensaje que el cliente citó, para enlazar la cita (HU119). */
+  replyToExternalId?: string;
   /** Correo: asunto y cadena de Message-ID previos. */
   subject?: string;
   emailReferences?: string[];
@@ -341,6 +350,15 @@ export function inboundPushBody(preview: string, unread: number): string {
 export const WINDOW_CLOSED =
   'La ventana de 24 h de WhatsApp está cerrada: el cliente no te escribe desde hace más de un día. Envía una plantilla aprobada para reabrir la conversación.';
 
+/** Instagram y Messenger no tienen plantillas: solo se reabre si el cliente escribe (HU119). */
+export function windowClosedMessage(channel: string): string {
+  if (channel === 'instagram' || channel === 'messenger') {
+    const name = channel === 'instagram' ? 'Instagram' : 'Messenger';
+    return `La ventana de 24 h de ${name} está cerrada: el cliente no te escribe desde hace más de un día. Meta no permite escribirle hasta que vuelva a escribir.`;
+  }
+  return WINDOW_CLOSED;
+}
+
 @Injectable()
 export class ConversationsService {
   private readonly logger = new Logger(ConversationsService.name);
@@ -391,6 +409,7 @@ export class ConversationsService {
     @Optional() private webHub?: WebChatHub,
     // Conversiones a Meta Ads (HU109). Opcional para las pruebas.
     @Optional() private conversions?: ConversionsService,
+    @Optional() private tokenHealth?: MetaTokenHealthService,
   ) {}
 
   /**
@@ -448,6 +467,8 @@ export class ConversationsService {
               },
             },
           ],
+          // Mongoose 9 rechaza la actualización con pipeline sin esta opción.
+          { updatePipeline: true },
         )
         .exec();
       if (res.modifiedCount)
@@ -478,6 +499,16 @@ export class ConversationsService {
     const fromAd = campaignFromReferral(inbound.referral);
     if (fromAd) return fromAd;
     try {
+      // Link m.me / ig.me con `ref` (HU121): bio, QR o correo.
+      const ref = inbound.referral?.ref;
+      const fromLink = ref
+        ? await this.attribution.fromRef(
+            tenantId,
+            ref,
+            inbound.referral?.at ? new Date(inbound.referral.at) : undefined,
+          )
+        : null;
+      if (fromLink) return fromLink;
       return await this.attribution.lookup(tenantId, channel, inbound.contact);
     } catch (err) {
       this.logger.warn(`No se pudo atribuir la campaña: ${String(err)}`);
@@ -1269,6 +1300,13 @@ export class ConversationsService {
             this.msAccounts.toConfig(account),
             conv.contact,
           );
+      } else if (conv.channel === 'instagram') {
+        const account = await this.igAccounts.findById(String(conv.accountId));
+        if (account?.active)
+          await this.ig.markSeen(
+            this.igAccounts.toConfig(account),
+            conv.contact,
+          );
       }
     } catch (err) {
       this.logger.warn(
@@ -1607,7 +1645,7 @@ export class ConversationsService {
       );
     // Fuera de la ventana Meta lo rechazaría (#131047): mejor decirlo ya.
     if (!(await this.windowStatus(conv)).open)
-      throw new ConflictException(WINDOW_CLOSED);
+      throw new ConflictException(windowClosedMessage(conv.channel));
     const type: MessageType = dto.type ?? (dto.mediaUrl ? 'document' : 'text');
     if (type === 'text' && !dto.text?.trim())
       throw new BadRequestException('El mensaje está vacío');
@@ -1680,9 +1718,13 @@ export class ConversationsService {
    * libre hasta 24 h después del último mensaje del cliente.
    */
   async windowStatus(conv: Conversation): Promise<WindowStatus> {
-    if (conv.channel !== 'whatsapp') return windowFrom(false, null);
-    const account = await this.waAccounts.findById(String(conv.accountId));
-    if (account?.provider !== 'cloudapi') return windowFrom(false, null);
+    // Instagram y Messenger también rechazan fuera de las 24 h (HU119).
+    const meta = conv.channel === 'instagram' || conv.channel === 'messenger';
+    if (!meta && conv.channel !== 'whatsapp') return windowFrom(false, null);
+    if (!meta) {
+      const account = await this.waAccounts.findById(String(conv.accountId));
+      if (account?.provider !== 'cloudapi') return windowFrom(false, null);
+    }
     const last = await this.msgModel
       .findOne({ conversationId: conv._id, direction: 'in' })
       .sort({ at: -1 })
@@ -1810,7 +1852,7 @@ export class ConversationsService {
       throw new ConflictException(
         windowOpen
           ? 'Este mensaje ya no se puede reintentar: se envió o no es de la bandeja.'
-          : WINDOW_CLOSED,
+          : windowClosedMessage(conv.channel),
       );
     this.gateway.emitMessageUpdated(tenantId, msg);
     this.finishDelivery(tenantId, conv, msg).catch((err) =>
@@ -2030,28 +2072,102 @@ export class ConversationsService {
       if (!msAccount.active)
         throw new Error('La cuenta de Messenger está inactiva');
       const msConfig: MsConfig = this.msAccounts.toConfig(msAccount);
-      return this.ms.sendMessage(
-        conv.contact,
-        metaBody,
-        msConfig,
-        msg.mediaUrl,
+      return this.sendMetaDm(this.ms, msConfig, conv, msg, metaBody, {
         mediaType,
         replyTo,
+      }).catch((err) =>
+        this.flagInvalidToken('messenger', String(msAccount._id), err),
       );
     }
 
     const igAccount = await this.igAccounts.findById(String(conv.accountId));
     if (!igAccount) throw new Error('La cuenta de Instagram ya no existe');
+    if (!igAccount.active)
+      throw new Error('La cuenta de Instagram está inactiva');
     const igConfig: IgConfig = this.igAccounts.toConfig(igAccount);
-    await this.ig.sendMessage(
-      conv.contact,
-      metaBody,
-      igConfig,
-      msg.mediaUrl,
+    return this.sendMetaDm(this.ig, igConfig, conv, msg, metaBody, {
       mediaType,
       replyTo,
+    }).catch((err) =>
+      this.flagInvalidToken('instagram', String(igAccount._id), err),
     );
-    return undefined;
+  }
+
+  /**
+   * Envío por Instagram o Messenger (comparten la Send API): tarjeta de
+   * producto, texto con botones o mensaje normal (HU120).
+   */
+  private async sendMetaDm<C>(
+    svc: {
+      sendMessage(
+        to: string,
+        body: string,
+        config: C,
+        mediaUrl?: string,
+        mediaType?: 'image' | 'video' | 'audio' | 'document',
+        replyTo?: string,
+      ): Promise<string | undefined>;
+      sendOptions(
+        to: string,
+        body: string,
+        options: string[],
+        config: C,
+      ): Promise<string | undefined>;
+      sendCard(
+        to: string,
+        card: { title: string; subtitle?: string; url?: string },
+        imageUrl: string | undefined,
+        config: C,
+      ): Promise<string | undefined>;
+    },
+    config: C,
+    conv: Conversation,
+    msg: Message,
+    body: string,
+    opts: {
+      mediaType?: 'image' | 'video' | 'audio' | 'document';
+      replyTo?: string;
+    },
+  ): Promise<string | undefined> {
+    if (msg.card) {
+      const id = await svc.sendCard(
+        conv.contact,
+        msg.card,
+        msg.mediaUrl,
+        config,
+      );
+      // El pie va aparte, salvo que sea solo el nombre del producto.
+      const caption = body.trim();
+      if (caption && caption !== msg.card.title)
+        await svc.sendMessage(conv.contact, caption, config);
+      return id;
+    }
+    if (msg.options?.length && !msg.mediaUrl)
+      return svc.sendOptions(conv.contact, body, msg.options, config);
+    return svc.sendMessage(
+      conv.contact,
+      body,
+      config,
+      msg.mediaUrl,
+      opts.mediaType,
+      opts.replyTo,
+    );
+  }
+
+  /** Token inválido (error 190): la cuenta pasa a "Reconectar" (HU116). Siempre relanza. */
+  private async flagInvalidToken(
+    channel: 'instagram' | 'messenger',
+    accountId: string,
+    err: unknown,
+  ): Promise<never> {
+    if (this.tokenHealth && isInvalidTokenError(err))
+      await this.tokenHealth.markNeedsReconnect(
+        channel,
+        accountId,
+        `Meta rechazó el acceso al enviar: ${(err as Error)?.message ?? String(err)}`,
+      );
+    // El error queda en el mensaje: en español y con la acción (HU119).
+    throw new Error(friendlySendError(err));
   }
 
   /**
@@ -2203,18 +2319,18 @@ export class ConversationsService {
     account: InstagramAccount,
     inbound: InboundMessage,
   ) {
+    const config = this.igAccounts.toConfig(account);
     await this.ingest({
       channel: 'instagram',
       tenantId: String(account.tenantId),
       accountId: String(account._id),
-      inbound: await this.withInstagramProfile(
-        String(account._id),
-        inbound,
-        this.igAccounts.toConfig(account),
-      ),
+      inbound: inbound.fromMe
+        ? inbound
+        : await this.withInstagramProfile(String(account._id), inbound, config),
       downloadMedia: (media) => this.downloadPublicMedia(media),
       resolveAgent: () =>
         this.agents.findPublishedByInstagramAccount(String(account._id)),
+      typing: (on: boolean) => this.ig.setTyping(config, inbound.contact, on),
     });
   }
 
@@ -2516,6 +2632,20 @@ export class ConversationsService {
     // Eco de un mensaje que el negocio envió desde su propio móvil: solo se archiva.
     const isEcho = inbound.fromMe === true;
     if (isEcho && (await this.isDuplicateEcho(conv, inbound))) return;
+    // Reintento del proveedor (mismo id de mensaje): ya se guardó y ya se atendió.
+    if (
+      !isEcho &&
+      inbound.externalId &&
+      (await this.msgModel.exists({
+        conversationId: conv._id,
+        externalId: inbound.externalId,
+      }))
+    ) {
+      this.logger.log(
+        `Mensaje entrante repetido (${channel}) ignorado: chat ${String(conv._id)}.`,
+      );
+      return;
+    }
 
     // El binario se descarga una sola vez: se re-hospeda en S3 y, de paso, se
     // interpreta más abajo sin volver a bajarlo del proveedor.
@@ -2527,6 +2657,18 @@ export class ConversationsService {
         ? await this.storeInboundMedia(inbound.media, file, channel)
         : null;
 
+    // Cita del cliente a un mensaje del chat (Instagram/Messenger, HU119).
+    const quoted = inbound.replyToExternalId
+      ? await this.msgModel
+          .findOne({
+            conversationId: conv._id,
+            externalId: inbound.replyToExternalId,
+          })
+          .select('_id')
+          .lean<{ _id: Types.ObjectId }>()
+          .exec()
+      : null;
+
     const msg = await this.msgModel.create({
       tenantId: conv.tenantId,
       conversationId: conv._id,
@@ -2534,6 +2676,8 @@ export class ConversationsService {
       author: isEcho ? 'human' : 'customer',
       type: inbound.type,
       text: inbound.text ?? '',
+      context: inbound.context,
+      replyToId: quoted?._id,
       mediaUrl: media?.url,
       mediaKey: media?.key,
       mimeType: media?.contentType ?? inbound.media?.mimeType,
@@ -2557,8 +2701,30 @@ export class ConversationsService {
 
     if (inbound.subject) conv.emailSubject = inbound.subject;
     if (!isEcho) conv.unreadCount += 1;
+    // Instagram y Messenger: el contacto del CRM nace con el primer mensaje (HU119).
+    if (
+      !isEcho &&
+      !conv.customerId &&
+      (channel === 'instagram' || channel === 'messenger')
+    )
+      await this.linkSocialCustomer(conv).catch((err) =>
+        this.logger.warn(
+          `No se pudo crear el contacto del chat ${String(conv._id)}: ${String(err)}`,
+        ),
+      );
     await this.touchConversation(conv, msg);
     this.gateway.emitMessage(tenantId, msg);
+    // Instagram y Messenger: automatizaciones y respuesta fuera de horario (HU122).
+    if (
+      !isEcho &&
+      !params.quiet &&
+      (channel === 'instagram' || channel === 'messenger')
+    )
+      await this.afterDm(channel, accountId, conv, msg).catch((err) =>
+        this.logger.warn(
+          `Automatización del chat ${String(conv._id)}: ${String(err)}`,
+        ),
+      );
     // Aviso a los móviles del equipo por los dos canales: el service worker
     // atiende a la PWA y FCM a la app nativa. Van sin `await`: el push nunca
     // debe retrasar ni romper la recepción del mensaje. Los ecos no avisan,
@@ -3046,6 +3212,7 @@ export class ConversationsService {
           mediaUrl: file.url,
           mimeType: file.contentType,
           filename: file.name,
+          card: file.card,
         });
       // Las fotos de producto llevan el mensaje en el pie: van antes del texto.
       // Con botones, todo archivo va antes: los botones cierran el mensaje.
@@ -3339,6 +3506,7 @@ export class ConversationsService {
       mimeType?: string;
       filename?: string;
       options?: string[];
+      card?: { title: string; subtitle?: string; url?: string };
     },
     opts: { skipWindow?: boolean } = {},
   ) {
@@ -3360,6 +3528,7 @@ export class ConversationsService {
       mimeType: data.mimeType,
       filename: data.filename,
       options: data.options,
+      card: data.card,
       status: 'pending',
       at: new Date(),
     });
@@ -3496,15 +3665,22 @@ export class ConversationsService {
     conv: Conversation,
     inbound: InboundMessage,
   ): void {
-    if (channel !== 'whatsapp' || !inbound.referral?.ctwaClid) return;
+    // WhatsApp atribuye por `ctwa_clid`; Messenger por la Página y el PSID
+    // del cliente (HU121). Instagram todavía no: ver HU121, pendientes.
+    const ref = inbound.referral;
+    const whatsapp = channel === 'whatsapp' && !!ref?.ctwaClid;
+    const messenger = channel === 'messenger' && !!ref?.adId;
+    if (!whatsapp && !messenger) return;
     void this.conversions
       ?.report({
         tenantId,
         event: 'conversation',
         refType: 'conversation',
         refId: String(conv._id),
-        referral: inbound.referral,
-        waAccountId: accountId,
+        referral: ref,
+        ...(whatsapp
+          ? { waAccountId: accountId }
+          : { msAccountId: accountId, psid: conv.contact }),
         occurredAt: inbound.at ?? new Date(),
       })
       .catch(() => undefined);
@@ -3520,6 +3696,248 @@ export class ConversationsService {
     this.gateway.emitConversation(String(conv.tenantId), conv);
   }
 
+  /** Crea o vincula el contacto del CRM de un chat de Instagram o Messenger (HU119). */
+  private async linkSocialCustomer(conv: Conversation) {
+    const customer = await this.leads.ensureSocialCustomer(
+      String(conv.tenantId),
+      conv.channel === 'instagram' ? 'instagramId' : 'messengerId',
+      conv.contact,
+      conv.contactName?.trim() || undefined,
+      conv.channel,
+    );
+    conv.customerId = customer._id;
+  }
+
+  /**
+   * Referral suelto de Instagram o Messenger (HU121): alguien que ya tenía chat
+   * tocó un anuncio o un link m.me / ig.me sin escribir todavía. Se atribuye el
+   * chat existente con primer toque. Si aún no hay chat, el referral vuelve a
+   * llegar con su primer mensaje y se atribuye ahí.
+   */
+  async applyDmReferral(
+    channel: 'instagram' | 'messenger',
+    tenantId: string,
+    accountId: string,
+    contact: string,
+    referral: AdReferral,
+  ): Promise<void> {
+    const conv = await this.findChannelConv(channel, accountId, contact);
+    if (!conv) return;
+    let changed = false;
+    if (hasAttribution(referral) && !hasAttribution(conv.adReferral)) {
+      conv.adReferral = referral;
+      changed = true;
+      this.reportAdChat(channel, tenantId, accountId, conv, {
+        contact,
+        type: 'text',
+        text: '',
+        referral,
+        at: referral.at,
+      });
+    }
+    if (!conv.campaign) {
+      const campaign = await this.resolveCampaign(channel, tenantId, {
+        contact,
+        type: 'text',
+        text: '',
+        referral,
+      });
+      if (campaign) {
+        conv.campaign = campaign;
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    await conv.save();
+    this.gateway.emitConversation(tenantId, conv);
+  }
+
+  /**
+   * Tras guardar un mensaje directo (HU122): avisa a las automatizaciones y, si
+   * la cuenta está fuera de horario, responde una vez por periodo.
+   */
+  private async afterDm(
+    channel: 'instagram' | 'messenger',
+    accountId: string,
+    conv: Conversation,
+    msg: Message,
+  ): Promise<void> {
+    const tenantId = String(conv.tenantId);
+    if (conv.customerId) {
+      const inbound = await this.msgModel
+        .countDocuments({ conversationId: conv._id, direction: 'in' })
+        .limit(2)
+        .exec();
+      emitAutomation({
+        type: 'dm_received',
+        tenantId,
+        customerId: String(conv.customerId),
+        conversationId: String(conv._id),
+        channel,
+        text: msg.text,
+        firstMessage: inbound <= 1,
+        fromAd: !!conv.adReferral?.adId,
+      });
+    }
+    const account =
+      channel === 'instagram'
+        ? await this.igAccounts.findOne(accountId, tenantId)
+        : await this.msAccounts.findOne(accountId, tenantId);
+    const now = new Date();
+    if (!shouldSendAway(account.awayMessage, conv.awaySentAt, now)) return;
+    // Se marca antes de enviar: dos mensajes seguidos no la duplican.
+    const claimed = await this.convModel
+      .updateOne(
+        {
+          _id: conv._id,
+          $or: [
+            { awaySentAt: { $exists: false } },
+            { awaySentAt: conv.awaySentAt ?? null },
+          ],
+        },
+        { $set: { awaySentAt: now } },
+      )
+      .exec();
+    if (!claimed.modifiedCount) return;
+    conv.awaySentAt = now;
+    const r = await this.sendAutomated(conv._id, account.awayMessage!.text);
+    if (!r.ok)
+      this.logger.warn(
+        `Respuesta fuera de horario no enviada (chat ${String(conv._id)}): ${r.reason}`,
+      );
+  }
+
+  /**
+   * Mensaje automático en un chat existente: automatizaciones y fuera de
+   * horario (HU122). Respeta el bloqueo y la ventana de 24 h; si no se puede
+   * enviar devuelve el motivo sin intentarlo.
+   */
+  async sendAutomated(
+    conversationId: Types.ObjectId | string,
+    text: string,
+  ): Promise<{ ok: boolean; skipped?: boolean; reason?: string }> {
+    const conv = await this.convModel.findById(conversationId).exec();
+    if (!conv)
+      return {
+        ok: false,
+        skipped: true,
+        reason: 'La conversación ya no existe',
+      };
+    if (conv.blocked)
+      return { ok: false, skipped: true, reason: 'Contacto bloqueado' };
+    if (!(await this.windowStatus(conv)).open)
+      return {
+        ok: false,
+        skipped: true,
+        reason: 'Ventana de 24 h cerrada: Meta no deja escribirle',
+      };
+    const msg = await this.msgModel.create({
+      tenantId: conv.tenantId,
+      conversationId: conv._id,
+      direction: 'out',
+      author: 'system',
+      type: 'text',
+      text,
+      status: 'pending',
+      at: new Date(),
+    });
+    try {
+      const externalId = await this.deliver(conv, msg);
+      msg.status = 'sent';
+      if (externalId) msg.externalId = externalId;
+    } catch (err) {
+      msg.status = 'failed';
+      msg.error = String(err);
+    }
+    await msg.save();
+    await this.touchConversation(conv, msg);
+    this.gateway.emitMessage(String(conv.tenantId), msg);
+    return msg.status === 'failed'
+      ? { ok: false, reason: msg.error }
+      : { ok: true };
+  }
+
+  /** Chat de un contacto en una cuenta de Instagram o Messenger. */
+  private findChannelConv(
+    channel: 'instagram' | 'messenger',
+    accountId: string,
+    contact: string,
+  ) {
+    return this.convModel
+      .findOne({
+        channel,
+        accountId: new Types.ObjectId(accountId),
+        contact,
+      })
+      .exec();
+  }
+
+  /**
+   * El cliente leyó el chat (HU119): pasan a leídos los mensajes enviados hasta
+   * ese punto. Instagram dice qué mensaje (`mid`); Messenger, hasta cuándo.
+   */
+  async markOutboundRead(
+    channel: 'instagram' | 'messenger',
+    accountId: string,
+    contact: string,
+    upTo: { mid?: string; watermark?: number },
+  ) {
+    const conv = await this.findChannelConv(channel, accountId, contact);
+    if (!conv) return 0;
+    let until: Date | undefined;
+    if (upTo.mid) {
+      const m = await this.msgModel
+        .findOne({ conversationId: conv._id, externalId: upTo.mid })
+        .select('at')
+        .lean<{ at: Date }>()
+        .exec();
+      until = m?.at;
+    }
+    if (!until && upTo.watermark) until = new Date(upTo.watermark);
+    if (!until) until = new Date();
+    const toUpdate = await this.msgModel
+      .find({
+        conversationId: conv._id,
+        direction: 'out',
+        status: { $in: ['sent', 'delivered'] },
+        at: { $lte: until },
+      })
+      .sort({ at: -1 })
+      .limit(50)
+      .exec();
+    for (const m of toUpdate) {
+      m.status = 'read';
+      await m.save();
+      this.gateway.emitMessageUpdated(String(m.tenantId), m);
+    }
+    return toUpdate.length;
+  }
+
+  /** Messenger confirma la entrega de estos mensajes (HU119). */
+  async markDelivered(mids: string[]) {
+    for (const mid of mids.slice(0, 50)) await this.handleAck(mid, 'delivered');
+  }
+
+  /** El cliente reaccionó (o quitó la reacción) a un mensaje del chat (HU119). */
+  async applyReaction(
+    channel: 'instagram' | 'messenger',
+    accountId: string,
+    contact: string,
+    mid: string,
+    emoji: string | null,
+  ) {
+    const conv = await this.findChannelConv(channel, accountId, contact);
+    if (!conv) return;
+    const msg = await this.msgModel
+      .findOne({ conversationId: conv._id, externalId: mid })
+      .exec();
+    if (!msg) return;
+    if (emoji) msg.reaction = emoji;
+    else msg.reaction = undefined;
+    await msg.save();
+    this.gateway.emitMessageUpdated(String(msg.tenantId), msg);
+  }
+
   private previewOf(msg: Message): string {
     if (msg.type === 'text') return (msg.text ?? '').slice(0, 140);
     const label =
@@ -3529,7 +3947,20 @@ export class ConversationsService {
     return msg.text ? `${label} · ${msg.text.slice(0, 100)}` : label;
   }
 
+  /** De dónde viene el mensaje, para que el agente no conteste a ciegas (HU119). */
   private toAiContent(msg: Message): string {
+    const body = this.toAiBody(msg);
+    const ctx = msg.context?.kind;
+    if (ctx === 'story_reply')
+      return `[Respondió a tu historia] ${body}`.trim();
+    if (ctx === 'story_mention')
+      return `[Te mencionó en su historia] ${body}`.trim();
+    if (ctx === 'share')
+      return `[Compartió una publicación${msg.context?.url ? `: ${msg.context.url}` : ''}] ${body}`.trim();
+    return body;
+  }
+
+  private toAiBody(msg: Message): string {
     if (msg.type === 'text')
       return msg.subject && msg.direction === 'in'
         ? `Asunto: ${msg.subject}\n\n${msg.text ?? ''}`

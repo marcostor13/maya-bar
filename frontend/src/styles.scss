@@ -10,6 +10,13 @@
   --color-brand: #E11D48; /* Vibrant Rose/Red */
   --color-brand-hover: #BE123C;
   --color-brand-light: #FFF0F3;
+  /* Colores de marca de los canales (HU118): iconos y fondos suaves */
+  --color-whatsapp: #16A34A;
+  --color-whatsapp-light: #F0FDF4;
+  --color-instagram: #DB2777;
+  --color-instagram-light: #FCE7F3;
+  --color-messenger: #0866FF;
+  --color-messenger-light: #E0EAFF;
   --color-ai: #8B5CF6; /* Violet for AI, more premium */
   
   --color-text-main: #111827;
@@ -116,6 +123,7 @@ h1, h2, h3, h4, h5, h6 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 8px; /* separa ícono y texto */
   padding: 10px 20px;
   border-radius: var(--radius-pill);
   font-family: var(--font-heading);

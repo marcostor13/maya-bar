@@ -24,6 +24,9 @@ const PUBLIC_ROUTES: RegExp[] = [
   /^(GET|POST|PATCH) \/public\//,
   // Webhooks de Meta: se autentican con verify token o firma, no con JWT.
   /^(GET|POST) \/(wa|ig|messenger)\/webhook/,
+  // Desautorizar y borrar datos (HU117): Meta los firma con signed_request.
+  /^POST \/meta\/(deauthorize|data-deletion)$/,
+  /^GET \/meta\/data-deletion\/:code$/,
   // Vuelta de los proveedores OAuth: la sesión viaja en el `state` firmado.
   /^GET \/(calendar|email-accounts)\/oauth\/:provider\/callback$/,
   /^GET \/(instagram|messenger)-accounts\/oauth\/callback$/,
@@ -66,7 +69,9 @@ describe('Plataforma (e2e)', () => {
   it('la API no se indexa: cabecera noindex y robots.txt que bloquea todo', async () => {
     const root = await request(app.getHttpServer()).get('/').expect(200);
     expect(root.headers['x-robots-tag']).toBe('noindex, nofollow');
-    const robots = await request(app.getHttpServer()).get('/robots.txt').expect(200);
+    const robots = await request(app.getHttpServer())
+      .get('/robots.txt')
+      .expect(200);
     expect(robots.text).toBe('User-agent: *\nDisallow: /\n');
   });
 

@@ -186,10 +186,18 @@ export const LEGAL_DOCS: Record<LegalDocKey, LegalDoc> = {
         ],
       },
       {
-        title: 'Quitar el acceso desde Facebook',
+        title: 'Quitar el acceso desde Facebook o Instagram',
         items: [
           'En Facebook, ve a Configuración y privacidad > Configuración > Integraciones comerciales (o Apps y sitios web).',
-          'Busca "Maya IA" y pulsa Eliminar. Meta revoca de inmediato los permisos de la app.',
+          'En Instagram, ve a Configuración > Apps y sitios web.',
+          'Busca "Maya IA" y pulsa Eliminar. Meta revoca de inmediato los permisos de la app y nos avisa: desactivamos la cuenta en Maya CRM, borramos su token y avisamos a los administradores de la empresa.',
+          'Si además pides a Meta que borre tus datos, también borramos el usuario y el nombre de la Página o cuenta, y te damos un código para consultar el estado de la solicitud.',
+        ],
+      },
+      {
+        title: 'Qué pasa con las conversaciones',
+        paragraphs: [
+          'Las conversaciones y los contactos pertenecen a la empresa que usa Maya CRM y se conservan en su Bandeja aunque se quite el acceso o se elimine la cuenta, para que pueda cumplir con sus clientes. Para borrarlos, escríbenos al correo de contacto o pídeselo a esa empresa.',
         ],
       },
       {

@@ -8,6 +8,7 @@ import {
   HttpCode,
   Headers,
   Req,
+  UnauthorizedException,
   type RawBodyRequest,
 } from '@nestjs/common';
 import type { Request } from 'express';
@@ -34,6 +35,7 @@ import { MessageType } from './message.schema';
  *   URL:          {PUBLIC_API_URL}/messenger/webhook
  *   Verify token: MESSENGER_VERIFY_TOKEN (variable de entorno del backend)
  */
+import { referralFromDm, type MetaDmReferral } from '../shared/ad-referral';
 @Controller('messenger/webhook')
 export class MessengerWebhookController {
   private readonly logger = new Logger(MessengerWebhookController.name);
@@ -64,63 +66,141 @@ export class MessengerWebhookController {
     @Req() req: RawBodyRequest<Request>,
     @Headers('x-hub-signature-256') signature?: string,
   ) {
-    void this.handleInbound(body, req.rawBody, signature);
+    const secret = this.config.get<string>('FACEBOOK_APP_SECRET');
+    if (!secret) {
+      this.logger.error(
+        '[MS] Falta FACEBOOK_APP_SECRET: no se puede verificar la firma, webhook rechazado.',
+      );
+      throw new UnauthorizedException('Firma no verificable');
+    }
+    if (!verifyMetaSignature(req.rawBody, signature, secret)) {
+      this.logger.warn('[MS] Webhook con firma inválida — descartado.');
+      throw new UnauthorizedException('Firma inválida');
+    }
+    void this.handleInbound(body);
     return { received: true };
   }
 
-  private async handleInbound(
-    body: unknown,
-    rawBody?: Buffer,
-    signature?: string,
-  ) {
-    try {
-      const b = body as MsBody;
-      if (b.object && b.object !== 'page') {
-        this.logger.warn(
-          `[MS] Payload ignorado: object="${b.object}" (esperaba "page")`,
-        );
-        return;
-      }
-      await this.handleLeadgen(b, rawBody, signature);
-      const entry = b.entry?.[0];
-      const pageId = entry?.id;
-      const event = entry?.messaging?.[0];
-      const message = event?.message;
-      if (!pageId || !event || !message || message.is_deleted) return;
-
-      // En un eco el remitente es la propia Página: quien importa es el destinatario.
-      const isEcho = message.is_echo === true;
-      const contactId = isEcho ? event.recipient?.id : event.sender?.id;
-      if (!contactId) return;
-
-      const account = await this.accounts.findByPageId(pageId);
-      if (!account) {
-        this.logger.error(
-          `[MS] No hay cuenta conectada con pageId="${pageId}".`,
-        );
-        return;
-      }
-      if (!account.active) {
-        this.logger.warn(
-          `[MS] Cuenta ${String(account._id)} (${account.label}) inactiva — no se responde.`,
-        );
-        return;
-      }
-
-      await this.conversations.handleMessengerInbound(
-        account,
-        this.parse(contactId, event, isEcho),
+  private async handleInbound(body: unknown) {
+    const b = body as MsBody;
+    if (b.object && b.object !== 'page') {
+      this.logger.warn(
+        `[MS] Payload ignorado: object="${b.object}" (esperaba "page")`,
       );
-    } catch (err) {
-      this.logger.error(`[MS] Error procesando el webhook: ${String(err)}`);
+      return;
     }
+    try {
+      await this.handleLeadgen(b);
+    } catch (err) {
+      this.logger.error(`[MS] Error procesando leads: ${String(err)}`);
+    }
+    // Meta agrupa eventos: se procesan todos, cada uno aislado.
+    for (const entry of b.entry ?? [])
+      for (const event of entry.messaging ?? []) {
+        try {
+          await this.handleEvent(entry.id, event);
+        } catch (err) {
+          this.logger.error(`[MS] Error procesando el webhook: ${String(err)}`);
+        }
+      }
   }
 
-  /**
-   * Formularios de anuncios (HU60): llegan como `changes` con field `leadgen`.
-   * Crean contactos, así que con secreto configurado exigen firma válida.
-   */
-  private async handleLeadgen(b: MsBody, rawBody?: Buffer, signature?: string) {
+  private async handleEvent(pageId: string | undefined, event: MsMessaging) {
+    if (!pageId) return;
+    // Anuncio o link m.me?ref= sin mensaje: el cliente ya tenía chat (HU121).
+    if (!event.message && !event.postback && event.referral)
+      return this.handleReferral(pageId, event);
+    // Botón, "Empezar" o menú (postback): llega como lo que tocó el cliente (HU120).
+    if (!event.message && event.postback)
+      event.message = {
+        mid: event.postback.mid,
+        text: event.postback.title || event.postback.payload || '',
+      };
+    // Leído, entregado y reacciones (HU119): no traen mensaje.
+    if (!event.message) return this.handleStatus(pageId, event);
+    const message = event.message;
+    if (message.is_deleted) return;
+
+    // En un eco el remitente es la propia Página: quien importa es el destinatario.
+    const isEcho = message.is_echo === true;
+    // Eco de lo que envió la propia Maya: ya está archivado al enviarlo, y no
+    // es una persona contestando (no debe apartar al agente).
+    const ownAppId = this.config.get<string>('FACEBOOK_APP_ID');
+    if (isEcho && ownAppId && String(message.app_id ?? '') === ownAppId) return;
+    const contactId = isEcho ? event.recipient?.id : event.sender?.id;
+    if (!contactId) return;
+
+    const account = await this.accounts.findByPageId(pageId);
+    if (!account) {
+      this.logger.error(`[MS] No hay cuenta conectada con pageId="${pageId}".`);
+      return;
+    }
+    if (!account.active) {
+      this.logger.warn(
+        `[MS] Cuenta ${String(account._id)} (${account.label}) inactiva — no se responde.`,
+      );
+      return;
+    }
+
+    await this.conversations.handleMessengerInbound(
+      account,
+      this.parse(contactId, event, isEcho),
+    );
+  }
+
+  /** Referral suelto (`messaging_referrals`): atribuye el chat existente (HU121). */
+  private async handleReferral(pageId: string, event: MsMessaging) {
+    const contactId = event.sender?.id;
+    const referral = referralFromDm(
+      event.referral,
+      event.timestamp ? new Date(event.timestamp) : undefined,
+    );
+    if (!contactId || !referral) return;
+    const account = await this.accounts.findByPageId(pageId);
+    if (!account) return;
+    await this.conversations.applyDmReferral(
+      'messenger',
+      String(account.tenantId),
+      String(account._id),
+      contactId,
+      referral,
+    );
+  }
+
+  /** Leído (watermark), entregado (mids) y reacciones de Messenger (HU119). */
+  private async handleStatus(pageId: string, event: MsMessaging) {
+    if (event.delivery?.mids?.length) {
+      await this.conversations.markDelivered(event.delivery.mids);
+      return;
+    }
+    const contactId = event.sender?.id;
+    if (!contactId || (!event.read && !event.reaction)) return;
+    const account = await this.accounts.findByPageId(pageId);
+    if (!account?.active) return;
+    const accountId = String(account._id);
+    if (event.read)
+      await this.conversations.markOutboundRead(
+        'messenger',
+        accountId,
+        contactId,
+        {
+          watermark: event.read.watermark,
+        },
+      );
+    else if (event.reaction?.mid)
+      await this.conversations.applyReaction(
+        'messenger',
+        accountId,
+        contactId,
+        event.reaction.mid,
+        event.reaction.action === 'unreact'
+          ? null
+          : event.reaction.emoji || event.reaction.reaction || '👍',
+      );
+  }
+
+  /** Formularios de anuncios (HU60): llegan como `changes` con field `leadgen`. */
+  private async handleLeadgen(b: MsBody) {
     const items = (b.entry ?? []).flatMap((e) =>
       (e.changes ?? [])
         .filter((c) => c.field === 'leadgen' && c.value)
@@ -129,14 +209,12 @@ export class MessengerWebhookController {
           value: c.value!,
         })),
     );
-    if (!items.length) return;
-    const secret = this.config.get<string>('FACEBOOK_APP_SECRET');
-    if (secret && !verifyMetaSignature(rawBody, signature, secret)) {
-      this.logger.warn('[MS] Lead de anuncio con firma inválida — descartado.');
-      return;
-    }
     for (const it of items)
-      await this.leadAds.handleWebhook(it.pageId, it.value);
+      try {
+        await this.leadAds.handleWebhook(it.pageId, it.value);
+      } catch (err) {
+        this.logger.error(`[MS] Error procesando un lead: ${String(err)}`);
+      }
   }
 
   private parse(
@@ -149,9 +227,18 @@ export class MessengerWebhookController {
       contact: contactId,
       externalId: message.mid,
       type: 'text',
-      text: message.text ?? '',
+      // Respuesta rápida: el payload trae la opción completa (HU120).
+      text: message.quick_reply?.payload || message.text || '',
       at: event.timestamp ? new Date(event.timestamp) : new Date(),
       fromMe: isEcho || undefined,
+      replyToExternalId: message.reply_to?.mid,
+      // Anuncio o link m.me?ref= del que salió el chat (HU121).
+      referral: isEcho
+        ? undefined
+        : referralFromDm(
+            message.referral ?? event.postback?.referral,
+            event.timestamp ? new Date(event.timestamp) : undefined,
+          ),
     };
 
     const attachment = message.attachments?.[0];
@@ -191,7 +278,26 @@ interface MsMessaging {
     text?: string;
     is_echo?: boolean;
     is_deleted?: boolean;
+    app_id?: string | number;
+    reply_to?: { mid?: string };
+    quick_reply?: { payload?: string };
     attachments?: { type?: string; payload?: { url?: string } }[];
+    referral?: MetaDmReferral;
+  };
+  read?: { watermark?: number };
+  postback?: {
+    mid?: string;
+    title?: string;
+    payload?: string;
+    referral?: MetaDmReferral;
+  };
+  referral?: MetaDmReferral;
+  delivery?: { mids?: string[]; watermark?: number };
+  reaction?: {
+    mid?: string;
+    action?: string;
+    reaction?: string;
+    emoji?: string;
   };
 }
 

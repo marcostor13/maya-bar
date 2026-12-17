@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectModel } from '@nestjs/mongoose';
@@ -13,9 +13,14 @@ import {
 import { Conversation } from '../conversations/conversation.schema';
 import { Customer } from '../customers/customer.schema';
 import { WhatsAppAccount } from '../whatsapp-accounts/whatsapp-account.schema';
+import { MessengerAccount } from '../messenger-accounts/messenger-account.schema';
 import { hasAttribution, type AdReferral } from '../shared/ad-referral';
 import { phoneDigits } from '../shared/phone';
-import { MetaApiError, MetaGraphClient } from '../shared/meta-graph.client';
+import {
+  MetaApiError,
+  MetaGraphClient,
+  graphVersion,
+} from '../shared/meta-graph.client';
 
 /** Intentos antes de darlo por perdido: 1 min, 2, 4, 8, 16 y 32. */
 const MAX_ATTEMPTS = 6;
@@ -43,7 +48,6 @@ export const META_EVENT_NAME: Partial<Record<ConversionEventType, string>> = {
   purchase: 'Purchase',
 };
 
-const META_GRAPH_VERSION = 'v23.0';
 /** Meta rechaza el lote entero si un evento tiene más de 7 días. */
 const META_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -65,6 +69,10 @@ export interface ReportConversionInput {
   referral?: AdReferral;
   /** Cuenta de WhatsApp por la que entró el chat. */
   waAccountId?: string | Types.ObjectId;
+  /** Página de Messenger por la que entró el chat (HU121). */
+  msAccountId?: string | Types.ObjectId;
+  /** PSID del cliente en esa Página. */
+  psid?: string;
 }
 
 interface Resolved {
@@ -73,6 +81,14 @@ interface Resolved {
   phone?: string;
   email?: string;
   waAccountId?: Types.ObjectId;
+  msAccountId?: Types.ObjectId;
+  psid?: string;
+}
+
+interface MetaTarget {
+  destination: ConversionDestination;
+  waAccountId?: Types.ObjectId;
+  msAccountId?: Types.ObjectId;
 }
 
 /** Oportunidad que acaba de cambiar de etapa, con lo justo para reportarla. */
@@ -126,6 +142,9 @@ export class ConversionsService implements OnModuleInit {
     private waModel: Model<WhatsAppAccount>,
     config: ConfigService,
     private graph: MetaGraphClient,
+    @Optional()
+    @InjectModel(MessengerAccount.name)
+    private msModel?: Model<MessengerAccount>,
   ) {
     this.url = config.get<string>('CONVERSIONS_URL') ?? '';
     this.token = config.get<string>('CONVERSIONS_TOKEN') ?? '';
@@ -152,10 +171,7 @@ export class ConversionsService implements OnModuleInit {
       const resolved = await this.resolve(input);
       if (!resolved) return null;
 
-      const targets: {
-        destination: ConversionDestination;
-        waAccountId?: Types.ObjectId;
-      }[] = [];
+      const targets: MetaTarget[] = [];
       if (IGNIA_EVENTS.includes(input.event))
         targets.push({ destination: 'ignia' });
       if (META_EVENT_NAME[input.event] && resolved.referral.ctwaClid) {
@@ -164,6 +180,16 @@ export class ConversionsService implements OnModuleInit {
           resolved.waAccountId,
         );
         if (waAccountId) targets.push({ destination: 'meta', waAccountId });
+      } else if (
+        META_EVENT_NAME[input.event] &&
+        resolved.msAccountId &&
+        resolved.psid &&
+        (await this.messengerConversionsOn(resolved.msAccountId))
+      ) {
+        targets.push({
+          destination: 'meta',
+          msAccountId: resolved.msAccountId,
+        });
       }
 
       let first: ConversionEvent | null = null;
@@ -191,10 +217,7 @@ export class ConversionsService implements OnModuleInit {
   private async enqueue(
     input: ReportConversionInput,
     resolved: Resolved,
-    target: {
-      destination: ConversionDestination;
-      waAccountId?: Types.ObjectId;
-    },
+    target: MetaTarget,
   ): Promise<ConversionEvent | null> {
     try {
       return await this.model.create({
@@ -204,6 +227,8 @@ export class ConversionsService implements OnModuleInit {
         refId: input.refId,
         destination: target.destination,
         waAccountId: target.waAccountId,
+        msAccountId: target.msAccountId,
+        psid: target.msAccountId ? resolved.psid : undefined,
         ctwaClid: resolved.referral.ctwaClid,
         adId: resolved.referral.adId,
         sourceUrl: resolved.referral.sourceUrl,
@@ -244,6 +269,21 @@ export class ConversionsService implements OnModuleInit {
     const match =
       preferred && accounts.find((a) => String(a._id) === String(preferred));
     return (match || accounts[0])._id;
+  }
+
+  /** ¿La Página tiene activado el envío de conversiones a Meta? (HU121) */
+  private async messengerConversionsOn(
+    msAccountId: Types.ObjectId,
+  ): Promise<boolean> {
+    if (!this.msModel) return false;
+    const n = await this.msModel
+      .countDocuments({
+        _id: msAccountId,
+        'metaConversions.enabled': true,
+        'metaConversions.datasetId': { $exists: true, $ne: '' },
+      })
+      .exec();
+    return n > 0;
   }
 
   /**
@@ -333,6 +373,17 @@ export class ConversionsService implements OnModuleInit {
     let waAccountId = input.waAccountId
       ? new Types.ObjectId(String(input.waAccountId))
       : undefined;
+    let msAccountId = input.msAccountId
+      ? new Types.ObjectId(String(input.msAccountId))
+      : undefined;
+    let psid = input.psid;
+    const fromChat = (conv?: Conversation | null) => {
+      if (!conv) return;
+      if (conv.channel === 'messenger') {
+        msAccountId ??= conv.accountId;
+        psid ??= conv.contact;
+      } else waAccountId ??= conv.accountId;
+    };
     let { name, phone, email } = input;
 
     if (!hasAttribution(referral) && input.customerId) {
@@ -355,11 +406,18 @@ export class ConversionsService implements OnModuleInit {
         .findOne({
           tenantId,
           customerId: new Types.ObjectId(String(input.customerId)),
-          'adReferral.ctwaClid': { $exists: true, $ne: '' },
+          // Chat de anuncio: de WhatsApp (clic) o de Messenger (HU121).
+          $or: [
+            { 'adReferral.ctwaClid': { $exists: true, $ne: '' } },
+            {
+              channel: 'messenger',
+              'adReferral.adId': { $exists: true, $ne: '' },
+            },
+          ],
         })
         .exec();
       referral = conv?.adReferral;
-      waAccountId ??= conv?.accountId;
+      fromChat(conv);
     }
 
     if (!hasAttribution(referral)) {
@@ -392,7 +450,29 @@ export class ConversionsService implements OnModuleInit {
         .exec();
       waAccountId = conv?.accountId;
     }
-    return { referral: referral!, name, phone, email, waAccountId };
+    // Anuncio de Messenger guardado en la ficha: se busca el chat del cliente
+    // para tener la Página y su PSID (HU121).
+    if (!referral!.ctwaClid && !msAccountId && input.customerId) {
+      fromChat(
+        await this.convModel
+          .findOne({
+            tenantId,
+            channel: 'messenger',
+            customerId: new Types.ObjectId(String(input.customerId)),
+            'adReferral.adId': referral!.adId,
+          })
+          .exec(),
+      );
+    }
+    return {
+      referral: referral!,
+      name,
+      phone,
+      email,
+      waAccountId,
+      msAccountId,
+      psid,
+    };
   }
 
   // ------------------------------------------------------------------
@@ -480,6 +560,7 @@ export class ConversionsService implements OnModuleInit {
    * `ctwa_clid`, el valor y la moneda: ningún dato de contacto.
    */
   private async deliverMeta(doc: ConversionEvent): Promise<void> {
+    if (doc.msAccountId) return this.deliverMetaMessenger(doc);
     const account = doc.waAccountId
       ? await this.waModel
           .findOne({ _id: doc.waAccountId, tenantId: doc.tenantId })
@@ -503,7 +584,7 @@ export class ConversionsService implements OnModuleInit {
     try {
       await this.graph.post(`/${prefs.datasetId}/events`, {
         accessToken: account.waAccessToken,
-        version: META_GRAPH_VERSION,
+        version: graphVersion(),
         json: this.metaPayload(doc, account.waBusinessAccountId),
       });
       await this.markSent(doc);
@@ -579,6 +660,85 @@ export class ConversionsService implements OnModuleInit {
     this.logger.warn(
       `Conversión ${doc.event} a ${doc.destination} (${doc.refType} ${doc.refId}) no enviada: ${reason}`,
     );
+  }
+
+  /**
+   * Conversión de un chat de Messenger (HU121): API de conversiones para
+   * mensajería con la Página y el PSID del cliente, contra el dataset de la
+   * Página. A Meta no va ningún dato de contacto.
+   */
+  private async deliverMetaMessenger(doc: ConversionEvent): Promise<void> {
+    const account = this.msModel
+      ? await this.msModel
+          .findOne({ _id: doc.msAccountId, tenantId: doc.tenantId })
+          .exec()
+      : null;
+    const prefs = account?.metaConversions;
+    if (
+      !account ||
+      !prefs?.enabled ||
+      !prefs.datasetId ||
+      !account.pageAccessToken ||
+      !account.pageId ||
+      !doc.psid
+    )
+      return this.giveUp(
+        doc,
+        'Envío a Meta desactivado o Página de Messenger sin conectar',
+      );
+    if (Date.now() - doc.occurredAt.getTime() > META_MAX_AGE_MS)
+      return this.giveUp(doc, 'Tiene más de 7 días: Meta ya no lo acepta');
+    const track = (update: Record<string, unknown>) =>
+      this.msModel!.updateOne({ _id: account._id }, update).exec();
+    try {
+      await this.graph.post(`/${prefs.datasetId}/events`, {
+        accessToken: account.pageAccessToken,
+        version: graphVersion(),
+        json: this.messengerPayload(doc, account.pageId),
+      });
+      await this.markSent(doc);
+      await track({
+        $inc: { 'metaConversions.sent': 1 },
+        $set: { 'metaConversions.lastSentAt': new Date() },
+        $unset: {
+          'metaConversions.lastError': '',
+          'metaConversions.lastErrorAt': '',
+        },
+      });
+    } catch (err) {
+      const message =
+        err instanceof MetaApiError ? `Meta: ${err.message}` : String(err);
+      await track({
+        $set: {
+          'metaConversions.lastError': message.slice(0, 300),
+          'metaConversions.lastErrorAt': new Date(),
+        },
+      });
+      await this.markAttemptFailed(doc, message);
+    }
+  }
+
+  /** Cuerpo para Messenger: la Página y el PSID, sin hash (HU121). */
+  private messengerPayload(
+    doc: ConversionEvent,
+    pageId: string,
+  ): Record<string, unknown> {
+    const withValue = doc.event === 'purchase' || doc.value > 0;
+    return {
+      data: [
+        {
+          event_name: META_EVENT_NAME[doc.event],
+          event_time: Math.floor(doc.occurredAt.getTime() / 1000),
+          event_id: String(doc._id),
+          action_source: 'business_messaging',
+          messaging_channel: 'messenger',
+          user_data: { page_id: pageId, page_scoped_user_id: doc.psid },
+          ...(withValue
+            ? { custom_data: { currency: doc.currency, value: doc.value } }
+            : {}),
+        },
+      ],
+    };
   }
 
   /** Cuerpo de la API de conversiones para mensajería (un evento por lote). */

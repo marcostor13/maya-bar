@@ -303,10 +303,25 @@ describe('AiAgentsService', () => {
         expect(system).toContain('[[OPCIONES:');
       });
 
+      it('HU120: en Instagram y Messenger las opciones salen como botones', async () => {
+        for (const channel of ['instagram', 'messenger']) {
+          mockAi.chatMessages.mockClear();
+          mockAi.chatMessages.mockResolvedValue(reply);
+          const result = await service.generateAnswer(makeAgent(), 'hola', [], {
+            channel,
+          });
+          expect(result.reply).toBe('¿Qué curso le interesa?');
+          expect(result.options).toHaveLength(3);
+          const system = mockAi.chatMessages.mock.calls[0][0][0].content;
+          expect(system).toContain('BOTONES EN INSTAGRAM Y MESSENGER');
+          expect(system).not.toContain('FORMATO DE WHATSAPP');
+        }
+      });
+
       it('C2: en otros canales las opciones van como lista numerada, sin reglas de WhatsApp', async () => {
         mockAi.chatMessages.mockResolvedValue(reply);
         const result = await service.generateAnswer(makeAgent(), 'hola', [], {
-          channel: 'instagram',
+          channel: 'chat',
         });
         expect(result.options).toBeUndefined();
         expect(result.reply).toBe(

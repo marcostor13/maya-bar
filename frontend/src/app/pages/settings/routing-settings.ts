@@ -125,7 +125,24 @@ const idOf = (u: RoutingRule['members'][number]['userId']) => (typeof u === 'str
                 <option value="lead_source">Origen de la oportunidad</option>
               </select>
             </label>
-            @if (e.match.kind !== 'any') {
+            @if (e.match.kind === 'contact_source') {
+              <label class="field">Canal
+                <select class="select" [(ngModel)]="e.match.value">
+                  <option value="whatsapp">WhatsApp</option>
+                  <option value="instagram">Instagram</option>
+                  <option value="messenger">Messenger</option>
+                  <option value="webchat">Chat de la web</option>
+                  <option value="lead_ads">Formularios de anuncios</option>
+                  <option value="form">Formulario</option>
+                  <option value="manual">Creado a mano</option>
+                  <option value="import">Importación</option>
+                  <option value="api">API</option>
+                  @if (e.match.value && !knownSources.includes(e.match.value)) {
+                    <option [value]="e.match.value">{{ e.match.value }}</option>
+                  }
+                </select>
+              </label>
+            } @else if (e.match.kind !== 'any') {
               <label class="field">{{ e.match.kind === 'form' ? 'Id del formulario' : 'Valor del origen' }}
                 <input class="input" [(ngModel)]="e.match.value" [placeholder]="e.match.kind === 'form' ? 'Id del formulario' : 'whatsapp, form, api…'" />
               </label>
@@ -197,6 +214,7 @@ const idOf = (u: RoutingRule['members'][number]['userId']) => (typeof u === 'str
   `],
 })
 export class RoutingSettingsComponent implements OnInit {
+  readonly knownSources = ['whatsapp', 'instagram', 'messenger', 'webchat', 'lead_ads', 'form', 'manual', 'import', 'api'];
   private http = inject(HttpClient);
   private toast = inject(ToastService);
   private confirm = inject(ConfirmService);

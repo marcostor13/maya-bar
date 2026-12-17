@@ -14,6 +14,9 @@ export type StoreCartMode = (typeof STORE_CART_MODES)[number];
 export interface StorePhoto {
   url: string;
   name: string;
+  /** Para la tarjeta de Instagram y Messenger (HU120). */
+  price?: string;
+  link?: string;
 }
 
 export interface StoreToolOptions {
@@ -206,7 +209,12 @@ export class StoreToolSession {
       return { enviado: false, motivo: 'ya_enviada' };
     if (this.photos.length >= MAX_PHOTOS)
       return { enviado: false, motivo: 'máximo 3 fotos por respuesta' };
-    this.photos.push({ url: p.foto, name: p.nombre });
+    this.photos.push({
+      url: p.foto,
+      name: p.nombre,
+      price: p.precio,
+      link: p.link,
+    });
     return {
       enviado: true,
       nota: 'La foto sale con tu respuesta final como pie de foto. Escribe tu respuesta normal y no menciones que enviaste la foto.',
