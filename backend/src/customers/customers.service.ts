@@ -68,9 +68,12 @@ export class CustomersService implements OnModuleInit {
    */
   private async backfillFormIds(): Promise<void> {
     const res = await this.customerModel
-      .updateMany({ formId: { $ne: null }, formIds: { $in: [null, []] } }, [
-        { $set: { formIds: ['$formId'] } },
-      ])
+      .updateMany(
+        { formId: { $ne: null }, formIds: { $in: [null, []] } },
+        [{ $set: { formIds: ['$formId'] } }],
+        // Mongoose 9 rechaza un pipeline sin esta opción.
+        { updatePipeline: true },
+      )
       .exec();
     if (res.modifiedCount)
       this.logger.log(
