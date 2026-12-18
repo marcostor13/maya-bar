@@ -5,6 +5,7 @@ La más reciente arriba. Cada carpeta contiene `hu.md`, `spec.md`, `plan.md`,
 
 | Fecha | Historia | Estado | Verificación |
 |---|---|---|---|
+| 2026-12-18 | [HU125 — Alta de WhatsApp robusta y guiada](2026-12-18-hu125-alta-whatsapp-robusta/cierre.md) | Terminada con pendientes del usuario | 5 CUMPLE · 1 [usuario] (autoverificada) |
 | 2026-12-17 | [HU123 — Salud de los canales y pruebas de punta a punta](2026-12-17-hu123-salud-canales-e2e/cierre.md) | Terminada con pendiente del usuario | 4 CUMPLE (autoverificada) |
 | 2026-12-17 | [HU122 — Automatizaciones y seguimiento con Instagram y Messenger](2026-12-17-hu122-automatizaciones-ig-messenger/cierre.md) | Terminada | 4 CUMPLE (autoverificada) |
 | 2026-12-17 | [HU121 — Medir los anuncios a Instagram y Messenger](2026-12-17-hu121-medir-anuncios-ig-messenger/cierre.md) | Terminada con pendientes del usuario | 5 CUMPLE · 1 [usuario] (autoverificada) |

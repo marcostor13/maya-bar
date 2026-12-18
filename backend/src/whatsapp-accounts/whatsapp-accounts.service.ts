@@ -8,7 +8,6 @@ import { PlanLimitsService } from '../billing/plan-limits.service';
 import { InjectModel } from '@nestjs/mongoose';
 import { ConfigService } from '@nestjs/config';
 import { Model, Types } from 'mongoose';
-import { randomBytes } from 'crypto';
 import {
   MetaConversionsPrefs,
   WhatsAppAccount,
@@ -45,7 +44,7 @@ export class WhatsAppAccountsService {
   ) {}
 
   /** URL pública a la que Cloud API debe reenviar los mensajes entrantes. */
-  private webhookUrlFor(account: WhatsAppAccount): string | undefined {
+  webhookUrlFor(account: WhatsAppAccount): string | undefined {
     const base = this.config.get<string>('PUBLIC_API_URL');
     if (!base) return undefined;
     return `${base.replace(/\/$/, '')}/wa/webhook/cloud/${String(account._id)}`;
@@ -110,6 +109,16 @@ export class WhatsAppAccountsService {
       .exec();
     if (!doc) throw new NotFoundException('Cuenta de WhatsApp no encontrada');
     return doc;
+  }
+
+  /** Marca el primer mensaje recibido por el número (HU125). */
+  async markFirstInbound(id: Types.ObjectId | string): Promise<void> {
+    await this.model
+      .updateOne(
+        { _id: new Types.ObjectId(String(id)), firstInboundAt: null },
+        { $set: { firstInboundAt: new Date() } },
+      )
+      .exec();
   }
 
   /** Solo por id (uso interno, p.ej. webhooks). */
@@ -239,76 +248,6 @@ export class WhatsAppAccountsService {
 
   getOAuthConfig(): WaOAuthPublicConfig {
     return this.oauth.getPublicConfig();
-  }
-
-  /** Crea o actualiza la cuenta Cloud API conectada vía Embedded Signup (self-service, sin pegar tokens a mano). */
-  async connectViaOAuth(
-    tenantId: string,
-    input: {
-      code: string;
-      wabaId: string;
-      phoneNumberId?: string;
-      coexistence?: boolean;
-    },
-  ) {
-    const short = await this.oauth.exchangeCodeForToken(input.code);
-    const long = await this.oauth.exchangeForLongLivedToken(short.accessToken);
-    const phoneNumberId =
-      input.phoneNumberId ||
-      (await this.oauth.findPhoneNumberId(input.wabaId, long.accessToken));
-    if (!phoneNumberId)
-      throw new BadRequestException(
-        'La cuenta de WhatsApp no tiene ningún número',
-      );
-    const data = { ...input, phoneNumberId };
-    // En coexistencia el número ya quedó registrado al vincular la app
-    // WhatsApp Business: Meta pide no volver a llamar a /register.
-    if (!input.coexistence)
-      await this.oauth.registerPhoneNumber(phoneNumberId, long.accessToken);
-    const info = await this.oauth.fetchPhoneNumberInfo(
-      phoneNumberId,
-      long.accessToken,
-    );
-
-    const tid = new Types.ObjectId(tenantId);
-    const tokenExpiresAt = new Date(Date.now() + long.expiresIn * 1000);
-    const label =
-      info.verifiedName || info.displayPhoneNumber || 'WhatsApp conectado';
-
-    const existing = await this.model
-      .findOne({ tenantId: tid, waPhoneNumberId: data.phoneNumberId })
-      .exec();
-    // Solo un número nuevo cuenta contra el plan; reconectar uno existente no (HU42).
-    if (!existing) await this.limits?.assertCanAdd(tenantId, 'whatsappNumbers');
-    const account = existing
-      ? Object.assign(existing, {
-          waAccessToken: long.accessToken,
-          waBusinessAccountId: data.wabaId,
-          phoneNumber: info.displayPhoneNumber ?? existing.phoneNumber,
-          tokenExpiresAt,
-          active: true,
-        })
-      : new this.model({
-          tenantId: tid,
-          label,
-          provider: 'cloudapi',
-          phoneNumber: info.displayPhoneNumber,
-          waPhoneNumberId: data.phoneNumberId,
-          waAccessToken: long.accessToken,
-          waBusinessAccountId: data.wabaId,
-          waVerifyToken: randomBytes(12).toString('hex'),
-          tokenExpiresAt,
-          active: true,
-          isDefault:
-            (await this.model.countDocuments({ tenantId: tid }).exec()) === 0,
-        });
-    await account.save();
-
-    const config = this.toConfig(account);
-    config.webhookUrl = this.webhookUrlFor(account);
-    await this.wa.registerCloudApiWebhook(config, account.waVerifyToken);
-
-    return account;
   }
 
   /** Renueva el token de larga duración de una cuenta Cloud API conectada vía OAuth. */

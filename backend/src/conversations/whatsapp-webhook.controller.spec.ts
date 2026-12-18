@@ -354,3 +354,49 @@ describe('WhatsAppWebhookController — llamadas y firma', () => {
     expect(conversations.handleWhatsAppInbound).not.toHaveBeenCalled();
   });
 });
+
+describe('WhatsAppWebhookController — avisos de cuenta de Meta (HU125)', () => {
+  const payload = {
+    entry: [
+      {
+        id: 'WABA1',
+        changes: [
+          {
+            field: 'account_review_update',
+            value: { decision: 'APPROVED' },
+          },
+        ],
+      },
+    ],
+  };
+  const run = async (sign: string) => {
+    const onboarding = { applyMetaEvent: jest.fn() };
+    const controller = new WhatsAppWebhookController(
+      { findByPhoneNumberId: jest.fn() } as never,
+      { handleWhatsAppInbound: jest.fn(), handleAck: jest.fn() } as never,
+      { get: () => 'app-secret' } as never,
+      {} as never,
+      onboarding as never,
+    );
+    const raw = Buffer.from(JSON.stringify(payload));
+    controller.cloudAppInbound(
+      payload,
+      { rawBody: raw } as never,
+      signMetaBody(raw, sign),
+    );
+    await new Promise((r) => setImmediate(r));
+    return onboarding.applyMetaEvent;
+  };
+
+  it('C4: con firma válida llega al servicio con la WABA y el valor', async () => {
+    const apply = await run('app-secret');
+    expect(apply).toHaveBeenCalledWith('account_review_update', 'WABA1', {
+      decision: 'APPROVED',
+    });
+  });
+
+  it('C4: con firma inválida se descarta', async () => {
+    const apply = await run('otro-secreto');
+    expect(apply).not.toHaveBeenCalled();
+  });
+});

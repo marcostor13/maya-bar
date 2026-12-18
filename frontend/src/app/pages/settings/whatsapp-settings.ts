@@ -4,13 +4,15 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
   LucideAngularModule, MessageSquare, CheckCircle2, RefreshCw, Save, WifiOff,
-  Eye, EyeOff, Plus, Trash2, Smartphone, Pencil, Star, Link, Copy, Phone, TrendingUp, AlertTriangle, Users,
+  Eye, EyeOff, Plus, Trash2, Smartphone, Pencil, Star, Link, Copy, Phone, TrendingUp, AlertTriangle, Users, Info, XCircle,
 } from 'lucide-angular';
 import { CallSettingsComponent } from './call-settings';
+import { WaSetupChecklistComponent } from './wa-setup-checklist';
+import { ChannelConnectWizardComponent } from '../../shared/channel-connect-wizard';
 import { ToastService } from '../../shared/toast';
 import { ConfirmService } from '../../shared/confirm';
 import { AccountsApiService } from '../../core/api/accounts-api.service';
-import { AdAccountOption, WaAccount, WaStatus, WaTestResult, WebhookConfig, blankWaAccount } from '../../shared/models/accounts.model';
+import { AdAccountOption, WaAccount, WaPendingSignup, WaSignupEventPayload, WaStatus, WaTestResult, WebhookConfig, blankWaAccount } from '../../shared/models/accounts.model';
 import { AuthService } from '../../auth/auth.service';
 import { LegalPagesApiService, LegalPagesState } from '../../core/api/legal-pages-api.service';
 
@@ -19,7 +21,7 @@ declare const FB: any;
 @Component({
   selector: 'app-whatsapp-settings',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule, DatePipe, RouterLink, CallSettingsComponent],
+  imports: [FormsModule, LucideAngularModule, DatePipe, RouterLink, CallSettingsComponent, WaSetupChecklistComponent, ChannelConnectWizardComponent],
   template: `
     <!-- WhatsApp Accounts Card -->
     <div class="section-card">
@@ -43,6 +45,23 @@ declare const FB: any;
           <lucide-icon [img]="Smartphone" [size]="16"></lucide-icon>
           Conectar número de la app WhatsApp Business
         </button>
+        <p class="es-hint" data-testid="es-hint">
+          <lucide-icon [img]="Info" [size]="14" aria-hidden="true"></lucide-icon>
+          <span>Se abre una ventana de Meta. En la última pantalla pulsa <strong>«Ir a la configuración de la función»</strong> para terminar. El método de pago lo agregas después. Te recomendamos <strong>no marcar</strong> «Indica a Meta que identifique automáticamente los eventos» si usarás las conversiones de Maya.</span>
+        </p>
+        @if (pendingSignup(); as p) {
+          <div class="es-pending" role="status" data-testid="es-pending">
+            <lucide-icon [img]="AlertTriangle" [size]="18" aria-hidden="true"></lucide-icon>
+            <div class="es-pending-txt">
+              <strong>Falta un paso para conectar tu WhatsApp</strong>
+              <span>Meta {{ p.metaConfirmed ? 'confirmó' : 'creó' }} tu cuenta, pero la ventana se cerró antes de terminar. Pulsa «Terminar conexión» y elige la misma cuenta y número.</span>
+            </div>
+            <div class="es-pending-actions">
+              <button class="btn btn-primary btn-sm" [disabled]="connectingWa()" (click)="connectWhatsApp(!!p.coexistence)">Terminar conexión</button>
+              <button class="btn btn-ghost btn-sm" (click)="dismissPending()">Descartar</button>
+            </div>
+          </div>
+        }
         @if (accountsLoading()) {
           <div class="loading-row">
             <lucide-icon [img]="RefreshCw" [size]="20" class="spin"></lucide-icon> Cargando cuentas…
@@ -127,11 +146,15 @@ declare const FB: any;
                     </div>
                     @if (testResult()) {
                       <div [class]="testResult()!.success ? 'success-box' : 'error-box'" style="margin-top:10px;font-size:13px">
-                        @if (testResult()!.success) { ✅ Enviado a {{ testResult()!.formattedPhone }} }
-                        @else { ❌ {{ testResult()!.error }} }
+                        @if (testResult()!.success) { <lucide-icon [img]="CheckCircle2" [size]="14" aria-hidden="true"></lucide-icon> Enviado a {{ testResult()!.formattedPhone }} }
+                        @else { <lucide-icon [img]="XCircle" [size]="14" aria-hidden="true"></lucide-icon> {{ testResult()!.error }} }
                       </div>
                     }
                   </div>
+                }
+
+                @if (acc.hasToken && acc.waBusinessAccountId) {
+                  <app-wa-setup-checklist [account]="acc" (changed)="replaceAccount($event)" />
                 }
 
                 <div class="webhook-hint">
@@ -310,6 +333,10 @@ declare const FB: any;
     @if (callSettings(); as acc) {
       <app-call-settings [accountId]="acc._id" [label]="acc.label" (closed)="callSettings.set(null)" />
     }
+
+    @if (wizard(); as w) {
+      <app-channel-connect-wizard channel="whatsapp" [accountId]="w.id" [accountLabel]="w.label" (closed)="wizard.set(null)" />
+    }
   `,
   styles: [`
     :host { display: block; }
@@ -335,6 +362,13 @@ declare const FB: any;
 
     /* Account cards */
     .acc-list { display: flex; flex-direction: column; gap: 14px; }
+    .es-hint { display: flex; gap: 8px; align-items: flex-start; margin: -8px 0 20px; font-size: 12px; line-height: 1.5; color: var(--color-text-muted); max-width: 760px; }
+    .es-hint lucide-icon { flex-shrink: 0; margin-top: 2px; color: var(--color-info); }
+    .es-pending { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 20px; padding: 14px 16px; border: 1px solid var(--color-warning); border-radius: var(--radius-lg); background: var(--color-bg-light); }
+    .es-pending > lucide-icon { color: var(--color-warning); flex-shrink: 0; }
+    .es-pending-txt { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--color-text-main); }
+    .es-pending-txt span { color: var(--color-text-muted); font-size: 12px; }
+    .es-pending-actions { display: flex; gap: 8px; }
     .acc-card { border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 18px 20px; }
     .acc-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
     .acc-id { display: flex; flex-direction: column; gap: 3px; }
@@ -419,7 +453,13 @@ export class WhatsappSettingsComponent implements OnInit, OnDestroy {
   readonly TrendingUp = TrendingUp;
   readonly Users = Users;
   readonly AlertTriangle = AlertTriangle;
+  readonly Info = Info;
+  readonly XCircle = XCircle;
   callSettings = signal<WaAccount | null>(null);
+  /** Alta que Meta dio por hecha y no quedó conectada (HU125). */
+  pendingSignup = signal<WaPendingSignup | null>(null);
+  /** Asistente de puesta en marcha tras conectar (HU118/HU125). */
+  wizard = signal<{ id: string; label: string } | null>(null);
 
   // Accounts
   accounts = signal<WaAccount[]>([]);
@@ -431,6 +471,8 @@ export class WhatsappSettingsComponent implements OnInit, OnDestroy {
 
   private fbSdkPromise: Promise<void> | null = null;
   private waSignupData: { wabaId: string; phoneNumberId?: string } | null = null;
+  /** Meta envió CANCEL/ERROR en esta sesión: ya se avisó, no repetir al cerrar. */
+  private waSignupClosedWithNotice = false;
   private waCoexistence = false;
   private waMessageListener = (event: MessageEvent) => {
     if (!event.origin.endsWith('facebook.com')) return;
@@ -438,19 +480,34 @@ export class WhatsappSettingsComponent implements OnInit, OnDestroy {
       // El SDK a veces manda event.data ya parseado (objeto) y a veces como string JSON.
       const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
       if (data?.type !== 'WA_EMBEDDED_SIGNUP') return;
+      const d = data.data ?? {};
+      const ids = {
+        wabaId: this.metaId(d.waba_id),
+        phoneNumberId: this.metaId(d.phone_number_id),
+        businessId: this.metaId(d.business_id),
+      };
       if (data.event === 'FINISH' || data.event === 'FINISH_ONLY_WABA') {
-        const wabaId = data.data?.waba_id ?? data.data?.business_id;
-        const phoneNumberId = data.data?.phone_number_id;
-        if (wabaId && phoneNumberId) {
-          this.waSignupData = { wabaId, phoneNumberId };
+        if (ids.wabaId && ids.phoneNumberId) {
+          this.waSignupData = { wabaId: ids.wabaId, phoneNumberId: ids.phoneNumberId };
         } else {
           console.warn('WA_EMBEDDED_SIGNUP FINISH sin waba_id/phone_number_id:', data);
         }
+        this.reportSignup({ event: data.event, ...ids });
       } else if (data.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING') {
         // Coexistencia: Meta solo garantiza waba_id; el número lo resuelve el backend.
-        const wabaId = data.data?.waba_id;
-        if (wabaId) this.waSignupData = { wabaId, phoneNumberId: data.data?.phone_number_id };
+        if (ids.wabaId) this.waSignupData = { wabaId: ids.wabaId, phoneNumberId: ids.phoneNumberId };
         else console.warn('WA_EMBEDDED_SIGNUP coexistencia sin waba_id:', data);
+        this.reportSignup({ event: data.event, ...ids, coexistence: true });
+      } else if (data.event === 'CANCEL') {
+        const step = typeof d.current_step === 'string' ? d.current_step : '';
+        this.waSignupClosedWithNotice = true;
+        this.toast.info(step ? `Cancelaste la conexión en el paso «${this.stepName(step)}». Puedes retomarla cuando quieras.` : 'Cancelaste la conexión con WhatsApp.');
+        this.reportSignup({ event: 'CANCEL', step: step.slice(0, 80) || undefined });
+      } else if (data.event === 'ERROR') {
+        const message = typeof d.error_message === 'string' ? d.error_message : '';
+        this.waSignupClosedWithNotice = true;
+        this.toast.error(message ? `Meta no pudo terminar la conexión: ${message}` : 'Meta no pudo terminar la conexión. Intenta de nuevo.');
+        this.reportSignup({ event: 'ERROR', errorMessage: message.slice(0, 300) || undefined, errorCode: d.error_code != null ? String(d.error_code).slice(0, 40) : undefined });
       } else {
         console.warn('WA_EMBEDDED_SIGNUP evento no manejado:', data);
       }
@@ -485,6 +542,7 @@ export class WhatsappSettingsComponent implements OnInit, OnDestroy {
       : [];
   });
   isAdmin = () => this.auth.currentUser()?.role === 'TENANT_ADMIN';
+  isManager = () => ['TENANT_ADMIN', 'MANAGER'].includes(this.auth.currentUser()?.role ?? '');
 
   ngOnInit() {
     this.loadAccounts();
@@ -492,7 +550,70 @@ export class WhatsappSettingsComponent implements OnInit, OnDestroy {
     if (this.isAdmin()) {
       this.legalApi.getMine().subscribe({ next: (l) => this.legal.set(l), error: () => this.legal.set(null) });
     }
+    this.loadPending();
     window.addEventListener('message', this.waMessageListener);
+  }
+
+  /** Solo ids numéricos de Meta (lo demás no se guarda). */
+  private metaId(v: unknown): string | undefined {
+    const s = typeof v === 'string' || typeof v === 'number' ? String(v) : '';
+    return /^\d{1,30}$/.test(s) ? s : undefined;
+  }
+
+  private stepName(step: string): string {
+    const names: Record<string, string> = {
+      BUSINESS_ACCOUNT_SELECTION: 'portafolio comercial',
+      WABA_PHONE_PROFILE_PICKER: 'cuenta y número',
+      PHONE_NUMBER_SETUP: 'número de teléfono',
+      PHONE_NUMBER_VERIFICATION: 'verificación del número',
+      PERMISSIONS: 'permisos',
+    };
+    return names[step] ?? step.toLowerCase().replace(/_/g, ' ');
+  }
+
+  /** Diagnóstico del alta en el servidor (HU125); sin tokens ni códigos. */
+  private reportSignup(body: WaSignupEventPayload) {
+    this.api.reportWaSignupEvent(body).subscribe({ error: () => undefined });
+  }
+
+  private loadPending() {
+    if (!this.isManager()) return;
+    this.api.getWaPendingSignup().subscribe({
+      next: (r) => this.pendingSignup.set(r.pending),
+      error: () => this.pendingSignup.set(null),
+    });
+  }
+
+  dismissPending() {
+    this.api.dismissWaPendingSignup().subscribe({
+      next: () => this.pendingSignup.set(null),
+      error: (err: { error?: { message?: string } }) => this.toast.error(err.error?.message || 'No se pudo descartar'),
+    });
+  }
+
+  /**
+   * La ventana de Meta se cerró sin código (HU125). Si Meta ya había dado el
+   * alta por hecha, queda «Falta un paso» para terminarla.
+   */
+  private onClosedWithoutCode() {
+    // El mensaje FINISH puede llegar un poco después del cierre.
+    setTimeout(() => {
+      const data = this.waSignupData;
+      const coexistence = this.waCoexistence || undefined;
+      if (data) {
+        this.reportSignup({ event: 'NO_CODE', wabaId: data.wabaId, phoneNumberId: data.phoneNumberId, coexistence });
+        this.pendingSignup.set({ wabaId: data.wabaId, phoneNumberId: data.phoneNumberId, coexistence, at: new Date().toISOString(), metaConfirmed: false });
+        this.toast.warning('Meta creó tu cuenta, pero falta un paso: pulsa «Terminar conexión».');
+      } else if (!this.waSignupClosedWithNotice) {
+        this.reportSignup({ event: 'NO_CODE' });
+        this.toast.info('Se cerró la ventana de Meta sin terminar la conexión.');
+      }
+    }, 1500);
+  }
+
+  /** Cuenta actualizada por la puesta en marcha. */
+  replaceAccount(acc: WaAccount) {
+    this.accounts.update((list) => list.map((a) => (a._id === acc._id ? { ...a, ...acc } : a)));
   }
 
   ngOnDestroy() {
@@ -738,6 +859,7 @@ export class WhatsappSettingsComponent implements OnInit, OnDestroy {
   connectWhatsApp(coexistence = false) {
     this.connectingWa.set(true);
     this.waSignupData = null;
+    this.waSignupClosedWithNotice = false;
     this.waCoexistence = coexistence;
     this.api.getWaOauthConfig().subscribe({
       next: async (cfg) => {
@@ -752,6 +874,7 @@ export class WhatsappSettingsComponent implements OnInit, OnDestroy {
             this.finishWaConnect(response.authResponse.code);
           } else {
             this.connectingWa.set(false);
+            this.onClosedWithoutCode();
           }
         }, {
           config_id: cfg.configId,
@@ -784,10 +907,17 @@ export class WhatsappSettingsComponent implements OnInit, OnDestroy {
       code, wabaId: this.waSignupData.wabaId, phoneNumberId: this.waSignupData.phoneNumberId,
       ...(this.waCoexistence ? { coexistence: true } : {}),
     }).subscribe({
-      next: () => {
-        this.toast.success('Cuenta de WhatsApp conectada');
+      next: (acc) => {
         this.connectingWa.set(false);
+        this.pendingSignup.set(null);
         this.loadAccounts();
+        const s = acc?.setup;
+        if (s && (!s.registered || !s.webhook)) {
+          this.toast.warning('Conectada, pero falta un paso: revisa «Puesta en marcha» en la tarjeta del número.');
+        } else {
+          this.toast.success('Cuenta de WhatsApp conectada');
+          if (acc?._id) this.wizard.set({ id: acc._id, label: acc.label });
+        }
       },
       error: (err: { error?: { message?: string } }) => {
         this.toast.error(err.error?.message || 'No se pudo conectar la cuenta de WhatsApp');

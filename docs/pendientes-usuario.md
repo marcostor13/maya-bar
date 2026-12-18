@@ -35,6 +35,8 @@ tarda hasta 20 días). Resultado de la primera solicitud:
 | 1.11 | En cada cuenta de Instagram y Página ya conectada, pulsar una vez **«Reactivar la recepción de mensajes»** para sumar los campos nuevos (`messaging_referral(s)`, reacciones, leído, postbacks). | Configuración → Instagram / Messenger |
 | 1.12 | Pruebas reales: un DM a Instagram y a Messenger respondido por el agente; preguntas frecuentes y «Saludo y menú» visibles en la app; un clic en un anuncio de Messenger con «Enviar conversiones a Meta Ads» activo y una venta marcada; un link `m.me`/`ig.me` creado en Links. | Apps de Instagram y Messenger |
 | 1.13 | **HU124**: decidir si se piden permisos extra (conversiones de Instagram a Meta Ads, `page_events`). | — |
+| 1.14 | **HU125**: en la app de Meta → WhatsApp → Configuración → Campos de webhook, suscribir `account_update`, `account_review_update`, `phone_number_name_update` y `phone_number_quality_update`. | developers.facebook.com |
+| 1.15 | **HU125**: probar el alta de WhatsApp con tu número: al final pulsar «Ir a la configuración de la función»; si se cierra con la X debe aparecer «Falta un paso». Revisar «Puesta en marcha» en la tarjeta y agregar el método de pago en WhatsApp Manager. | Configuración → WhatsApp |
 
 ## 2. Variables nuevas en Coolify (backend)
 

@@ -35,6 +35,55 @@ export interface WaAccount {
   metaConversions?: WaMetaConversions;
   /** Público de compradores en Meta Ads (HU113). Solo lectura: se cambia con su endpoint. */
   metaAudience?: WaMetaAudience | null;
+  /** Registro del número y webhook tras el alta (HU125). */
+  setup?: WaSetupState;
+  /** Estado de la cuenta en Meta (HU125). */
+  metaStatus?: WaMetaStatus;
+  /** Primer mensaje recibido (HU125). */
+  firstInboundAt?: string;
+}
+
+export interface WaSetupState {
+  registered: boolean;
+  registerError?: string;
+  needsPin?: boolean;
+  webhook: boolean;
+  webhookError?: string;
+  checkedAt: string;
+}
+
+export interface WaMetaStatus {
+  accountReview?: string;
+  businessVerification?: string;
+  nameStatus?: string;
+  requestedName?: string;
+  nameRejection?: string;
+  quality?: string;
+  messagingLimit?: string;
+  paymentMethod?: boolean;
+  updatedAt?: string;
+  error?: string;
+}
+
+/** Evento del popup de Embedded Signup que se manda al servidor (HU125). */
+export interface WaSignupEventPayload {
+  event: 'OPEN' | 'FINISH' | 'FINISH_ONLY_WABA' | 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING' | 'NO_CODE' | 'CANCEL' | 'ERROR';
+  step?: string;
+  errorMessage?: string;
+  errorCode?: string;
+  wabaId?: string;
+  phoneNumberId?: string;
+  businessId?: string;
+  coexistence?: boolean;
+}
+
+/** Alta que Meta dio por hecha y no quedó conectada (HU125). */
+export interface WaPendingSignup {
+  wabaId: string;
+  phoneNumberId?: string;
+  coexistence?: boolean;
+  at: string;
+  metaConfirmed: boolean;
 }
 
 export interface WaMetaConversions {
@@ -93,6 +142,8 @@ export interface WaOauthConnectPayload {
   phoneNumberId?: string;
   /** El número sigue en la app WhatsApp Business (no se re-registra). */
   coexistence?: boolean;
+  /** PIN de verificación en dos pasos, si el número ya tenía uno (HU125). */
+  pin?: string;
 }
 
 /** Estado del acceso de una cuenta de Instagram o Messenger (HU116). */

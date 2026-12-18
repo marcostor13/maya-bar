@@ -22,11 +22,18 @@ import {
 } from './dto/whatsapp-account.dto';
 
 import { Audit } from '../audit/audit.decorator';
+import { WaOnboardingService } from './wa-onboarding.service';
+import {
+  WaOAuthConnectDto,
+  WaSetupRetryDto,
+  WaSignupEventDto,
+} from './dto/wa-onboarding.dto';
 @Controller('whatsapp-accounts')
 @UseGuards(JwtAuthGuard)
 export class WhatsAppAccountsController {
   constructor(
     private service: WhatsAppAccountsService,
+    private onboarding: WaOnboardingService,
     // Global (HU42); opcional para las pruebas que montan solo el controlador.
     @Optional() private limits?: PlanLimitsService,
   ) {}
@@ -46,21 +53,58 @@ export class WhatsAppAccountsController {
 
   @Audit({ action: 'channels.connected', resource: 'whatsapp' })
   @Post('oauth/connect')
-  oauthConnect(
-    @Body()
-    dto: {
-      code: string;
-      wabaId: string;
-      phoneNumberId?: string;
-      coexistence?: boolean;
-    },
-    @Request() req: AuthReq,
-  ) {
+  oauthConnect(@Body() dto: WaOAuthConnectDto, @Request() req: AuthReq) {
     assertRole(req.user.role, MANAGE_ROLES);
     // En coexistencia Meta puede no mandar phone_number_id: se busca en la WABA.
     if (!dto.code || !dto.wabaId || (!dto.phoneNumberId && !dto.coexistence))
       throw new BadRequestException('Faltan datos del Embedded Signup');
-    return this.service.connectViaOAuth(req.user.tenantId, dto);
+    return this.onboarding.connect(req.user.tenantId, dto);
+  }
+
+  /** Evento del popup de Embedded Signup, para diagnóstico y retomar el alta (HU125). */
+  @Post('oauth/session-event')
+  sessionEvent(@Body() dto: WaSignupEventDto, @Request() req: AuthReq) {
+    assertRole(req.user.role, MANAGE_ROLES);
+    return this.onboarding.recordEvent(req.user.tenantId, req.user.userId, dto);
+  }
+
+  /** Alta que Meta dio por hecha pero no quedó conectada (HU125). */
+  @Get('oauth/pending')
+  async pendingSignup(@Request() req: AuthReq) {
+    assertRole(req.user.role, MANAGE_ROLES);
+    return { pending: await this.onboarding.pending(req.user.tenantId) };
+  }
+
+  @Delete('oauth/pending')
+  dismissPending(@Request() req: AuthReq) {
+    assertRole(req.user.role, MANAGE_ROLES);
+    return this.onboarding.dismissPending(req.user.tenantId);
+  }
+
+  /** Reintenta registrar el número y suscribir el webhook (HU125). */
+  @Post(':id/setup/retry')
+  retrySetup(
+    @Param('id') id: string,
+    @Body() dto: WaSetupRetryDto,
+    @Request() req: AuthReq,
+  ) {
+    assertRole(req.user.role, MANAGE_ROLES);
+    return this.onboarding.retrySetup(id, req.user.tenantId, dto.pin);
+  }
+
+  /** Lee de Meta revisión, nombre, calidad, límite y pago (HU125). */
+  @Post(':id/meta-status')
+  refreshMetaStatus(@Param('id') id: string, @Request() req: AuthReq) {
+    assertRole(req.user.role, MANAGE_ROLES);
+    return this.onboarding.refreshStatusById(id, req.user.tenantId);
+  }
+
+  /** PIN de verificación en dos pasos del número (HU125). */
+  @Audit({ action: 'channels.pin_revealed', resource: 'whatsapp' })
+  @Get(':id/pin')
+  revealPin(@Param('id') id: string, @Request() req: AuthReq) {
+    assertRole(req.user.role, MANAGE_ROLES);
+    return this.onboarding.revealPin(id, req.user.tenantId);
   }
 
   @Post(':id/oauth/refresh')

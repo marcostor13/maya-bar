@@ -71,6 +71,7 @@ const SECRET_FIELDS = [
   'pageAccessToken',
   'waAccessToken',
   'waAppSecret',
+  'registrationPin',
 ] as const;
 
 /** `toJSON.transform` de los esquemas de cuentas: quita los secretos y deja `hasToken`. */

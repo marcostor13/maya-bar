@@ -63,6 +63,39 @@ export interface MetaAudiencePrefs {
   lastErrorAt?: Date;
 }
 
+/** Resultado de dejar el número listo tras el alta (HU125). */
+export interface WaSetupState {
+  /** Número registrado en Cloud API (en coexistencia no hace falta). */
+  registered: boolean;
+  registerError?: string;
+  /** Meta rechazó el PIN: el número ya tenía otro y hay que pedírselo al usuario. */
+  needsPin?: boolean;
+  /** Webhook suscrito en la WABA (`subscribed_apps`). */
+  webhook: boolean;
+  webhookError?: string;
+  checkedAt: Date;
+}
+
+/** Estado de la cuenta en Meta (HU125): revisión, nombre, calidad, pago. */
+export interface WaMetaStatus {
+  /** PENDING | APPROVED | REJECTED (revisión de la empresa por política). */
+  accountReview?: string;
+  /** verified | pending | not_verified… (verificación del negocio). */
+  businessVerification?: string;
+  /** APPROVED | PENDING_REVIEW | DECLINED… (nombre visible). */
+  nameStatus?: string;
+  requestedName?: string;
+  nameRejection?: string;
+  /** GREEN | YELLOW | RED | UNKNOWN. */
+  quality?: string;
+  /** TIER_250 | TIER_1K… */
+  messagingLimit?: string;
+  /** Hay método de pago en la WABA (necesario para plantillas). */
+  paymentMethod?: boolean;
+  updatedAt?: Date;
+  error?: string;
+}
+
 export const DEFAULT_CALLING_PREFS: CallingPrefs = {
   ringTimeoutSec: 30,
   missedReplyEnabled: false,
@@ -94,6 +127,23 @@ export class WhatsAppAccount extends Document {
    * webhook por cuenta). Firma los webhooks; nunca sale en la API.
    */
   @Prop({ select: false }) waAppSecret?: string;
+
+  /**
+   * PIN de verificación en dos pasos con que se registró el número (HU125).
+   * Cifrado en reposo; nunca sale en la API salvo pidiéndolo un admin.
+   */
+  @Prop({ type: String, get: openToken, set: sealToken })
+  registrationPin?: string;
+
+  @Prop({ type: Object })
+  setup?: WaSetupState;
+
+  @Prop({ type: Object })
+  metaStatus?: WaMetaStatus;
+
+  /** Primer mensaje recibido por este número (HU125, paso de prueba). */
+  @Prop({ type: Date })
+  firstInboundAt?: Date;
 
   @Prop({ type: Object })
   calling?: CallingPrefs;

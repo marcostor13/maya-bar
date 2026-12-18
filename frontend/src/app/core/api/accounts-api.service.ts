@@ -18,6 +18,8 @@ import {
   AdAccountOption,
   WaOauthConfig,
   WaOauthConnectPayload,
+  WaPendingSignup,
+  WaSignupEventPayload,
   WaStatus,
   WaTemplate,
   WaTemplateAccount,
@@ -111,6 +113,32 @@ export class AccountsApiService {
 
   connectWaOauth(body: WaOauthConnectPayload): Observable<WaAccount> {
     return this.http.post<WaAccount>(`${this.base}/whatsapp-accounts/oauth/connect`, body);
+  }
+
+  /** Evento del popup de Embedded Signup, para diagnóstico (HU125). */
+  reportWaSignupEvent(body: WaSignupEventPayload): Observable<unknown> {
+    return this.http.post(`${this.base}/whatsapp-accounts/oauth/session-event`, body);
+  }
+
+  getWaPendingSignup(): Observable<{ pending: WaPendingSignup | null }> {
+    return this.http.get<{ pending: WaPendingSignup | null }>(`${this.base}/whatsapp-accounts/oauth/pending`);
+  }
+
+  dismissWaPendingSignup(): Observable<unknown> {
+    return this.http.delete(`${this.base}/whatsapp-accounts/oauth/pending`);
+  }
+
+  /** Reintenta registrar el número y suscribir el webhook (HU125). */
+  retryWaSetup(id: string, pin?: string): Observable<WaAccount> {
+    return this.http.post<WaAccount>(`${this.base}/whatsapp-accounts/${id}/setup/retry`, pin ? { pin } : {});
+  }
+
+  refreshWaMetaStatus(id: string): Observable<WaAccount> {
+    return this.http.post<WaAccount>(`${this.base}/whatsapp-accounts/${id}/meta-status`, {});
+  }
+
+  revealWaPin(id: string): Observable<{ pin: string | null }> {
+    return this.http.get<{ pin: string | null }>(`${this.base}/whatsapp-accounts/${id}/pin`);
   }
 
   /** URL del webhook entrante de una cuenta WhatsApp (informativa, se muestra en la UI). */

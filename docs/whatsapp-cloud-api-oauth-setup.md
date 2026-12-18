@@ -51,8 +51,19 @@ Mientras la app esté en modo **Desarrollo**, solo podés conectar números que 
 1. En MAYA: **Agentes IA → Cuentas WhatsApp**.
 2. Click en **"Conectar con WhatsApp"**.
 3. Se abre un popup de Facebook (SDK embebido, no sale de MAYA) — el dueño del negocio se loguea, elige o crea su WhatsApp Business Account (WABA), selecciona/verifica su número, y acepta los permisos.
-4. Al cerrarse el popup, MAYA recibe automáticamente el código de autorización + el WABA ID + el Phone Number ID, canjea todo por un token, registra el número para Cloud API, y suscribe el webhook con una URL propia para esa cuenta — sin copiar ni pegar nada.
-5. Repetir para cada número adicional (n cuentas por tenant).
+4. **Última pantalla de Meta** («Tu cuenta está conectada a Maya IA»): no hay botón «Finalizar». Pulsar **«Ir a la configuración de la función»** (en inglés *Continue to feature setup*): es el botón que entrega a MAYA el código. «Agregar método de pago» se puede hacer después. Si se cierra con la X, Meta da el alta por hecha pero el código no llega: MAYA muestra **«Falta un paso»** con **«Terminar conexión»** (volver a abrir el popup y elegir la misma cuenta y número).
+5. La casilla **«Indica a Meta que identifique automáticamente los eventos de pedidos y clientes potenciales»** es opcional. Si se usan las conversiones de MAYA («Enviar conversiones a Meta Ads»), se recomienda **no marcarla**: MAYA ya envía ventas y clientes potenciales con montos reales y Meta no documenta cómo evita contarlos dos veces. Se puede cambiar luego en Business Suite → Configuración → Cuentas → Cuentas de WhatsApp → Privacidad y uso compartido de datos.
+6. MAYA canjea el código por un token, registra el número con un **PIN de verificación en dos pasos propio de esa cuenta** (6 dígitos aleatorios, cifrado; «Ver» en la tarjeta), suscribe el webhook con una URL propia, lee el estado en Meta y abre el asistente (agente IA + mensaje de prueba).
+7. En la tarjeta del número, **«Puesta en marcha»** muestra: recibe mensajes, número registrado, revisión de Meta (hasta 24 h; mientras tanto ya se puede recibir y responder), nombre visible, método de pago (necesario para plantillas y campañas), calidad y límite, y el primer mensaje recibido. Cada paso fallido tiene su botón (Reintentar, Escribir PIN, Abrir WhatsApp Manager).
+8. Si el número ya tenía otro PIN de verificación en dos pasos, MAYA prueba el PIN anterior de la plataforma y, si no sirve, pide el PIN (se ve o cambia en WhatsApp Manager → Números de teléfono).
+9. Repetir para cada número adicional (n cuentas por tenant).
+
+### Avisos de Meta por webhook (configuración única, HU125)
+
+En la app de Meta → **WhatsApp → Configuración → Campos de webhook**, suscribir además de `messages`:
+`account_update` (alta terminada: `PARTNER_APP_INSTALLED`), `account_review_update` (revisión de la empresa), `phone_number_name_update` (nombre visible) y `phone_number_quality_update` (calidad y límite). MAYA solo los acepta con la firma de Meta (`FACEBOOK_APP_SECRET`), actualiza la tarjeta y avisa a la empresa por notificación.
+
+Cada evento del popup (cancelación con el paso, error, alta terminada, cierre sin código) queda en los logs del backend como `[WA-ES]`, sin tokens.
 
 ### Cómo funciona técnicamente (a diferencia de Instagram)
 

@@ -9,6 +9,7 @@ import {
   HttpCode,
   Headers,
   Req,
+  Optional,
 } from '@nestjs/common';
 import type { RawBodyRequest } from '@nestjs/common';
 import type { Request } from 'express';
@@ -16,6 +17,10 @@ import { ConfigService } from '@nestjs/config';
 import { verifyMetaSignature } from '../shared/meta-signature';
 import { CallsService } from '../calls/calls.service';
 import { WhatsAppAccountsService } from '../whatsapp-accounts/whatsapp-accounts.service';
+import {
+  WA_ACCOUNT_FIELDS,
+  WaOnboardingService,
+} from '../whatsapp-accounts/wa-onboarding.service';
 import { ConversationsService, InboundMessage } from './conversations.service';
 import type { AdReferral } from '../shared/ad-referral';
 import { MessageType, MessageStatus } from './message.schema';
@@ -42,6 +47,8 @@ export class WhatsAppWebhookController {
     private conversations: ConversationsService,
     private config: ConfigService,
     private calls: CallsService,
+    // Avisos de cuenta de Meta (HU125); opcional para pruebas que no los usan.
+    @Optional() private onboarding?: WaOnboardingService,
   ) {}
 
   // --- Meta Cloud API (nivel de app): verificación del webhook ---
@@ -147,6 +154,7 @@ export class WhatsAppWebhookController {
     verified = false,
   ) {
     try {
+      await this.handleAccountFields(body as CloudBody, verified);
       const value = (body as CloudBody).entry?.[0]?.changes?.[0]?.value;
       if (!value) return;
 
@@ -221,11 +229,37 @@ export class WhatsAppWebhookController {
           `[WA] Mensaje ${raw.id ?? '?'} no soportado (${inbound.rawType ?? raw.type ?? '?'}): ${this.cloudError(raw.errors) ?? 'sin detalle'}`,
         );
       await this.conversations.handleWhatsAppInbound(account, inbound);
+      // Paso "mensaje de prueba" de la puesta en marcha (HU125).
+      if (!account.firstInboundAt && account._id)
+        await this.accounts.markFirstInbound(account._id);
     } catch (err) {
       this.logger.error(
         `[WA] Error en el webhook de Cloud API: ${String(err)}`,
       );
     }
+  }
+
+  /**
+   * Avisos de la cuenta en Meta (alta, revisión, nombre, calidad). Cambian el
+   * estado de la empresa: solo con firma verificada (HU125).
+   */
+  private async handleAccountFields(body: CloudBody, verified: boolean) {
+    for (const entry of body.entry ?? [])
+      for (const change of entry.changes ?? []) {
+        const field = change.field ?? '';
+        if (!(WA_ACCOUNT_FIELDS as readonly string[]).includes(field)) continue;
+        if (!verified) {
+          this.logger.warn(
+            `[WA] Aviso de cuenta "${field}" sin firma verificada — descartado.`,
+          );
+          continue;
+        }
+        await this.onboarding?.applyMetaEvent(
+          field,
+          entry.id,
+          (change.value ?? {}) as Record<string, unknown>,
+        );
+      }
   }
 
   /** ¿Trae el payload algo de llamadas además del campo `calls`? */
@@ -635,7 +669,10 @@ interface CloudValue {
 
 interface CloudBody {
   entry?: {
+    /** WABA que origina el aviso. */
+    id?: string;
     changes?: {
+      field?: string;
       value?: CloudValue;
     }[];
   }[];

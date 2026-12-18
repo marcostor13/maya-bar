@@ -40,8 +40,12 @@ const mockApi = {
   getWaAdAccounts: vi.fn(),
   setWaMetaAudience: vi.fn(),
   syncWaMetaAudience: vi.fn(),
+  getWaPendingSignup: vi.fn(),
+  dismissWaPendingSignup: vi.fn(),
+  reportWaSignupEvent: vi.fn(),
+  connectWaOauth: vi.fn(),
 };
-const mockToast = { success: vi.fn(), error: vi.fn() };
+const mockToast = { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() };
 const mockConfirm = { confirm: vi.fn().mockResolvedValue(true) };
 
 describe('WhatsappSettingsComponent', () => {
@@ -55,6 +59,9 @@ describe('WhatsappSettingsComponent', () => {
     mockApi.getWaStatus.mockReturnValue(of({ connected: true }));
     mockApi.getWaWebhookConfig.mockReturnValue(of({ url: 'https://api.test/wa/webhook/cloud', verifyToken: 'vtok' }));
     mockLegal.getMine.mockReturnValue(of(legalState(true)));
+    mockApi.getWaPendingSignup.mockReturnValue(of({ pending: null }));
+    mockApi.dismissWaPendingSignup.mockReturnValue(of({ ok: true }));
+    mockApi.reportWaSignupEvent.mockReturnValue(of({ ok: true }));
 
     await TestBed.configureTestingModule({
       imports: [WhatsappSettingsComponent],
@@ -258,6 +265,79 @@ describe('WhatsappSettingsComponent', () => {
       input.dispatchEvent(new Event('change'));
       expect(mockApi.setWaMetaAudience).toHaveBeenCalledWith('wa-1', false);
       expect(mockToast.success).toHaveBeenCalledWith('Público de compradores desactivado');
+    });
+  });
+
+  describe('Alta con Meta robusta (HU125)', () => {
+    const el = () => fixture.nativeElement as HTMLElement;
+    const fromMeta = (data: unknown) =>
+      window.dispatchEvent(new MessageEvent('message', { origin: 'https://www.facebook.com', data: JSON.stringify(data) }));
+    const c = () => component as unknown as {
+      finishWaConnect(code: string): void;
+      onClosedWithoutCode(): void;
+      wizard(): { id: string; label: string } | null;
+    };
+
+    it('C1: antes de abrir Meta dice qué botón pulsar al final', () => {
+      expect(el().querySelector('[data-testid="es-hint"]')?.textContent).toContain('Ir a la configuración de la función');
+    });
+
+    it('C1: CANCEL avisa el paso y lo registra en el servidor', () => {
+      fromMeta({ type: 'WA_EMBEDDED_SIGNUP', event: 'CANCEL', data: { current_step: 'PHONE_NUMBER_VERIFICATION' } });
+      expect(mockToast.info).toHaveBeenCalledWith(expect.stringContaining('verificación del número'));
+      expect(mockApi.reportWaSignupEvent).toHaveBeenCalledWith({ event: 'CANCEL', step: 'PHONE_NUMBER_VERIFICATION' });
+    });
+
+    it('C1: ERROR muestra el mensaje de Meta', () => {
+      fromMeta({ type: 'WA_EMBEDDED_SIGNUP', event: 'ERROR', data: { error_message: 'Número en uso', error_code: 2388 } });
+      expect(mockToast.error).toHaveBeenCalledWith(expect.stringContaining('Número en uso'));
+      expect(mockApi.reportWaSignupEvent).toHaveBeenCalledWith(expect.objectContaining({ event: 'ERROR', errorCode: '2388' }));
+    });
+
+    it('C1: mensajes de otro origen se ignoran', () => {
+      window.dispatchEvent(new MessageEvent('message', { origin: 'https://evil.test', data: JSON.stringify({ type: 'WA_EMBEDDED_SIGNUP', event: 'CANCEL' }) }));
+      expect(mockApi.reportWaSignupEvent).not.toHaveBeenCalled();
+    });
+
+    it('C1: FINISH y ventana cerrada sin código deja «Falta un paso»', () => {
+      vi.useFakeTimers();
+      try {
+        fromMeta({ type: 'WA_EMBEDDED_SIGNUP', event: 'FINISH', data: { waba_id: '310', phone_number_id: '320' } });
+        expect(mockApi.reportWaSignupEvent).toHaveBeenCalledWith({ event: 'FINISH', wabaId: '310', phoneNumberId: '320', businessId: undefined });
+        c().onClosedWithoutCode();
+        vi.advanceTimersByTime(1600);
+        fixture.detectChanges();
+        expect(mockApi.reportWaSignupEvent).toHaveBeenCalledWith(expect.objectContaining({ event: 'NO_CODE', wabaId: '310' }));
+        expect(el().querySelector('[data-testid="es-pending"]')?.textContent).toContain('Falta un paso');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('C1: el alta pendiente del servidor aparece al entrar y se puede descartar', () => {
+      mockApi.getWaPendingSignup.mockReturnValue(of({ pending: { wabaId: '310', at: '2026-12-18', metaConfirmed: true } }));
+      fixture = TestBed.createComponent(WhatsappSettingsComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      const banner = el().querySelector('[data-testid="es-pending"]') as HTMLElement;
+      expect(banner.textContent).toContain('confirmó');
+      (banner.querySelector('.btn-ghost') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(mockApi.dismissWaPendingSignup).toHaveBeenCalled();
+      expect(el().querySelector('[data-testid="es-pending"]')).toBeNull();
+    });
+
+    it('C1: al conectar bien abre el asistente; con pasos pendientes avisa', () => {
+      const ok = { _id: 'wa-9', label: 'Nueva', provider: 'cloudapi', active: true, setup: { registered: true, webhook: true, checkedAt: '' } };
+      mockApi.connectWaOauth.mockReturnValue(of(ok));
+      (component as unknown as { waSignupData: unknown }).waSignupData = { wabaId: '310', phoneNumberId: '320' };
+      c().finishWaConnect('CODE');
+      expect(mockToast.success).toHaveBeenCalledWith('Cuenta de WhatsApp conectada');
+      expect(c().wizard()).toEqual({ id: 'wa-9', label: 'Nueva' });
+
+      mockApi.connectWaOauth.mockReturnValue(of({ ...ok, setup: { registered: false, needsPin: true, webhook: true, checkedAt: '' } }));
+      c().finishWaConnect('CODE');
+      expect(mockToast.warning).toHaveBeenCalledWith(expect.stringContaining('Puesta en marcha'));
     });
   });
 });

@@ -1,7 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { WhatsAppOAuthService } from './whatsapp-oauth.service';
+import { WhatsAppOAuthService, isPinMismatch } from './whatsapp-oauth.service';
 import { MetaGraphClient, MetaApiError } from '../shared/meta-graph.client';
 
 describe('WhatsAppOAuthService', () => {
@@ -94,23 +94,37 @@ describe('WhatsAppOAuthService', () => {
   });
 
   describe('registerPhoneNumber', () => {
-    it('registra el número con el PIN interno y token por header', async () => {
+    it('registra el número con el PIN dado y token por header', async () => {
       graph.post.mockResolvedValue({ success: true });
-      const res = await service.registerPhoneNumber('123456', 'tok');
+      const res = await service.registerPhoneNumber('123456', 'tok', '482913');
       expect(res).toEqual({ success: true });
       expect(graph.post).toHaveBeenCalledWith(
         '/123456/register',
         expect.objectContaining({
           accessToken: 'tok',
-          json: { messaging_product: 'whatsapp', pin: '112233' },
+          json: { messaging_product: 'whatsapp', pin: '482913' },
         }),
       );
     });
 
     it('devuelve el mensaje de error de Meta sin lanzar', async () => {
-      graph.post.mockRejectedValue(new MetaApiError('pin mismatch', 400));
-      const res = await service.registerPhoneNumber('123456', 'tok');
-      expect(res).toEqual({ success: false, message: 'pin mismatch' });
+      graph.post.mockRejectedValue(
+        new MetaApiError('pin mismatch', 400, { error: { code: 133005 } }),
+      );
+      const res = await service.registerPhoneNumber('123456', 'tok', '1');
+      expect(res).toEqual({
+        success: false,
+        message: 'pin mismatch',
+        code: 133005,
+      });
+    });
+
+    it('HU125: reconoce el error de PIN distinto', () => {
+      expect(isPinMismatch(133005)).toBe(true);
+      expect(
+        isPinMismatch(undefined, 'Two step verification PIN mismatch'),
+      ).toBe(true);
+      expect(isPinMismatch(100, 'Invalid parameter')).toBe(false);
     });
   });
 

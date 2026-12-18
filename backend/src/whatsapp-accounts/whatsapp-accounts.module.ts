@@ -7,16 +7,19 @@ import {
   WhatsAppAccountSchema,
 } from './whatsapp-account.schema';
 import { WhatsAppModule } from '../whatsapp/whatsapp.module';
+import { WaOnboardingService } from './wa-onboarding.service';
+import { WaSignupEvent, WaSignupEventSchema } from './wa-signup-event.schema';
 
 @Module({
   imports: [
     MongooseModule.forFeature([
       { name: WhatsAppAccount.name, schema: WhatsAppAccountSchema },
+      { name: WaSignupEvent.name, schema: WaSignupEventSchema },
     ]),
     WhatsAppModule,
   ],
   controllers: [WhatsAppAccountsController],
-  providers: [WhatsAppAccountsService],
-  exports: [WhatsAppAccountsService, MongooseModule],
+  providers: [WhatsAppAccountsService, WaOnboardingService],
+  exports: [WhatsAppAccountsService, WaOnboardingService, MongooseModule],
 })
 export class WhatsAppAccountsModule {}

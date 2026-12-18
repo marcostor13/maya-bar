@@ -12,8 +12,22 @@ export interface WaLongLivedToken {
   expiresIn: number; // segundos
 }
 
-// PIN interno de verificación en dos pasos del número (Cloud API) — no lo ve el usuario final.
-const REGISTER_PIN = '112233';
+/**
+ * PIN que usaban todas las cuentas antes de HU125. Solo se prueba si Meta
+ * rechaza el PIN nuevo (número registrado antes con este).
+ */
+export const LEGACY_REGISTER_PIN = '112233';
+
+/** Error de Meta al registrar: el número ya tiene otro PIN de verificación en dos pasos. */
+export function isPinMismatch(code?: number, message?: string): boolean {
+  return code === 133005 || /two[- ]step|PIN/i.test(message ?? '');
+}
+
+export interface RegisterResult {
+  success: boolean;
+  message?: string;
+  code?: number;
+}
 
 @Injectable()
 export class WhatsAppOAuthService {
@@ -95,21 +109,29 @@ export class WhatsAppOAuthService {
     };
   }
 
-  /** Registra el número para uso con Cloud API (habilita verificación en 2 pasos si no estaba activa). */
+  /**
+   * Registra el número para uso con Cloud API con el PIN de verificación en
+   * dos pasos dado (si el número no tenía, queda ese).
+   */
   async registerPhoneNumber(
     phoneNumberId: string,
     accessToken: string,
-  ): Promise<{ success: boolean; message?: string }> {
+    pin: string,
+  ): Promise<RegisterResult> {
     try {
       await this.graph.post(`/${phoneNumberId}/register`, {
         accessToken,
-        json: { messaging_product: 'whatsapp', pin: REGISTER_PIN },
+        json: { messaging_product: 'whatsapp', pin },
       });
       return { success: true };
     } catch (err) {
+      const body = (err as MetaApiError).body as
+        | { error?: { code?: number } }
+        | undefined;
       return {
         success: false,
         message: err instanceof MetaApiError ? err.message : String(err),
+        code: body?.error?.code,
       };
     }
   }
