@@ -170,6 +170,18 @@ describe('estimateCostUsd (HU43)', () => {
     expect(estimateCostUsd('x', 'openai', 0, 0)).toBe(0);
   });
 
+  it('gpt-5.x usa su propia tarifa, no la de gpt-5', () => {
+    expect(
+      estimateCostUsd('gpt-5.4-mini', 'openai', 1_000_000, 1_000_000),
+    ).toBeCloseTo(5.25);
+    expect(
+      estimateCostUsd('gpt-5.5', 'openai', 1_000_000, 1_000_000),
+    ).toBeCloseTo(35);
+    expect(
+      estimateCostUsd('gpt-5', 'openai', 1_000_000, 1_000_000),
+    ).toBeCloseTo(11.25);
+  });
+
   it('HU66: costo real por unidad y por acción (sin keys propias)', async () => {
     const { svc, ledger } = setup({});
     ledger.aggregate.mockReturnValueOnce({

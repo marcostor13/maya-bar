@@ -8,6 +8,10 @@ const RATES: [prefix: string, input: number, output: number][] = [
   ['claude-haiku', 1, 5],
   ['claude-sonnet', 3, 15],
   ['claude-opus', 5, 25],
+  // gpt-5.x: el prefijo más específico primero ('gpt-5.4-mini' antes de 'gpt-5').
+  ['gpt-5.4-mini', 0.75, 4.5],
+  ['gpt-5.4', 2.5, 15],
+  ['gpt-5.5', 5, 30],
   ['gpt-5-mini', 0.25, 2],
   ['gpt-5', 1.25, 10],
   ['gpt-4.1-mini', 0.4, 1.6],

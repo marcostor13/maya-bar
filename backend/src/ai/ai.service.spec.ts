@@ -86,6 +86,57 @@ describe('AiService', () => {
       expect(mockProvider.chat).not.toHaveBeenCalled();
     });
 
+    it('auto: si DeepSeek falla por la cuenta, pasa a Claude y luego a OpenAI', async () => {
+      const service = await makeService({
+        DEEPSEEK_API_KEY: 'dk',
+        CLAUDE_API_KEY: 'ck',
+        OPENAI_API_KEY: 'ok',
+      });
+      mockProvider.chat
+        .mockRejectedValueOnce(
+          new Error('DeepSeek API error: 402 Insufficient Balance'),
+        )
+        .mockRejectedValueOnce(
+          new Error('Claude API error: 401 invalid x-api-key'),
+        )
+        .mockResolvedValueOnce('desde openai');
+
+      await expect(service.chat('hola')).resolves.toBe('desde openai');
+      expect(
+        mockProvider.chat.mock.calls.map(([r]) => [r.provider, r.model]),
+      ).toEqual([
+        ['deepseek', 'deepseek-chat'],
+        ['claude', 'claude-haiku-4-5'],
+        ['openai', 'gpt-4o-mini'],
+      ]);
+    });
+
+    it('auto: un error que no es de la cuenta no cambia de proveedor', async () => {
+      const service = await makeService({
+        DEEPSEEK_API_KEY: 'dk',
+        CLAUDE_API_KEY: 'ck',
+      });
+      mockProvider.chat.mockRejectedValueOnce(
+        new Error('DeepSeek API error: 400 bad request'),
+      );
+      await expect(service.chat('hola')).rejects.toThrow('400 bad request');
+      expect(mockProvider.chat).toHaveBeenCalledTimes(1);
+    });
+
+    it('proveedor explícito: no pasa a otro aunque falle por la cuenta', async () => {
+      const service = await makeService({
+        DEEPSEEK_API_KEY: 'dk',
+        CLAUDE_API_KEY: 'ck',
+      });
+      mockProvider.chat.mockRejectedValueOnce(
+        new Error('Claude API error: 401 invalid x-api-key'),
+      );
+      await expect(service.chat('x', { provider: 'claude' })).rejects.toThrow(
+        '401',
+      );
+      expect(mockProvider.chat).toHaveBeenCalledTimes(1);
+    });
+
     it('throws when no key is configured at all', async () => {
       const service = await makeService();
       await expect(service.chat('x')).rejects.toThrow(

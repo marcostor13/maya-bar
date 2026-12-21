@@ -79,6 +79,18 @@ const ERROR_LABEL: Record<string, string> = {
   gemini: 'Gemini',
 };
 
+/** Modelo fijo de `chat()` (generadores y puntaje) por proveedor. */
+const CHAT_MODEL = {
+  deepseek: 'deepseek-chat',
+  claude: 'claude-haiku-4-5',
+  openai: 'gpt-4o-mini',
+} as const;
+const CHAT_KEY_ENV = {
+  deepseek: 'DEEPSEEK_API_KEY',
+  claude: 'CLAUDE_API_KEY',
+  openai: 'OPENAI_API_KEY',
+} as const;
+
 /** Orden del proveedor "auto" (el mismo de `resolveProvider`). */
 const AUTO_ORDER = ['deepseek', 'claude', 'openai', 'gemini'] as const;
 
@@ -236,60 +248,58 @@ export class AiService {
         (r) => this.chatProvider.chat(r),
       );
 
-    if (provider === 'deepseek' || (provider === 'auto' && this.deepseekKey)) {
-      if (!this.deepseekKey)
-        throw new BadRequestException('DEEPSEEK_API_KEY no configurada');
-      return this.metered(
+    const keys = {
+      deepseek: this.deepseekKey,
+      claude: this.claudeKey,
+      openai: this.openaiKey,
+    };
+    const run = (p: keyof typeof keys) =>
+      this.metered(
         {
-          provider: 'deepseek',
-          apiKey: this.deepseekKey,
-          model: 'deepseek-chat',
+          provider: p,
+          apiKey: keys[p],
+          model: CHAT_MODEL[p],
           maxTokens,
           messages,
-          errorLabel: 'DeepSeek',
+          errorLabel: ERROR_LABEL[p],
         },
         options.meter,
         'credits',
         (r) => this.chatProvider.chat(r),
       );
+
+    if (provider !== 'auto') {
+      if (provider === 'gemini')
+        throw new BadRequestException('Proveedor no soportado: gemini');
+      if (!keys[provider])
+        throw new BadRequestException(
+          `${CHAT_KEY_ENV[provider]} no configurada`,
+        );
+      return run(provider);
     }
-    if (provider === 'claude' || (provider === 'auto' && this.claudeKey)) {
-      if (!this.claudeKey)
-        throw new BadRequestException('CLAUDE_API_KEY no configurada');
-      return this.metered(
-        {
-          provider: 'claude',
-          apiKey: this.claudeKey,
-          model: 'claude-haiku-4-5',
-          maxTokens,
-          messages,
-          errorLabel: 'Claude',
-        },
-        options.meter,
-        'credits',
-        (r) => this.chatProvider.chat(r),
-      );
-    }
-    if (provider === 'openai' || (provider === 'auto' && this.openaiKey)) {
-      if (!this.openaiKey)
-        throw new BadRequestException('OPENAI_API_KEY no configurada');
-      return this.metered(
-        {
-          provider: 'openai',
-          apiKey: this.openaiKey,
-          model: 'gpt-4o-mini',
-          maxTokens,
-          messages,
-          errorLabel: 'OpenAI',
-        },
-        options.meter,
-        'credits',
-        (r) => this.chatProvider.chat(r),
-      );
-    }
-    throw new BadRequestException(
-      'No hay API key de IA configurada (DEEPSEEK_API_KEY, CLAUDE_API_KEY o OPENAI_API_KEY)',
+
+    // "auto": mismo orden de siempre, pero si un proveedor falla por la cuenta
+    // (key inválida, sin saldo, cuota) pasa al siguiente, como chatAuto.
+    const order = (['deepseek', 'claude', 'openai'] as const).filter(
+      (p) => keys[p],
     );
+    if (!order.length)
+      throw new BadRequestException(
+        'No hay API key de IA configurada (DEEPSEEK_API_KEY, CLAUDE_API_KEY o OPENAI_API_KEY)',
+      );
+    let lastErr: unknown;
+    for (const p of order) {
+      try {
+        return await run(p);
+      } catch (err) {
+        if (!isAccountError(err)) throw err;
+        lastErr = err;
+        this.logger.warn(
+          `IA "auto": ${p} no disponible (${errText(err).slice(0, 160)}); se prueba el siguiente proveedor`,
+        );
+      }
+    }
+    throw lastErr;
   }
 
   /** Resuelve qué proveedor usar según las keys disponibles. */
