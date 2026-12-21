@@ -48,7 +48,30 @@ export function analyzePage(
     issues.push({ url, code: 'canonical', detail: `Canonical a ${href}` });
   if (!/<script[^>]+application\/ld\+json/i.test(html))
     issues.push({ url, code: 'jsonld', detail: 'Sin JSON-LD' });
+  // Una página que se entrega sin pintar en el servidor trae metadatos
+  // genéricos y el cuerpo vacío: Google quizá la renderice, las IA no.
+  const body = html.slice(head.length);
+  if (!/<h1[\s>]/i.test(body))
+    issues.push({ url, code: 'h1', detail: 'Sin <h1> en el HTML servido' });
+  const words = visibleWords(body);
+  if (words < MIN_WORDS)
+    issues.push({
+      url,
+      code: 'thin',
+      detail: `Solo ${words} palabras en el HTML servido: ¿se pintó en el servidor?`,
+    });
   return issues;
+}
+
+/** Menos que esto en el HTML servido es una página vacía o casi. */
+export const MIN_WORDS = 150;
+
+function visibleWords(html: string): number {
+  const text = html
+    .replace(/<(script|style|noscript)\b[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .trim();
+  return text ? text.split(/\s+/).length : 0;
 }
 
 /** Rastreadores de IA que no deben quedar bloqueados en robots.txt. */
@@ -145,6 +168,23 @@ export function latestGeo(runs: Pick<SeoRun, 'geo'>[]): Map<string, GeoAnswer> {
  * nueva a la más antigua; para el GEO se compara con la última vez que se hizo
  * la misma pregunta al mismo proveedor.
  */
+/**
+ * Proveedores del panel GEO que no dieron ni una respuesta válida (clave
+ * rechazada, modelo retirado…). Sin esto la corrida quedaba «sin fallas» y el
+ * panel pasaba días ciego sin avisar.
+ */
+export function geoFailure(geo: GeoAnswer[]): string | undefined {
+  const byProvider = new Map<string, GeoAnswer[]>();
+  for (const a of geo)
+    byProvider.set(a.provider, [...(byProvider.get(a.provider) ?? []), a]);
+  const down = [...byProvider]
+    .filter(([, list]) => list.every((a) => a.error))
+    .map(([provider, list]) => `${provider}: ${list[0].error!.slice(0, 160)}`);
+  return down.length
+    ? `sin respuestas válidas de ${down.join(' | ')}`
+    : undefined;
+}
+
 export function diffAlerts(
   cur: Pick<SeoRun, 'technical' | 'geo' | 'gsc' | 'failures'>,
   previous: Pick<SeoRun, 'technical' | 'geo' | 'gsc'>[],

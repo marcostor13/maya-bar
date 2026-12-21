@@ -15,8 +15,9 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'terminos', renderMode: RenderMode.Prerender },
   { path: 'eliminacion-datos', renderMode: RenderMode.Prerender },
   // Contenido indexable (HU79): buscadores e IA lo leen sin JavaScript.
-  { path: 'recursos', renderMode: RenderMode.Prerender },
-  { path: 'blog', renderMode: RenderMode.Prerender },
+  // Índices: se pintan al pedirlos para incluir las guías publicadas desde el panel.
+  { path: 'recursos', renderMode: RenderMode.Server },
+  { path: 'blog', renderMode: RenderMode.Server },
   { path: 'herramientas/calculadora-costo-whatsapp', renderMode: RenderMode.Prerender },
   ...CONTENT_SLUGS.map((path) => ({ path, renderMode: RenderMode.Prerender as const })),
   // Guías publicadas desde el panel SEO (HU104): se pintan en el servidor al pedirlas.

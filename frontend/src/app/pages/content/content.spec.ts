@@ -239,6 +239,28 @@ describe('Páginas de contenido (HU79–HU83)', () => {
       expect(el.querySelector('a[href="/blog"]')).toBeTruthy();
     });
 
+    it('/blog y /recursos enlazan las guías publicadas desde el panel, sin repetir', async () => {
+      const panel = {
+        ...CONTENT_PAGES.find((p) => p.kind === 'guia')!,
+        slug: 'guias/guia-del-panel',
+        h1: 'Guía del panel',
+        published: '2999-01-01',
+      };
+      const dup = CONTENT_PAGES.find((p) => p.kind === 'guia')!;
+      const route = { provide: ActivatedRoute, useValue: { snapshot: { data: { guides: [panel, dup] } } } };
+      await TestBed.configureTestingModule({ imports: [BlogComponent], providers: [provideRouter([]), route] }).compileComponents();
+      const f = TestBed.createComponent(BlogComponent);
+      f.detectChanges();
+      const el = f.nativeElement as HTMLElement;
+      expect(el.querySelectorAll('article.post').length).toBe(blogPosts(CONTENT_PAGES).length + 1);
+      expect(el.querySelector('article.post h2')?.textContent).toContain('Guía del panel');
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({ imports: [ResourcesComponent], providers: [provideRouter([]), route] }).compileComponents();
+      const r = TestBed.createComponent(ResourcesComponent);
+      r.detectChanges();
+      expect((r.nativeElement as HTMLElement).querySelector('a[href="/guias/guia-del-panel"]')).toBeTruthy();
+    });
+
     it('C5/C6: la guía enlaza a la demo y su JSON-LD trae datePublished', async () => {
       await TestBed.configureTestingModule({
         imports: [ContentPageComponent],

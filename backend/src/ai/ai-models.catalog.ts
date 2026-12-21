@@ -45,14 +45,15 @@ export const AI_MODEL_CATALOG: Record<AiProviderId, AiModelOption[]> = {
   ],
   openai: [
     {
-      id: 'gpt-5-mini',
-      label: 'GPT-5 mini',
+      id: 'gpt-5.4-mini',
+      label: 'GPT-5.4 mini',
       note: 'Rápido y barato dentro de la familia GPT-5. Buen punto de partida para chat.',
       recommended: true,
     },
     {
-      id: 'gpt-5',
-      label: 'GPT-5',
+      // OpenAI retiró `gpt-5` y `gpt-5-mini` (404 «has been deprecated», dic-2026).
+      id: 'gpt-5.5',
+      label: 'GPT-5.5',
       note: 'Mejor razonamiento, bastante más caro y lento por mensaje.',
     },
     {

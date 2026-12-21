@@ -1,10 +1,11 @@
 import { Component, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { LucideAngularModule, ArrowRight, Rss } from 'lucide-angular';
 import { SeoService } from '../../shared/seo';
 import { environment } from '../../../environments/environment';
 import { CONTENT_PAGES } from './content.data';
-import { blogPosts, publishedOf } from './content.model';
+import { blogPosts, publishedOf, type ContentPage } from './content.model';
+import { withPublished } from './guide.resolver';
 import { ContentShellComponent } from './content-shell';
 import { longDate } from './content-page';
 
@@ -57,7 +58,9 @@ import { longDate } from './content-page';
   ],
 })
 export class BlogComponent {
-  readonly posts = blogPosts(CONTENT_PAGES);
+  readonly posts = blogPosts(
+    withPublished(CONTENT_PAGES, inject(ActivatedRoute).snapshot.data['guides'] as ContentPage[] | undefined),
+  );
   readonly published = publishedOf;
   readonly date = longDate;
   readonly ArrowRight = ArrowRight;

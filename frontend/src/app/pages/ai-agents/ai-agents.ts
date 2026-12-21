@@ -717,7 +717,7 @@ function blankAgent(): Agent {
                   </select>
                   @if (customModel()) {
                     <input class="input" style="margin-top: 10px;" [(ngModel)]="form.aiModel"
-                           placeholder="Id exacto del modelo, ej. gpt-5-mini" />
+                           placeholder="Id exacto del modelo, ej. gpt-5.4-mini" />
                   }
                   @if (selectedModelNote(); as note) {
                     <p class="field-hint">{{ note }}</p>

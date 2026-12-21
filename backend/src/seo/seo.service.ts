@@ -16,6 +16,7 @@ import {
   analyzeAnswer,
   analyzePage,
   diffAlerts,
+  geoFailure,
   parseSitemap,
   pickQuestions,
   robotsBlocksAi,
@@ -296,6 +297,11 @@ export class SeoService {
         )
       : undefined;
     const geo = (await part('geo', () => this.geoPanel(cfg))) ?? [];
+    const geoDown = geoFailure(geo);
+    if (geoDown && !failures.geo) {
+      failures.geo = geoDown;
+      this.logger.warn(`[seo] geo: ${geoDown}`);
+    }
     const gsc = await part('gsc', () => this.gscSummary(cfg));
 
     const cur = { technical, geo, gsc, failures };

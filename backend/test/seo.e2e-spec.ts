@@ -15,7 +15,7 @@ const SITE = 'https://site.test';
 const ok = (body: string, type = 'text/html') =>
   new Response(body, { status: 200, headers: { 'content-type': type } });
 const html = (url: string, extra = '') =>
-  `<html><head><title>T</title><meta name="description" content="D"><link rel="canonical" href="${url}">${extra}<script type="application/ld+json">{}</script></head></html>`;
+  `<html><head><title>T</title><meta name="description" content="D"><link rel="canonical" href="${url}">${extra}<script type="application/ld+json">{}</script></head><body><h1>T</h1><p>${'palabra '.repeat(200)}</p></body></html>`;
 
 /** HU103: monitoreo diario de SEO y GEO, con la red simulada. */
 describe('Monitoreo SEO/GEO (HU103, e2e)', () => {

@@ -1,5 +1,5 @@
 import { CONTENT_SLUGS } from './pages/content/content.slugs';
-import { guideResolver } from './pages/content/guide.resolver';
+import { guideResolver, publishedGuidesResolver } from './pages/content/guide.resolver';
 import { deletionStatusResolver, tenantLegalResolver } from './pages/legal/tenant-legal.resolver';
 import { Routes } from '@angular/router';
 import { inject } from '@angular/core';
@@ -135,10 +135,12 @@ export const routes: Routes = [
   },
   {
     path: 'blog',
+    resolve: { guides: publishedGuidesResolver },
     loadComponent: () => import('./pages/content/blog').then(m => m.BlogComponent),
   },
   {
     path: 'recursos',
+    resolve: { guides: publishedGuidesResolver },
     loadComponent: () => import('./pages/content/resources').then(m => m.ResourcesComponent),
   },
   ...CONTENT_SLUGS.map((slug) => ({

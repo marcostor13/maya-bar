@@ -2,6 +2,7 @@ import {
   analyzeAnswer,
   analyzePage,
   diffAlerts,
+  geoFailure,
   parseSitemap,
   pickQuestions,
   robotsBlocksAi,
@@ -9,8 +10,9 @@ import {
 import { GEO_QUESTIONS } from './geo-questions';
 import type { GeoAnswer } from './seo.schemas';
 
+const BODY = `<h1>T</h1><p>${'palabra '.repeat(200)}</p>`;
 const page = (url: string, extra = '') =>
-  `<html><head><title>T</title><meta name="description" content="D"><link rel="canonical" href="${url}">${extra}<script type="application/ld+json">{}</script></head><body></body></html>`;
+  `<html><head><title>T</title><meta name="description" content="D"><link rel="canonical" href="${url}">${extra}<script type="application/ld+json">{}</script></head><body>${BODY}</body></html>`;
 
 const answer = (p: Partial<GeoAnswer>): GeoAnswer => ({
   questionId: 'q01',
@@ -55,7 +57,39 @@ describe('seo-analysis (HU103)', () => {
     ]);
     expect(
       analyzePage(url, 200, '<html><head></head></html>').map((i) => i.code),
-    ).toEqual(['title', 'description', 'canonical', 'jsonld']);
+    ).toEqual(['title', 'description', 'canonical', 'jsonld', 'h1', 'thin']);
+  });
+
+  it('detecta la página entregada sin pintar en el servidor (sin H1 y casi sin texto)', () => {
+    const url = 'https://a.site/guias/x';
+    const shell = page(url).replace(
+      BODY,
+      '<app-root></app-root><script>var a=1</script>',
+    );
+    expect(analyzePage(url, 200, shell).map((i) => i.code)).toEqual([
+      'h1',
+      'thin',
+    ]);
+    const short = page(url).replace(BODY, '<h1>T</h1><p>hola</p>');
+    expect(analyzePage(url, 200, short).map((i) => i.code)).toEqual(['thin']);
+  });
+
+  it('GEO: un proveedor sin ninguna respuesta válida es una falla; uno con alguna, no', () => {
+    expect(geoFailure([])).toBeUndefined();
+    const geo = [
+      answer({ provider: 'claude', error: '401 invalid x-api-key' }),
+      answer({
+        questionId: 'q02',
+        provider: 'claude',
+        error: '401 invalid x-api-key',
+      }),
+      answer({ provider: 'openai', error: '429' }),
+      answer({ questionId: 'q02', provider: 'openai' }),
+    ];
+    expect(geoFailure(geo)).toBe(
+      'sin respuestas válidas de claude: 401 invalid x-api-key',
+    );
+    expect(geoFailure(geo.slice(2))).toBeUndefined();
   });
 
   it('robots.txt: detecta bots de IA bloqueados por su grupo o por el comodín', () => {

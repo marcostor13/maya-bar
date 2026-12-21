@@ -1,10 +1,12 @@
 import { Component, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { SeoService } from '../../shared/seo';
 import { environment } from '../../../environments/environment';
 import { CONTENT_PAGES } from './content.data';
 import { ContentKind, KIND_LABEL } from './content.model';
 import { ContentShellComponent } from './content-shell';
+import { withPublished } from './guide.resolver';
+import type { ContentPage } from './content.model';
 
 /** Índice de páginas de contenido (`/recursos`, HU79). */
 @Component({
@@ -59,8 +61,12 @@ import { ContentShellComponent } from './content-shell';
   ],
 })
 export class ResourcesComponent {
+  private readonly pages = withPublished(
+    CONTENT_PAGES,
+    inject(ActivatedRoute).snapshot.data['guides'] as ContentPage[] | undefined,
+  );
   readonly groups = (Object.keys(KIND_LABEL) as ContentKind[])
-    .map((kind) => ({ kind, label: KIND_LABEL[kind], pages: CONTENT_PAGES.filter((p) => p.kind === kind) }))
+    .map((kind) => ({ kind, label: KIND_LABEL[kind], pages: this.pages.filter((p) => p.kind === kind) }))
     .filter((g) => g.pages.length);
 
   constructor() {

@@ -104,7 +104,7 @@ export class GeoClient {
       maxRetries: 1,
     });
     const model =
-      this.config.get<string>('SEO_GEO_OPENAI_MODEL') || 'gpt-5-mini';
+      this.config.get<string>('SEO_GEO_OPENAI_MODEL') || 'gpt-5.4-mini';
     const res = await client.responses.create({
       model,
       input: question,

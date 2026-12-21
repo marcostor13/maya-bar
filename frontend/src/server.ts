@@ -260,7 +260,7 @@ app.get('/llms-full.txt', (_req, res, next) => {
 
 // Páginas prerenderizadas (`app.routes.server.ts`): `express.static` con
 // `index: false` no abre `privacidad/index.html`, así que se sirven a mano.
-const PRERENDERED = ['/privacidad', '/terminos', '/eliminacion-datos', '/recursos', '/blog', '/herramientas/calculadora-costo-whatsapp', ...CONTENT_SLUGS.map((s) => `/${s}`)];
+const PRERENDERED = ['/privacidad', '/terminos', '/eliminacion-datos', '/herramientas/calculadora-costo-whatsapp', ...CONTENT_SLUGS.map((s) => `/${s}`)];
 app.get(PRERENDERED, (req, res, next) => {
   res.setHeader('Cache-Control', 'no-cache, max-age=0, must-revalidate');
   res.sendFile(join(req.path.slice(1), 'index.html'), { root: browserDistFolder }, (err) =>
@@ -293,12 +293,37 @@ app.use((req, res, next) => {
         next();
       })
       .catch(next);
+  // Índices de contenido pintados en el servidor (incluyen las guías del panel).
+  if (req.path === '/recursos' || req.path === '/blog') {
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return next();
+  }
   // El resto de rutas es la app con sesión: no se indexa.
   res.setHeader('X-Robots-Tag', 'noindex');
   next();
 });
 
+/**
+ * Traefik añade `X-Forwarded-Server` (y podría añadir otras `X-Forwarded-*`).
+ * Angular solo acepta las que conoce: ante cualquier otra entrega el
+ * caparazón de cliente sin avisar, y las páginas `RenderMode.Server` (guías del
+ * panel SEO, legales de cada empresa) salían vacías para buscadores e IA.
+ * Se quitan aquí; ninguna se usa para construir la URL.
+ */
+const ANGULAR_PROXY_HEADERS = new Set([
+  'x-forwarded-for',
+  'x-forwarded-host',
+  'x-forwarded-port',
+  'x-forwarded-proto',
+  'x-forwarded-prefix',
+]);
+function dropUnknownProxyHeaders(headers: Record<string, unknown>): void {
+  for (const key of Object.keys(headers))
+    if (key.startsWith('x-forwarded-') && !ANGULAR_PROXY_HEADERS.has(key)) delete headers[key];
+}
+
 app.use((req, res, next) => {
+  dropUnknownProxyHeaders(req.headers);
   angularApp
     .handle(req)
     .then((response) =>
