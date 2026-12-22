@@ -86,7 +86,7 @@ describe('AiService', () => {
       expect(mockProvider.chat).not.toHaveBeenCalled();
     });
 
-    it('auto: si DeepSeek falla por la cuenta, pasa a Claude y luego a OpenAI', async () => {
+    it('auto: Claude primero; si falla por la cuenta pasa a DeepSeek y luego a OpenAI', async () => {
       const service = await makeService({
         DEEPSEEK_API_KEY: 'dk',
         CLAUDE_API_KEY: 'ck',
@@ -94,10 +94,10 @@ describe('AiService', () => {
       });
       mockProvider.chat
         .mockRejectedValueOnce(
-          new Error('DeepSeek API error: 402 Insufficient Balance'),
+          new Error('Claude API error: 401 invalid x-api-key'),
         )
         .mockRejectedValueOnce(
-          new Error('Claude API error: 401 invalid x-api-key'),
+          new Error('DeepSeek API error: 402 Insufficient Balance'),
         )
         .mockResolvedValueOnce('desde openai');
 
@@ -105,8 +105,8 @@ describe('AiService', () => {
       expect(
         mockProvider.chat.mock.calls.map(([r]) => [r.provider, r.model]),
       ).toEqual([
-        ['deepseek', 'deepseek-chat'],
         ['claude', 'claude-haiku-4-5'],
+        ['deepseek', 'deepseek-chat'],
         ['openai', 'gpt-4o-mini'],
       ]);
     });
@@ -117,7 +117,7 @@ describe('AiService', () => {
         CLAUDE_API_KEY: 'ck',
       });
       mockProvider.chat.mockRejectedValueOnce(
-        new Error('DeepSeek API error: 400 bad request'),
+        new Error('Claude API error: 400 bad request'),
       );
       await expect(service.chat('hola')).rejects.toThrow('400 bad request');
       expect(mockProvider.chat).toHaveBeenCalledTimes(1);
@@ -224,31 +224,29 @@ describe('AiService', () => {
       );
     });
 
-    it('auto: si DeepSeek no tiene saldo, responde con Claude', async () => {
+    it('auto: Claude va primero y, si su key es inválida, responde DeepSeek', async () => {
       mockProvider.chat
         .mockRejectedValueOnce(
-          new BadRequestException(
-            'deepseek API error: {"error":{"message":"Insufficient Balance"}}',
-          ),
+          new BadRequestException('claude API error: 401 invalid x-api-key'),
         )
-        .mockResolvedValueOnce('desde claude');
+        .mockResolvedValueOnce('desde deepseek');
       const service = await makeService({
         DEEPSEEK_API_KEY: 'dk',
         CLAUDE_API_KEY: 'ck',
       });
 
       await expect(service.chatMessages(messages)).resolves.toBe(
-        'desde claude',
+        'desde deepseek',
       );
       expect(mockProvider.chat.mock.calls.map((c) => c[0].provider)).toEqual([
-        'deepseek',
         'claude',
+        'deepseek',
       ]);
     });
 
     it('auto: un error que no es de la cuenta no cambia de proveedor', async () => {
       mockProvider.chat.mockRejectedValueOnce(
-        new BadRequestException('deepseek API error: context too long'),
+        new BadRequestException('claude API error: context too long'),
       );
       const service = await makeService({
         DEEPSEEK_API_KEY: 'dk',

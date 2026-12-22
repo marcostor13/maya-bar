@@ -92,7 +92,8 @@ const CHAT_KEY_ENV = {
 } as const;
 
 /** Orden del proveedor "auto" (el mismo de `resolveProvider`). */
-const AUTO_ORDER = ['deepseek', 'claude', 'openai', 'gemini'] as const;
+// Claude primero (decisión dic-2026: "todo con Claude"); el resto, de respaldo.
+const AUTO_ORDER = ['claude', 'deepseek', 'openai', 'gemini'] as const;
 
 const errText = (err: unknown) =>
   err instanceof Error ? err.message : String(err);
@@ -278,9 +279,9 @@ export class AiService {
       return run(provider);
     }
 
-    // "auto": mismo orden de siempre, pero si un proveedor falla por la cuenta
+    // "auto": Claude primero, pero si un proveedor falla por la cuenta
     // (key inválida, sin saldo, cuota) pasa al siguiente, como chatAuto.
-    const order = (['deepseek', 'claude', 'openai'] as const).filter(
+    const order = (['claude', 'deepseek', 'openai'] as const).filter(
       (p) => keys[p],
     );
     if (!order.length)
@@ -307,10 +308,10 @@ export class AiService {
     provider: AiProvider,
     keys: Required<AiApiKeys>,
   ): 'deepseek' | 'claude' | 'openai' | 'gemini' {
-    if (provider === 'deepseek' || (provider === 'auto' && keys.deepseek))
-      return 'deepseek';
     if (provider === 'claude' || (provider === 'auto' && keys.claude))
       return 'claude';
+    if (provider === 'deepseek' || (provider === 'auto' && keys.deepseek))
+      return 'deepseek';
     if (provider === 'openai' || (provider === 'auto' && keys.openai))
       return 'openai';
     if (provider === 'gemini' || (provider === 'auto' && keys.gemini))
