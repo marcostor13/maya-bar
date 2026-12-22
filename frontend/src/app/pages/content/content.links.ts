@@ -25,6 +25,8 @@ export const SOLUTION_LINKS = [
   { slug: 'comparar/wati', label: 'Maya CRM vs Wati' },
   { slug: 'comparar/respondio', label: 'Maya CRM vs Respond.io' },
   { slug: 'guias/alternativas-kommo', label: 'Alternativas a Kommo' },
+  { slug: 'guias/alternativas-leadsales', label: 'Alternativas a Leadsales' },
+  { slug: 'guias/alternativas-wati', label: 'Alternativas a Wati' },
   { slug: 'guias/costo-mensajes-whatsapp-peru', label: 'Costo de WhatsApp en Perú' },
   { slug: 'guias/whatsapp-business-a-api-oficial', label: 'De WhatsApp Business a la API' },
 ] as const;

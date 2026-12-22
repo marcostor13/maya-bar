@@ -4,7 +4,7 @@
  * `content.spec.ts` comprueba que coincidan con `blogPosts(CONTENT_PAGES)`.
  */
 export const LATEST_GUIDES = [
+  { slug: 'guias/alternativas-leadsales', title: 'Mejores alternativas a Leadsales en 2026' },
+  { slug: 'guias/alternativas-wati', title: 'Alternativas a Wati para pymes de Latinoamérica' },
   { slug: 'guias/recuperar-clientes-whatsapp', title: 'Cómo recuperar clientes antiguos por WhatsApp' },
-  { slug: 'guias/alternativas-kommo', title: 'Alternativas a Kommo: qué CRM usar si vendes por WhatsApp' },
-  { slug: 'guias/mejores-crm-whatsapp-peru', title: 'Los mejores CRM con WhatsApp para pymes en Perú en 2026' },
 ] as const;

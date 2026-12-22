@@ -35,4 +35,6 @@ export const CONTENT_SLUGS = [
   'guias/glosario-whatsapp-business',
   'guias/alternativas-kommo',
   'guias/recuperar-clientes-whatsapp',
+  'guias/alternativas-leadsales',
+  'guias/alternativas-wati',
 ] as const;

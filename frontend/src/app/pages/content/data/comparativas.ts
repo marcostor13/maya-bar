@@ -17,17 +17,17 @@ const NOTE = 'Datos de la competencia tomados de sus páginas oficiales el 25 de
 
 /** Precios de lista de la competencia revisados en `REVIEWED` (USD al mes). */
 const HUBSPOT_SEAT = 20;
-const KOMMO = { base: 25, advanced: 35, pro: 45 };
-const LEADSALES = { basico: { usd: 97, users: 3 }, profesional: { usd: 133, users: 4 }, ai: 87 };
-const WATI = { growth: { usd: 59, users: 3, active: 500 }, pro: { usd: 119, users: 5, active: 1000 } };
+export const KOMMO = { base: 25, advanced: 35, pro: 45 };
+export const LEADSALES = { basico: { usd: 97, users: 3 }, profesional: { usd: 133, users: 4 }, ai: 87 };
+export const WATI = { growth: { usd: 59, users: 3, active: 500 }, pro: { usd: 119, users: 5, active: 1000 } };
 /**
  * Respond.io, pago mensual (respond.io/pricing, revisado el 6-dic-2026). Con
  * pago anual: US$ 79, 159 y 279. Growth y Advanced incluyen 1.000 contactos
  * activos al mes; el excedente se cobra por bloques de 100.
  */
 const RESPONDIO_REVIEWED = '2026-12-06';
-const RESPONDIO_NOTE = 'Datos de Respond.io tomados de su página oficial de precios el 6 de diciembre de 2026 (pago mensual). Los precios pueden cambiar; confirma en su web antes de decidir.';
-const RESPONDIO = {
+export const RESPONDIO_NOTE = 'Datos de Respond.io tomados de su página oficial de precios el 6 de diciembre de 2026 (pago mensual). Los precios pueden cambiar; confirma en su web antes de decidir.';
+export const RESPONDIO = {
   starter: { usd: 99, annual: 79, users: 5, extraUser: 15 },
   growth: { usd: 199, annual: 159, users: 10, extraUser: 25, mac: 1000, mac100: 12 },
   advanced: { usd: 349, annual: 279, users: 10, extraUser: 30, mac: 1000, mac100: 15 },
@@ -50,7 +50,7 @@ const THOUSAND_MARKETING = fmtUsd(1000 * WA_PERU.marketing);
 const META_PRICING = { label: 'Meta: precios de WhatsApp Business Platform', url: WA_PERU.source };
 
 /** Funciones de Maya que se repiten en las comparativas (todas existen en el producto). */
-const MAYA_EXTRAS = [
+export const MAYA_EXTRAS = [
   'Bandeja unificada de WhatsApp, Instagram, Messenger y correo (Gmail, Outlook o IMAP), con la ficha del contacto al lado.',
   'Agentes de IA que responden con tus documentos PDF; eliges el modelo entre Claude, OpenAI, Gemini o DeepSeek.',
   'Embudo de leads con etapas, tareas de seguimiento con fecha y aviso cuando vencen.',
