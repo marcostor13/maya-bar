@@ -72,6 +72,19 @@ export class SeoController {
     return this.seo.runManual();
   }
 
+  /** Search Console no acepta cuentas de servicio como usuarias: se verifican por DNS. */
+  @Post('gsc/verification-token')
+  gscToken(@Request() req: AuthReq) {
+    this.only(req);
+    return this.seo.gscVerificationToken();
+  }
+
+  @Post('gsc/verify')
+  gscVerify(@Request() req: AuthReq) {
+    this.only(req);
+    return this.seo.gscVerify();
+  }
+
   @Get('config')
   config(@Request() req: AuthReq) {
     this.only(req);

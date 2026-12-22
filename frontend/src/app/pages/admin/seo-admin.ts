@@ -2,7 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { LucideAngularModule, Play, Save, TrendingUp } from 'lucide-angular';
+import { Copy, KeyRound, LucideAngularModule, Play, Save, ShieldCheck, TrendingUp } from 'lucide-angular';
 import { ToastService } from '../../shared/toast';
 import { ConfirmService } from '../../shared/confirm';
 import { environment } from '../../../environments/environment';
@@ -261,11 +261,36 @@ export const isGsc = (g: SeoRun['gsc']): g is GscSummary => !!g && 'impressions'
                 <ol>
                   <li>En console.cloud.google.com crea un proyecto (o usa uno) y activa la API «Google Search Console API».</li>
                   <li>En IAM y administración → Cuentas de servicio, crea una cuenta (sin roles) y en «Claves» agrega una clave JSON.</li>
-                  <li>En Search Console → Configuración → Usuarios y permisos, agrega el correo de la cuenta de servicio con permiso «Restringido».</li>
+                  <li>Activa también la API «Site Verification API» en el mismo proyecto.</li>
                   <li>Pega aquí el contenido del archivo JSON y guarda.</li>
+                  <li>Search Console no deja agregar cuentas de servicio como usuarias («correo no encontrado»): usa «Verificar con DNS» de abajo.</li>
                 </ol>
               </details>
               @if (c.gscConfigured) {
+                <div class="verify card" data-test="gsc-verify">
+                  <strong>Dar acceso a la cuenta de servicio (verificación por DNS)</strong>
+                  <p class="hint">
+                    La cuenta de servicio se vuelve propietaria del dominio con un registro TXT, igual que te verificaste tú.
+                    1) Pide el código. 2) Agrégalo como registro TXT en el DNS del dominio. 3) Pulsa «Verificar».
+                  </p>
+                  @if (txt(); as t) {
+                    <div class="txt">
+                      <span>Tipo <b>{{ t.type }}</b> · Nombre <b>{{ t.host }}</b> ({{ t.domain }}) · Valor:</span>
+                      <code class="mono" data-test="gsc-txt">{{ t.value }}</code>
+                      <button type="button" class="btn btn-ghost btn-sm" (click)="copyTxt(t.value)">
+                        <lucide-icon [img]="Copy" [size]="14" /> Copiar
+                      </button>
+                    </div>
+                  }
+                  <div class="row">
+                    <button type="button" class="btn btn-secondary btn-sm" (click)="requestTxt()" [disabled]="verifying()" data-test="gsc-token">
+                      <lucide-icon [img]="KeyRound" [size]="14" /> {{ txt() ? 'Pedir el código otra vez' : 'Pedir código TXT' }}
+                    </button>
+                    <button type="button" class="btn btn-primary btn-sm" (click)="verifyGsc()" [disabled]="verifying() || !txt()" data-test="gsc-check">
+                      <lucide-icon [img]="ShieldCheck" [size]="14" /> {{ verifying() ? 'Verificando…' : 'Verificar' }}
+                    </button>
+                  </div>
+                </div>
                 <button type="button" class="btn btn-ghost btn-sm" (click)="disconnectGsc()" data-test="gsc-off">Desconectar Search Console</button>
               }
             </div>
@@ -313,6 +338,10 @@ export const isGsc = (g: SeoRun['gsc']): g is GscSummary => !!g && 'impressions'
     .mono { font-family: ui-monospace, monospace; font-size: 12px; }
     .steps { font-size: 13px; color: var(--color-text-muted); }
     .steps ol { padding-left: 20px; display: grid; gap: 4px; }
+    .verify { padding: 20px 24px; display: grid; gap: 10px; }
+    .verify .txt { display: grid; gap: 6px; font-size: 13px; }
+    .verify code { word-break: break-all; background: var(--color-surface-muted, var(--color-bg)); padding: 8px 12px; border-radius: var(--radius-md, 12px); }
+    .verify .row { display: flex; gap: 8px; flex-wrap: wrap; }
     @media (max-width: 640px) { .page { padding: 20px 16px; } .page-header { flex-direction: column; } }
   `],
 })
@@ -325,6 +354,11 @@ export class AdminSeoComponent implements OnInit {
   readonly Play = Play;
   readonly Save = Save;
   readonly TrendingUp = TrendingUp;
+  readonly Copy = Copy;
+  readonly KeyRound = KeyRound;
+  readonly ShieldCheck = ShieldCheck;
+  verifying = signal(false);
+  txt = signal<{ domain: string; type: string; host: string; value: string } | null>(null);
   readonly tabs = [
     { id: 'resumen', label: 'Resumen' },
     { id: 'borradores', label: 'Guías en borrador' },
@@ -434,6 +468,34 @@ export class AdminSeoComponent implements OnInit {
       },
       error: (err) => { this.saving.set(false); this.toast.error(err.error?.message || 'No se pudo guardar'); },
     });
+  }
+
+  /** Search Console no acepta cuentas de servicio como usuarias: se verifican por DNS. */
+  requestTxt() {
+    this.verifying.set(true);
+    this.http.post<{ domain: string; type: string; host: string; value: string }>(`${this.api}/gsc/verification-token`, {}).subscribe({
+      next: (t) => { this.verifying.set(false); this.txt.set(t); this.toast.success('Código listo: agrégalo como registro TXT'); },
+      error: (err) => { this.verifying.set(false); this.toast.error(err.error?.message || 'No se pudo pedir el código'); },
+    });
+  }
+
+  verifyGsc() {
+    this.verifying.set(true);
+    this.http.post<{ verified: boolean; domain: string }>(`${this.api}/gsc/verify`, {}).subscribe({
+      next: (r) => {
+        this.verifying.set(false);
+        this.txt.set(null);
+        this.toast.success(`Listo: la cuenta de servicio ya es propietaria de ${r.domain}`);
+      },
+      error: (err) => { this.verifying.set(false); this.toast.error(err.error?.message || 'No se pudo verificar'); },
+    });
+  }
+
+  copyTxt(value: string) {
+    navigator.clipboard?.writeText(value).then(
+      () => this.toast.success('Copiado'),
+      () => this.toast.error('No se pudo copiar'),
+    );
   }
 
   async disconnectGsc() {

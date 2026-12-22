@@ -99,6 +99,32 @@ describe('AdminSeoComponent (HU103)', () => {
     expect(c.cfg()?.gscConfigured).toBe(true);
     expect(toast.success).toHaveBeenCalledWith('Configuración guardada');
   });
+
+  it('verificación por DNS: pide el TXT, lo muestra y verifica; los errores van al toast', async () => {
+    const { f, c, el } = await render();
+    c.cfg.set({ ...CFG, gscConfigured: true });
+    c.tab.set('config');
+    f.detectChanges();
+    expect((q(el, 'gsc-check') as HTMLButtonElement).disabled).toBe(true);
+
+    (q(el, 'gsc-token') as HTMLButtonElement).click();
+    http
+      .expectOne({ method: 'POST', url: `${API}/gsc/verification-token` })
+      .flush({ domain: 'mayacrm.site', type: 'TXT', host: '@', value: 'google-site-verification=abc' });
+    f.detectChanges();
+    expect(q(el, 'gsc-txt').textContent).toContain('google-site-verification=abc');
+
+    (q(el, 'gsc-check') as HTMLButtonElement).click();
+    http
+      .expectOne({ method: 'POST', url: `${API}/gsc/verify` })
+      .flush({ message: 'Google no encontró el registro TXT' }, { status: 400, statusText: 'Bad Request' });
+    expect(toast.error).toHaveBeenCalledWith('Google no encontró el registro TXT');
+
+    c.verifyGsc();
+    http.expectOne(`${API}/gsc/verify`).flush({ verified: true, domain: 'mayacrm.site' });
+    expect(toast.success).toHaveBeenCalledWith('Listo: la cuenta de servicio ya es propietaria de mayacrm.site');
+    expect(c.txt()).toBeNull();
+  });
 });
 
 const DRAFT: SeoDraft = {

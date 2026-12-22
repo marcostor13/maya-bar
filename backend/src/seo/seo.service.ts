@@ -23,7 +23,7 @@ import {
 } from './seo-analysis';
 import { GeoClient } from './geo.client';
 import { GEO_QUESTIONS } from './geo-questions';
-import { GscClient, parseServiceAccount } from './gsc.client';
+import { domainOf, GscClient, parseServiceAccount } from './gsc.client';
 import {
   SeoConfig,
   SeoRun,
@@ -464,6 +464,48 @@ export class SeoService {
       .exec();
     const order = (a: GeoAnswer) => `${a.questionId}:${a.provider}`;
     return answers.sort((a, b) => order(a).localeCompare(order(b)));
+  }
+
+  /** Cuenta de servicio guardada y dominio de la propiedad, o 400 claro. */
+  private async verificationTarget() {
+    const cfg = await this.getConfig();
+    if (!cfg.gscCredentials)
+      throw new BadRequestException(
+        'Primero pega el JSON de la cuenta de servicio',
+      );
+    try {
+      return {
+        sa: parseServiceAccount(this.box.decrypt(cfg.gscCredentials)),
+        domain: domainOf(cfg.gscProperty),
+      };
+    } catch (e) {
+      throw new BadRequestException(errMsg(e));
+    }
+  }
+
+  /** Registro TXT que verifica a la cuenta de servicio como propietaria. */
+  async gscVerificationToken() {
+    const { sa, domain } = await this.verificationTarget();
+    try {
+      const token = await this.gsc.verificationToken(sa, domain);
+      return { domain, type: 'TXT', host: '@', value: token };
+    } catch (e) {
+      throw new BadRequestException(errMsg(e));
+    }
+  }
+
+  /** Comprueba el TXT; con éxito el monitor ya puede leer Search Console. */
+  async gscVerify() {
+    const { sa, domain } = await this.verificationTarget();
+    try {
+      await this.gsc.verifyDomain(sa, domain);
+    } catch (e) {
+      throw new BadRequestException(errMsg(e));
+    }
+    this.logger.log(
+      `Search Console: ${sa.client_email} verificada como propietaria de ${domain}`,
+    );
+    return { verified: true, domain, account: sa.client_email };
   }
 
   /** R5: Search Console, si hay cuenta de servicio. */
