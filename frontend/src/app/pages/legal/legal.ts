@@ -99,12 +99,29 @@ export class LegalComponent {
 
   constructor() {
     const d = this.doc();
+    const path = LEGAL_PATHS[this.route.snapshot.data['doc'] as LegalDocKey];
+    const site = environment.siteUrl.replace(/\/$/, '');
+    const title = `${d.title} — Maya CRM`;
+    const description = d.intro.slice(0, 155);
     // Canónica y Open Graph propias (antes heredaban las de la landing).
-    this.seo.apply({
-      title: `${d.title} — Maya CRM`,
-      description: d.intro.slice(0, 155),
-      path: LEGAL_PATHS[this.route.snapshot.data['doc'] as LegalDocKey],
-      siteUrl: environment.siteUrl,
+    this.seo.apply({ title, description, path, siteUrl: environment.siteUrl });
+    // Datos estructurados: el monitor SEO marcaba estas páginas "Sin JSON-LD".
+    this.seo.setJsonLd('webpage', {
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      name: title,
+      description,
+      url: `${site}${path}`,
+      inLanguage: 'es',
+      publisher: { '@type': 'Organization', name: 'Maya CRM', url: site },
+    });
+    this.seo.setJsonLd('breadcrumb', {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Inicio', item: `${site}/` },
+        { '@type': 'ListItem', position: 2, name: d.title, item: `${site}${path}` },
+      ],
     });
   }
 }
