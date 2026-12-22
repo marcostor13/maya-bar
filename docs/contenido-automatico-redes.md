@@ -24,6 +24,17 @@ Mientras una red no esté conectada, sus textos quedan en la pieza del día con 
 - El sábado solo publican el blog e Instagram. El domingo no se publica nada.
 - Las dos cosas se cambian en **Configuración**.
 
+## Conectar (recomendado)
+
+En **Redes**, cada tarjeta tiene **Conectar**: abre el inicio de sesión oficial de la red, autorizas y vuelves al panel con la cuenta conectada. Los tokens se guardan cifrados; nadie los copia.
+
+- **Facebook e Instagram:** un solo «Conectar con Meta» conecta la Página (la que se llame Maya, o la ya elegida) y su Instagram. Usa la app Maya IA del servidor (`FACEBOOK_APP_ID`); hay que registrar `https://api.mayacrm.site/content-oauth/meta/callback` en «URI de redireccionamiento de OAuth válidos» del inicio de sesión con Facebook.
+- **LinkedIn, TikTok y YouTube:** primero «App de …»: pega el id y el secreto de la app de esa red (se guardan cifrados) y registra en su consola la URL de redirección que muestra la tarjeta (`https://api.mayacrm.site/content-oauth/<red>/callback`). Luego «Conectar».
+- LinkedIn: elige «Página de empresa» (necesita Community Management API) o «Mi perfil personal» (Share on LinkedIn, sin revisión).
+- YouTube: en el selector de Google elige el canal **Maya CRM** (`@mayacrm`), no el personal.
+
+Lo de abajo es el camino manual («Avanzado: id y secretos a mano»), por si una red falla.
+
 ## Facebook (Página Maya CRM)
 
 1. En la app de Meta **Maya IA** (`985986576689480`) agrega los permisos `pages_manage_posts` y `pages_read_engagement`.

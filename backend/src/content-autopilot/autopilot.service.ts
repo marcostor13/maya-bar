@@ -161,6 +161,7 @@ export class AutopilotService {
       enabled: c?.enabled ?? ch === 'blog',
       time: c?.time || DEFAULT_TIMES[ch],
       accountId: c?.accountId,
+      accountName: c?.accountName,
       secret: c?.secret,
       tiktokMode: c?.tiktokMode ?? 'inbox',
       privacy: c?.privacy,
@@ -184,6 +185,15 @@ export class AutopilotService {
       maxAiCallsPerDay: cfg.maxAiCallsPerDay,
       cronEnabled: this.cronEnabled(),
       aiConfigured: this.writer.configured(),
+      apps: Object.fromEntries(
+        (['linkedin', 'tiktok', 'youtube'] as const).map((p) => [
+          p,
+          {
+            clientId: cfg.apps?.[p]?.clientId ?? '',
+            configured: !!cfg.apps?.[p]?.clientSecret,
+          },
+        ]),
+      ),
       channels: Object.fromEntries(
         CHANNELS.map((ch) => {
           const { secret, ...rest } = this.channel(cfg, ch);
@@ -232,8 +242,10 @@ export class AutopilotService {
     if (i.privacy !== undefined) next.privacy = i.privacy.trim() || undefined;
     if (i.reel !== undefined) next.reel = i.reel;
     if (i.secret !== undefined) {
-      if (!i.secret.trim()) next.secret = undefined;
-      else {
+      if (!i.secret.trim()) {
+        next.secret = undefined;
+        next.accountName = undefined;
+      } else {
         let parsed: unknown;
         try {
           parsed = JSON.parse(i.secret);
@@ -254,6 +266,71 @@ export class AutopilotService {
       .updateOne({ key: 'main' }, { $set: { [`channels.${ch}`]: next } })
       .exec();
     return this.view();
+  }
+
+  /** Guarda la app (client id + secreto cifrado) de una red para «Conectar». */
+  async setAppCredentials(
+    p: 'linkedin' | 'tiktok' | 'youtube',
+    i: { clientId: string; clientSecret?: string },
+  ) {
+    const cfg = await this.getConfig();
+    const cur = cfg.apps?.[p];
+    const clientSecret = i.clientSecret?.trim()
+      ? this.box.encrypt(i.clientSecret.trim())
+      : cur?.clientSecret;
+    if (!clientSecret) throw new BadRequestException('Falta el client secret');
+    await this.configs
+      .updateOne(
+        { key: 'main' },
+        {
+          $set: {
+            [`apps.${p}`]: { clientId: i.clientId.trim(), clientSecret },
+          },
+        },
+      )
+      .exec();
+    return this.view();
+  }
+
+  /** Credenciales descifradas de la app de una red. */
+  async appCredentials(p: 'linkedin' | 'tiktok' | 'youtube') {
+    const a = (await this.getConfig()).apps?.[p];
+    if (!a?.clientId || !a.clientSecret)
+      throw new BadRequestException(
+        'Primero guarda el client id y el client secret de la app',
+      );
+    return {
+      clientId: a.clientId,
+      clientSecret: this.box.decrypt(a.clientSecret),
+    };
+  }
+
+  async accountOf(ch: Channel): Promise<string | undefined> {
+    return this.channel(await this.getConfig(), ch).accountId;
+  }
+
+  /** Resultado de «Conectar»: cuenta, nombre y secretos (cifrados). */
+  async connect(
+    ch: Channel,
+    i: {
+      accountId: string;
+      accountName?: string;
+      secret: Secret;
+      tiktokMode?: 'direct' | 'inbox';
+    },
+  ) {
+    const cur = this.channel(await this.getConfig(), ch);
+    const next: ChannelSettings = {
+      ...cur,
+      accountId: i.accountId,
+      accountName: i.accountName,
+      secret: this.box.encrypt(JSON.stringify(i.secret)),
+      authError: undefined,
+      ...(i.tiktokMode ? { tiktokMode: i.tiktokMode } : {}),
+    };
+    await this.configs
+      .updateOne({ key: 'main' }, { $set: { [`channels.${ch}`]: next } })
+      .exec();
   }
 
   private secretOf(s: ChannelSettings): Secret {

@@ -32,6 +32,8 @@ export interface ChannelSettings {
   time: string;
   /** Página de Facebook, usuario de Instagram, URN de LinkedIn o canal de YouTube. */
   accountId?: string;
+  /** Nombre legible de la cuenta conectada (lo pone «Conectar»). */
+  accountName?: string;
   /** JSON cifrado con los secretos de la red (token, refresh token, client secret…). */
   secret?: string;
   /** TikTok: `direct` publica; `inbox` lo deja en borradores de la app. */
@@ -93,6 +95,15 @@ export class ContentConfig extends Document {
 
   @Prop({ type: Object, default: {} })
   aiCalls: { day?: string; count?: number };
+
+  /** Credenciales de la app de cada red para «Conectar» (secreto cifrado). */
+  @Prop({ type: Object, default: {} })
+  apps: Partial<
+    Record<
+      'linkedin' | 'tiktok' | 'youtube',
+      { clientId: string; clientSecret: string }
+    >
+  >;
 }
 export const ContentConfigSchema = SchemaFactory.createForClass(ContentConfig);
 

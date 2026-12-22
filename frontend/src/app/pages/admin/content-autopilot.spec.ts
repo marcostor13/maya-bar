@@ -138,4 +138,43 @@ describe('AdminContentComponent (HU130–HU135)', () => {
     expect(q(el, 'ranking').textContent).toContain('funcion');
     expect(q(el, 'ranking').textContent).toContain('30');
   });
+  it('Conectar: pide la URL a la API (con el modo) y lleva el navegador a la red', async () => {
+    const { f, c, el } = await render(undefined, {
+      ...CFG,
+      channels: { ...CFG.channels, youtube: ch(true, { accountName: 'Maya CRM' }) },
+      apps: { linkedin: { clientId: '', configured: false }, tiktok: { clientId: 'tk', configured: true }, youtube: { clientId: 'g', configured: true } },
+    });
+    const go = vi.spyOn(c, 'go').mockImplementation(() => undefined);
+    c.tab.set('redes');
+    f.detectChanges();
+    expect(q(el, 'channel-youtube').textContent).toContain('Maya CRM');
+    expect(q(el, 'connect-youtube').textContent).toContain('Reconectar');
+    expect(q(el, 'connect-facebook').textContent).toContain('con Meta');
+    expect((q(el, 'app-linkedin') as HTMLDetailsElement).open).toBe(true);
+    expect((q(el, 'app-tiktok') as HTMLDetailsElement).open).toBe(false);
+
+    q(el, 'connect-instagram').click();
+    http.expectOne(`${API}/oauth/meta/start`).flush({ url: 'https://facebook.test/auth' });
+    expect(go).toHaveBeenCalledWith('https://facebook.test/auth');
+
+    c.linkedinMode = 'member';
+    q(el, 'connect-linkedin').click();
+    const li = http.expectOne((r) => r.url === `${API}/oauth/linkedin/start`);
+    expect(li.request.params.get('mode')).toBe('member');
+    li.flush({ message: 'Primero guarda el client id' }, { status: 400, statusText: 'Bad' });
+    expect(toast.error).toHaveBeenCalledWith('Primero guarda el client id');
+    expect(c.busy()).toBe(false);
+  });
+
+  it('guardar la app manda el secreto solo si se escribió', async () => {
+    const { f, c, el } = await render();
+    c.tab.set('redes');
+    f.detectChanges();
+    c.appForm.tiktok = { clientId: ' key ', clientSecret: '' };
+    q(el, 'save-app-tiktok').click();
+    const r = http.expectOne(`${API}/apps/tiktok`);
+    expect(r.request.body).toEqual({ clientId: 'key' });
+    r.flush(CFG);
+    expect(toast.success).toHaveBeenCalledWith('App guardada');
+  });
 });

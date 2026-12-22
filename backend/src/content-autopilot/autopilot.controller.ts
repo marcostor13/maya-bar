@@ -6,6 +6,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
   Request,
   UseGuards,
 } from '@nestjs/common';
@@ -35,6 +36,12 @@ import {
   type Pillar,
 } from './autopilot.schemas';
 import { AutopilotService } from './autopilot.service';
+import {
+  APP_PROVIDERS,
+  ContentOAuthService,
+  type AppProvider,
+  type Provider,
+} from './oauth';
 
 class ConfigDto {
   @IsOptional() @IsBoolean() enabled?: boolean;
@@ -74,6 +81,11 @@ class ChannelDto {
   @IsOptional() @IsIn(['direct', 'inbox']) tiktokMode?: 'direct' | 'inbox';
   @IsOptional() @IsString() @MaxLength(40) privacy?: string;
   @IsOptional() @IsBoolean() reel?: boolean;
+}
+
+class AppDto {
+  @IsString() @MaxLength(200) clientId: string;
+  @IsOptional() @IsString() @MaxLength(500) clientSecret?: string;
 }
 
 class TopicDto {
@@ -119,7 +131,10 @@ class PublishDto {
 @Controller('admin/content')
 @UseGuards(JwtAuthGuard)
 export class AutopilotController {
-  constructor(private svc: AutopilotService) {}
+  constructor(
+    private svc: AutopilotService,
+    private oauth: ContentOAuthService,
+  ) {}
 
   private only(req: AuthReq) {
     if (req.user.role !== 'SUPERADMIN') throw new ForbiddenException();
@@ -145,6 +160,28 @@ export class AutopilotController {
   ) {
     this.only(req);
     return this.svc.updateChannel(ch, dto);
+  }
+
+  @Put('apps/:provider')
+  setApp(
+    @Request() req: AuthReq,
+    @Param('provider') p: AppProvider,
+    @Body() dto: AppDto,
+  ) {
+    this.only(req);
+    if (!APP_PROVIDERS.includes(p)) throw new ForbiddenException();
+    return this.svc.setAppCredentials(p, dto);
+  }
+
+  /** URL de autorización para «Conectar»; el panel redirige el navegador. */
+  @Get('oauth/:provider/start')
+  async oauthStart(
+    @Request() req: AuthReq,
+    @Param('provider') p: Provider,
+    @Query('mode') mode?: string,
+  ) {
+    this.only(req);
+    return { url: await this.oauth.start(p, mode) };
   }
 
   @Get('topics')

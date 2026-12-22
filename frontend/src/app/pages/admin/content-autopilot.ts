@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
-  CalendarDays, Check, Copy, ExternalLink, LucideAngularModule, Megaphone, Play, RefreshCw, Save, Send, Sparkles, X,
+  CalendarDays, Check, Copy, ExternalLink, Link2, LucideAngularModule, Megaphone, Play, RefreshCw, Save, Send, Sparkles, X,
 } from 'lucide-angular';
 import { ToastService } from '../../shared/toast';
 import { ConfirmService } from '../../shared/confirm';
@@ -23,6 +23,19 @@ export const SECRET_HINT: Record<Exclude<Channel, 'blog'>, { account: string; se
   youtube: { account: 'Id del canal (UC…)', secret: '{"clientId": "…", "clientSecret": "…", "refreshToken": "…"}' },
 };
 
+/** «Conectar»: qué OAuth usa cada red (Facebook e Instagram salen del mismo login de Meta). */
+export type Provider = 'meta' | 'linkedin' | 'tiktok' | 'youtube';
+export type AppProvider = Exclude<Provider, 'meta'>;
+export const PROVIDER_OF: Record<Exclude<Channel, 'blog'>, Provider> = {
+  facebook: 'meta', instagram: 'meta', linkedin: 'linkedin', tiktok: 'tiktok', youtube: 'youtube',
+};
+/** Dónde se crea la app de cada red y qué nombre lleva el id. */
+export const APP_HELP: Record<AppProvider, { console: string; id: string; secret: string }> = {
+  linkedin: { console: 'https://www.linkedin.com/developers/apps', id: 'Client ID', secret: 'Primary Client Secret' },
+  tiktok: { console: 'https://developers.tiktok.com/apps/', id: 'Client key', secret: 'Client secret' },
+  youtube: { console: 'https://console.cloud.google.com/apis/credentials', id: 'ID de cliente OAuth', secret: 'Secreto del cliente' },
+};
+
 export interface Slide { title: string; body: string }
 export interface Derivatives {
   linkedin: string; facebook: string; instagram: string; hashtags: string[]; slides: Slide[]; videoTitle: string; videoDescription: string;
@@ -40,13 +53,14 @@ export interface ContentPiece {
   score?: number; scoreNotes: string; problems: string[]; posts: ContentPost[]; error: string;
 }
 export interface ChannelView {
-  enabled: boolean; time: string; accountId?: string; connected: boolean;
+  enabled: boolean; time: string; accountId?: string; accountName?: string; connected: boolean;
   tiktokMode?: 'direct' | 'inbox'; privacy?: string; reel?: boolean; authError?: string;
 }
 export interface AutopilotConfig {
   enabled: boolean; mode: 'review' | 'auto'; days: number[]; saturdayChannels: Channel[]; pillars: string[];
   allPillars: Record<string, string>; notifyEmail: string; defaultNotifyEmail: string; maxAiCallsPerDay: number;
   cronEnabled: boolean; aiConfigured: boolean; channels: Record<Channel, ChannelView>;
+  apps?: Record<AppProvider, { clientId: string; configured: boolean }>;
 }
 export interface Topic { day: string; pillar: string; topic: string; angle: string; keyword: string; source: 'plan' | 'manual' }
 export interface RankRow { pillar: string; pieces: number; score: number; signups: number }
@@ -266,14 +280,57 @@ const DAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
                       </span>
                     </div>
                     @if (c.channels[ch].authError) { <p class="error small">{{ c.channels[ch].authError }}</p> }
+                    @if (c.channels[ch].accountName) {
+                      <p class="small">Cuenta: <strong>{{ c.channels[ch].accountName }}</strong></p>
+                    }
+                    @if (appOf(ch); as ap) {
+                      <details class="app-creds" [open]="!c.apps?.[ap]?.configured" [attr.data-test]="'app-' + ch">
+                        <summary class="small">App de {{ channelLabel(ch) }} {{ c.apps?.[ap]?.configured ? '(configurada)' : '(falta configurar)' }}</summary>
+                        <p class="hint">
+                          Crea la app en <a [href]="appHelp(ap).console" target="_blank" rel="noopener">la consola de desarrolladores</a>
+                          y registra esta URL de redirección:
+                        </p>
+                        <div class="row-copy">
+                          <code class="mono small">{{ redirectUri(ap) }}</code>
+                          <button type="button" class="btn btn-ghost btn-sm btn-icon" (click)="copy(redirectUri(ap))" aria-label="Copiar URL de redirección">
+                            <lucide-icon [img]="Copy" [size]="14" />
+                          </button>
+                        </div>
+                        <label class="field"><span class="label">{{ appHelp(ap).id }}</span>
+                          <input class="input" [(ngModel)]="appForm[ap].clientId" [name]="ch + 'cid'" /></label>
+                        <label class="field"><span class="label">{{ appHelp(ap).secret }}</span>
+                          <input class="input" type="password" autocomplete="off" [(ngModel)]="appForm[ap].clientSecret" [name]="ch + 'csec'"
+                            [placeholder]="c.apps?.[ap]?.configured ? 'Guardado: déjalo vacío para no cambiarlo' : ''" /></label>
+                        <button type="button" class="btn btn-secondary btn-sm" (click)="saveApp(ap)" [attr.data-test]="'save-app-' + ch">
+                          <lucide-icon [img]="Save" [size]="14" /> Guardar app
+                        </button>
+                      </details>
+                    }
+                    @if (ch === 'linkedin') {
+                      <label class="field"><span class="label">Publicar como</span>
+                        <select class="select" [(ngModel)]="linkedinMode" name="limode">
+                          <option value="organization">Página de empresa (requiere Community Management API)</option>
+                          <option value="member">Mi perfil personal (Share on LinkedIn)</option>
+                        </select>
+                      </label>
+                    }
+                    <div class="actions">
+                      <button type="button" class="btn btn-primary btn-sm" (click)="connect(ch)" [disabled]="busy()" [attr.data-test]="'connect-' + ch">
+                        <lucide-icon [img]="Link2" [size]="14" />
+                        {{ c.channels[ch].connected ? 'Reconectar' : 'Conectar' }}{{ ch === 'facebook' || ch === 'instagram' ? ' con Meta' : '' }}
+                      </button>
+                    </div>
                     <label class="check"><input type="checkbox" [(ngModel)]="f.enabled" [name]="ch + 'en'" /> Publicar en esta red</label>
                     <label class="field"><span class="label">Hora (Lima)</span><input class="input" type="time" [(ngModel)]="f.time" [name]="ch + 'tm'" /></label>
-                    <label class="field"><span class="label">{{ hint(ch).account }}</span><input class="input" [(ngModel)]="f.accountId" [name]="ch + 'ac'" /></label>
-                    <label class="field">
-                      <span class="label">Secretos (JSON)</span>
-                      <textarea class="textarea mono" rows="3" [(ngModel)]="f.secret" [name]="ch + 'sc'" [placeholder]="hint(ch).secret"></textarea>
-                      <span class="hint">Se guardan cifrados y no se vuelven a mostrar. Déjalo vacío para no cambiarlos.</span>
-                    </label>
+                    <details class="manual">
+                      <summary class="small">Avanzado: id y secretos a mano</summary>
+                      <label class="field"><span class="label">{{ hint(ch).account }}</span><input class="input" [(ngModel)]="f.accountId" [name]="ch + 'ac'" /></label>
+                      <label class="field">
+                        <span class="label">Secretos (JSON)</span>
+                        <textarea class="textarea mono" rows="3" [(ngModel)]="f.secret" [name]="ch + 'sc'" [placeholder]="hint(ch).secret"></textarea>
+                        <span class="hint">Se guardan cifrados y no se vuelven a mostrar. Déjalo vacío para no cambiarlos.</span>
+                      </label>
+                    </details>
                     @if (ch === 'tiktok') {
                       <label class="field"><span class="label">Modo</span>
                         <select class="select" [(ngModel)]="f.tiktokMode" [name]="ch + 'md'">
@@ -305,7 +362,7 @@ const DAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
                 }
               }
             </div>
-            <p class="muted small">Cómo conseguir cada token: <code>docs/contenido-automatico-redes.md</code>.</p>
+            <p class="muted small">«Conectar» abre el inicio de sesión oficial de cada red y guarda el acceso cifrado. Paso a paso: <code>docs/contenido-automatico-redes.md</code>.</p>
           }
         }
 
@@ -432,6 +489,10 @@ const DAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
     .actions { display: flex; gap: 8px; flex-wrap: wrap; }
     .row-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
     .channels { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .app-creds, .manual { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+    .app-creds summary, .manual summary { cursor: pointer; color: var(--color-text-muted); }
+    .row-copy { display: flex; align-items: center; gap: 6px; }
+    .row-copy code { overflow-wrap: anywhere; }
     .new-topic { display: grid; grid-template-columns: 160px 180px 1fr auto; gap: 8px; }
     .chips { display: flex; gap: 14px; flex-wrap: wrap; }
     .chips.col { flex-direction: column; gap: 6px; }
@@ -459,7 +520,7 @@ export class AdminContentComponent implements OnInit {
 
   readonly Sparkles = Sparkles; readonly Megaphone = Megaphone; readonly ExternalLink = ExternalLink; readonly Copy = Copy;
   readonly Save = Save; readonly Check = Check; readonly Send = Send; readonly RefreshCw = RefreshCw; readonly X = X;
-  readonly CalendarDays = CalendarDays; readonly Play = Play;
+  readonly CalendarDays = CalendarDays; readonly Play = Play; readonly Link2 = Link2;
 
   readonly tabs = [
     { id: 'piezas', label: 'Piezas' }, { id: 'calendario', label: 'Calendario' }, { id: 'redes', label: 'Redes' },
@@ -492,9 +553,14 @@ export class AdminContentComponent implements OnInit {
   form = { enabled: false, mode: 'review' as 'review' | 'auto', days: [] as number[], saturdayChannels: [] as Channel[], pillars: [] as string[], notifyEmail: '', maxAiCallsPerDay: 12 };
   blogTime = '08:00';
   chForm: Partial<Record<Exclude<Channel, 'blog'>, { enabled: boolean; time: string; accountId: string; secret: string; tiktokMode: 'direct' | 'inbox'; privacy: string; reel: boolean }>> = {};
+  appForm: Record<AppProvider, { clientId: string; clientSecret: string }> = {
+    linkedin: { clientId: '', clientSecret: '' }, tiktok: { clientId: '', clientSecret: '' }, youtube: { clientId: '', clientSecret: '' },
+  };
+  linkedinMode: 'organization' | 'member' = 'organization';
   newTopic: Topic = { day: '', pillar: 'funcion', topic: '', angle: '', keyword: '', source: 'manual' };
 
   ngOnInit() {
+    this.readOAuthResult();
     this.loadConfig();
     this.loadPieces();
     this.http.get<Topic[]>(`${this.api}/topics`).subscribe({ next: (t) => this.topics.set(t), error: () => undefined });
@@ -515,6 +581,8 @@ export class AdminContentComponent implements OnInit {
       notifyEmail: c.notifyEmail, maxAiCallsPerDay: c.maxAiCallsPerDay,
     };
     this.blogTime = c.channels.blog.time;
+    for (const ap of ['linkedin', 'tiktok', 'youtube'] as AppProvider[])
+      this.appForm[ap] = { clientId: c.apps?.[ap]?.clientId ?? '', clientSecret: '' };
     for (const ch of this.socials) {
       const v = c.channels[ch];
       this.chForm[ch] = {
@@ -615,6 +683,47 @@ export class AdminContentComponent implements OnInit {
     if (f.secret.trim()) body['secret'] = f.secret.trim();
     this.run(this.http.put<AutopilotConfig>(`${this.api}/channels/${ch}`, body), `${CHANNEL_LABEL[ch]} guardado`, (c) => this.applyConfig(c));
   }
+
+  /** Vuelta del «Conectar»: el backend redirige aquí con `?oauth=ok|error`. */
+  private readOAuthResult() {
+    if (typeof window === 'undefined') return;
+    const q = new URLSearchParams(window.location.search);
+    const result = q.get('oauth');
+    if (q.get('tab') === 'redes') this.tab.set('redes');
+    if (!result) return;
+    if (result === 'ok') this.toast.success(`Conectado: ${q.get('account') || q.get('provider')}`);
+    else this.toast.error(q.get('reason') || 'No se pudo conectar');
+    window.history.replaceState(null, '', window.location.pathname);
+  }
+
+  appOf(ch: Exclude<Channel, 'blog'>): AppProvider | null {
+    const p = PROVIDER_OF[ch];
+    return p === 'meta' ? null : p;
+  }
+  appHelp(ap: AppProvider) { return APP_HELP[ap]; }
+  redirectUri(p: Provider) { return `${environment.apiUrl}/content-oauth/${p}/callback`; }
+
+  saveApp(ap: AppProvider) {
+    const f = this.appForm[ap];
+    if (!f.clientId.trim()) { this.toast.error('Falta el id de la app'); return; }
+    const body: Record<string, string> = { clientId: f.clientId.trim() };
+    if (f.clientSecret.trim()) body['clientSecret'] = f.clientSecret.trim();
+    this.run(this.http.put<AutopilotConfig>(`${this.api}/apps/${ap}`, body), 'App guardada', (c) => this.applyConfig(c));
+  }
+
+  /** Pide la URL de autorización y lleva el navegador a la red. */
+  connect(ch: Exclude<Channel, 'blog'>) {
+    const p = PROVIDER_OF[ch];
+    const mode = p === 'linkedin' ? this.linkedinMode : p === 'tiktok' ? this.chForm.tiktok?.tiktokMode ?? 'inbox' : '';
+    this.busy.set(true);
+    this.http.get<{ url: string }>(`${this.api}/oauth/${p}/start`, { params: mode ? { mode } : {} }).subscribe({
+      next: ({ url }) => this.go(url),
+      error: (err) => { this.busy.set(false); this.toast.error(err.error?.message || 'No se pudo iniciar la conexión'); },
+    });
+  }
+
+  /** Separado para poder simularlo en las pruebas. */
+  go(url: string) { window.location.href = url; }
 
   async disconnect(ch: Exclude<Channel, 'blog'>) {
     const ok = await this.confirm.confirm({

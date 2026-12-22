@@ -4,6 +4,8 @@ import { MailModule } from '../mail/mail.module';
 import { SeoModule } from '../seo/seo.module';
 import { Tenant, TenantSchema } from '../tenants/tenant.schema';
 import { UploadModule } from '../upload/upload.module';
+import { ContentOAuthCallbackController } from './oauth.controller';
+import { ContentOAuthService } from './oauth';
 import { AutopilotController } from './autopilot.controller';
 import {
   ContentConfig,
@@ -29,7 +31,7 @@ import { ContentWriter } from './content-writer';
       { name: Tenant.name, schema: TenantSchema },
     ]),
   ],
-  controllers: [AutopilotController],
-  providers: [AutopilotService, ContentWriter],
+  controllers: [AutopilotController, ContentOAuthCallbackController],
+  providers: [AutopilotService, ContentWriter, ContentOAuthService],
 })
 export class ContentAutopilotModule {}
