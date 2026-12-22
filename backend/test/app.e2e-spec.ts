@@ -30,6 +30,8 @@ const PUBLIC_ROUTES: RegExp[] = [
   // Vuelta de los proveedores OAuth: la sesión viaja en el `state` firmado.
   /^GET \/(calendar|email-accounts)\/oauth\/:provider\/callback$/,
   /^GET \/(instagram|messenger)-accounts\/oauth\/callback$/,
+  // «Conectar» del piloto automático de contenidos (superadmin): `state` firmado.
+  /^GET \/content-oauth\/:provider\/callback$/,
   // Links cortos y baja de campañas: los abre el destinatario.
   /^(GET|HEAD) \/l\/:code$/,
   /^(GET|POST) \/u\/:token$/,
