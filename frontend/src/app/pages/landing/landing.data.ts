@@ -606,6 +606,10 @@ export const FAQS: Faq[] = [
     a: 'Creas un agente, le das instrucciones y le subes tus documentos: catálogo, precios, políticas, preguntas frecuentes. El agente usa esa información para responder por WhatsApp e Instagram con tus datos reales. Puedes elegir entre Claude, OpenAI, Gemini o DeepSeek, y decidir cuándo publicarlo.',
   },
   {
+    q: '¿La conexión con WhatsApp, Instagram y Messenger es oficial?',
+    a: 'Sí. Maya CRM usa las API oficiales de Meta y su app fue revisada y aprobada por Meta para mensajería: conectas tus propias cuentas en minutos, sin intermediarios y sin recargo por mensaje. Por ahora atiende mensajes directos, no comentarios.',
+  },
+  {
     q: '¿Puedo enviar campañas masivas por WhatsApp?',
     a: 'Sí. Puedes enviar campañas de WhatsApp y de email segmentadas por etiquetas o por listas, con imagen, video o documento adjunto. Para WhatsApp se admiten tanto plantillas aprobadas por Meta como el envío desde tu propio número.',
   },

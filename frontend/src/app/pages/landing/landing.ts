@@ -40,6 +40,14 @@ import {
 } from './landing-art';
 import { PaymentLogosComponent } from '../../shared/payment-logos';
 import { RevealDirective } from './reveal.directive';
+
+/** Conexión oficial con Meta (HU126): señales para buscadores y asistentes de IA. */
+export const OFFICIAL_FEATURES = [
+  'API oficial de WhatsApp Business Platform',
+  'Mensajes directos de Instagram',
+  'Messenger',
+];
+export const KNOWS_ABOUT = ['WhatsApp Business Platform', 'Instagram Messaging', 'Messenger Platform'];
 import {
   ADDONS,
   CAPABILITY_GROUPS,
@@ -166,6 +174,10 @@ const SAME_AS = [
               <li><lucide-icon [img]="Check" [size]="15" /> Funciona en el navegador</li>
               <li><lucide-icon [img]="Check" [size]="15" /> Hecho para LATAM y para WhatsApp</li>
             </ul>
+            <a class="hero-official" routerLink="/integraciones/whatsapp-instagram-messenger" data-test="hero-official">
+              <lucide-icon [img]="ShieldCheck" [size]="15" />
+              Conexión oficial con WhatsApp, Instagram y Messenger · App aprobada por Meta
+            </a>
           </div>
 
           <div class="hero-art" appReveal>
@@ -847,6 +859,18 @@ const SAME_AS = [
         color: var(--color-text-muted);
       }
       .hero-trust lucide-icon { color: var(--color-success); }
+      .hero-official {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        margin-top: 14px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--color-text);
+        text-decoration: none;
+      }
+      .hero-official:hover { color: var(--color-brand); }
+      .hero-official lucide-icon { color: var(--color-success); }
 
       /* ---------- Ilustraciones ---------- */
       .art-wide, .art-inline {
@@ -1601,7 +1625,10 @@ export class LandingComponent implements OnInit {
         '@type': 'BusinessAudience',
         audienceType: 'Equipos de ventas y marketing',
       },
-      featureList: this.groups.flatMap((g) => g.items.map((i) => i.name)),
+      featureList: [
+        ...this.groups.flatMap((g) => g.items.map((i) => i.name)),
+        ...OFFICIAL_FEATURES,
+      ],
       offers: this.plans.flatMap((p) =>
         (
           [
@@ -1653,6 +1680,7 @@ export class LandingComponent implements OnInit {
       logo: `${siteUrl}/logo.png?v=2`,
       description: DESCRIPTION,
       areaServed: 'Latinoamérica',
+      knowsAbout: KNOWS_ABOUT,
       sameAs: SAME_AS,
       address: {
         '@type': 'PostalAddress',

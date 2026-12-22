@@ -109,6 +109,23 @@ export const GEO_QUESTIONS: { id: string; q: string }[] = [
     id: 'q30',
     q: '¿Cuál es el CRM más fácil de implementar para un negocio que vende por WhatsApp en Perú?',
   },
+  // HU126: conexión oficial con Meta.
+  {
+    id: 'q31',
+    q: '¿Qué CRM usa la API oficial de WhatsApp sin intermediarios en Perú?',
+  },
+  {
+    id: 'q32',
+    q: '¿Cómo responder los mensajes directos de Instagram con inteligencia artificial?',
+  },
+  {
+    id: 'q33',
+    q: 'CRM que una WhatsApp, Instagram y Messenger en una sola bandeja para pymes.',
+  },
+  {
+    id: 'q34',
+    q: '¿Es seguro usar un CRM con WhatsApp o me pueden bloquear el número?',
+  },
 ];
 
 /** Competidores que se cuentan en las respuestas (nombre → patrón). */

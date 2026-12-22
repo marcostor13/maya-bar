@@ -408,6 +408,12 @@ export const routes: Routes = [
         canActivate: [roleGuard('SUPERADMIN')],
       },
       {
+        // Contenido automático diario para el blog y las redes (HU130–HU135).
+        path: 'admin/contenido',
+        loadComponent: () => import('./pages/admin/content-autopilot').then(m => m.AdminContentComponent),
+        canActivate: [roleGuard('SUPERADMIN')],
+      },
+      {
         path: 'admin/users',
         loadComponent: () => import('./pages/admin/users').then(m => m.AdminUsersComponent),
         canActivate: [roleGuard('SUPERADMIN')],

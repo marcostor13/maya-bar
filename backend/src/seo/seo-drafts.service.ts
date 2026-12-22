@@ -12,7 +12,7 @@ import { Model, Types } from 'mongoose';
 import { MailService } from '../mail/mail.service';
 import { PLANS, PLAN_IDS } from '../billing/plans.catalog';
 import { SETUP_PACKAGES } from '../billing/setup.catalog';
-import { GuideWriter } from './guide-writer';
+import { GuideWriter, type GuideBrief } from './guide-writer';
 import { parseSitemap } from './seo-analysis';
 import { SeoConfig, SeoDraft, SeoRun, type GuidePage } from './seo.schemas';
 import { SeoService, limaDay } from './seo.service';
@@ -164,7 +164,7 @@ export class SeoDraftsService {
     }
   }
 
-  private async existingPaths(): Promise<string[]> {
+  async existingPaths(): Promise<string[]> {
     const site = this.seo.siteUrl;
     const res = await fetch(`${site}/sitemap.xml`, {
       signal: AbortSignal.timeout(20_000),
@@ -176,7 +176,24 @@ export class SeoDraftsService {
       .filter(Boolean);
   }
 
-  async generate(): Promise<SeoDraft> {
+  /** Consultas de la última corrida con Search Console. */
+  async recentQueries(): Promise<string[]> {
+    const lastGsc = await this.runs
+      .findOne({ 'gsc.queries.0': { $exists: true } })
+      .sort({ date: -1 })
+      .lean()
+      .exec();
+    return lastGsc?.gsc && 'queries' in lastGsc.gsc
+      ? lastGsc.gsc.queries.map(
+          (q) =>
+            `${q.key} (${q.impressions} impresiones, posición ${q.position})`,
+        )
+      : [];
+  }
+
+  async generate(
+    opts: { topic?: GuideBrief['topic']; notify?: boolean } = {},
+  ): Promise<SeoDraft> {
     if (!this.writer.configured())
       throw new BadRequestException(
         'Falta CLAUDE_API_KEY para redactar la guía',
@@ -187,18 +204,7 @@ export class SeoDraftsService {
       .select('slug keyword status')
       .lean()
       .exec();
-    const lastGsc = await this.runs
-      .findOne({ 'gsc.queries.0': { $exists: true } })
-      .sort({ date: -1 })
-      .lean()
-      .exec();
-    const queries =
-      lastGsc?.gsc && 'queries' in lastGsc.gsc
-        ? lastGsc.gsc.queries.map(
-            (q) =>
-              `${q.key} (${q.impressions} impresiones, posición ${q.position})`,
-          )
-        : [];
+    const queries = await this.recentQueries();
     const g = await this.writer.write({
       facts: productFacts(),
       existing: existing.map((p) => `/${p}`),
@@ -206,6 +212,7 @@ export class SeoDraftsService {
       previous: drafts.map(
         (d) => `${d.slug} — ${d.keyword ?? ''} (${d.status})`,
       ),
+      topic: opts.topic,
     });
     const taken = new Set([...existing, ...drafts.map((d) => d.slug)]);
     let slug = `guias/${slugify(g.slug || g.title) || 'guia'}`;
@@ -221,7 +228,7 @@ export class SeoDraftsService {
       page,
       aiModel: g.model,
     });
-    await this.notify(draft);
+    if (opts.notify !== false) await this.notify(draft);
     return draft;
   }
 

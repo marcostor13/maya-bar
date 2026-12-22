@@ -4,6 +4,9 @@ export const FUNCTION_LINKS = [
   { slug: 'agentes-ia-whatsapp', label: 'Agentes de IA en WhatsApp' },
   { slug: 'campanas-whatsapp', label: 'Campañas de WhatsApp' },
   { slug: 'bandeja-unificada', label: 'Bandeja unificada' },
+  { slug: 'crm-instagram', label: 'CRM para Instagram' },
+  { slug: 'crm-messenger', label: 'Messenger para empresas' },
+  { slug: 'integraciones/whatsapp-instagram-messenger', label: 'Conexión oficial con Meta' },
   { slug: 'formularios', label: 'Formularios' },
   { slug: 'eventos', label: 'Eventos con registro' },
 ] as const;

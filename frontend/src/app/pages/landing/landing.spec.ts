@@ -121,6 +121,20 @@ describe('Landing: precios (HU56)', () => {
     expect(faq.mainEntity[0].name).toBe('¿Qué es Maya CRM?');
   });
 
+  it('HU126: conexión oficial con Meta en el hero, la FAQ y el JSON-LD', async () => {
+    const { el } = await render();
+    const link = el.querySelector('[data-test="hero-official"]')!;
+    expect(link.textContent).toContain('App aprobada por Meta');
+    expect(link.getAttribute('href')).toBe('/integraciones/whatsapp-instagram-messenger');
+    const ld = [...document.head.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent!));
+    const app = ld.find((x) => x['@type'] === 'SoftwareApplication');
+    expect(app.featureList).toEqual(expect.arrayContaining(['API oficial de WhatsApp Business Platform', 'Mensajes directos de Instagram', 'Messenger']));
+    const org = ld.find((x) => x['@type'] === 'Organization');
+    expect(org.knowsAbout).toEqual(['WhatsApp Business Platform', 'Instagram Messaging', 'Messenger Platform']);
+    const faq = ld.find((x) => x['@type'] === 'FAQPage');
+    expect(faq.mainEntity.map((q: { name: string }) => q.name)).toContain('¿La conexión con WhatsApp, Instagram y Messenger es oficial?');
+  });
+
   it('HU101 C1/C2: la implementación viene con la cuenta: sin "Autoservicio" y cada paquete lleva al checkout con su paquete', async () => {
     const { el } = await render();
     const section = el.querySelector('#implementacion')!;

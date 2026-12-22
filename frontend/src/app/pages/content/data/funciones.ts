@@ -50,7 +50,7 @@ export const FUNCTION_PAGES: ContentPage[] = [
       { q: '¿Maya CRM cobra por cada mensaje de WhatsApp?', a: 'No. Los mensajes por la API oficial los cobra Meta directamente según su tarifa de lista; Maya CRM no les suma recargo.' },
       { q: '¿Funciona también con Instagram y Messenger?', a: 'Sí. Todos los planes incluyen la bandeja unificada de WhatsApp, Instagram y Messenger, además de buzones de correo.' },
     ],
-    related: ['agentes-ia-whatsapp', 'campanas-whatsapp', 'bandeja-unificada', 'guias/costo-mensajes-whatsapp-peru', 'guias/mejores-crm-whatsapp-peru'],
+    related: ['integraciones/whatsapp-instagram-messenger', 'agentes-ia-whatsapp', 'campanas-whatsapp', 'bandeja-unificada', 'guias/costo-mensajes-whatsapp-peru', 'guias/mejores-crm-whatsapp-peru'],
     sources: [META_PRICING],
   },
   {
@@ -265,6 +265,6 @@ export const FUNCTION_PAGES: ContentPage[] = [
       { q: '¿Hay app para el celular?', a: 'Sí. La app móvil de Maya CRM envía notificaciones cuando llega un mensaje nuevo.' },
       { q: '¿Quién ve las conversaciones?', a: 'Quien tiene acceso a la bandeja ve las conversaciones del equipo, y cada conversación se asigna a quien la atiende. Los permisos se configuran por módulo y acción; los roles a medida están en el plan Escala.' },
     ],
-    related: ['crm-whatsapp', 'agentes-ia-whatsapp', 'comparar/kommo', 'comparar/wati', 'guias/ventana-24-horas-whatsapp', 'guias/glosario-whatsapp-business'],
+    related: ['integraciones/whatsapp-instagram-messenger', 'crm-instagram', 'crm-messenger', 'crm-whatsapp', 'agentes-ia-whatsapp', 'comparar/kommo', 'comparar/wati', 'guias/ventana-24-horas-whatsapp', 'guias/glosario-whatsapp-business'],
   },
 ];

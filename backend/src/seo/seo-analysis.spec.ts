@@ -142,7 +142,7 @@ describe('seo-analysis (HU103)', () => {
     ]);
     expect(a.next).toBe(6);
     const b = pickQuestions(total - 2, 4);
-    expect(b.questions.map((q) => q.id)).toEqual(['q29', 'q30', 'q01', 'q02']);
+    expect(b.questions.map((q) => q.id)).toEqual(['q33', 'q34', 'q01', 'q02']);
     expect(b.next).toBe(2);
   });
 

@@ -6,10 +6,12 @@ import { GUIDE_PAGES } from './data/guias';
 import { SALES_GUIDE_PAGES } from './data/guias-ventas';
 import { MORE_INDUSTRY_PAGES } from './data/industrias-mas';
 import { GLOSSARY_PAGES } from './data/glosario';
+import { INTEGRATION_PAGES } from './data/integraciones';
 
 /** Todas las páginas de contenido, en el orden en que se listan en `/recursos`. */
 export const CONTENT_PAGES: ContentPage[] = [
   ...FUNCTION_PAGES,
+  ...INTEGRATION_PAGES,
   ...INDUSTRY_PAGES,
   ...MORE_INDUSTRY_PAGES,
   ...COMPARISON_PAGES,

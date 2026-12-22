@@ -12,6 +12,8 @@ export interface GuideBrief {
   queries: string[];
   /** Temas de borradores anteriores (publicados o rechazados). */
   previous: string[];
+  /** Tema asignado por el calendario del piloto automático (HU130). */
+  topic?: { topic: string; angle?: string; keyword?: string };
 }
 
 export interface WrittenGuide extends GuidePage {
@@ -116,7 +118,9 @@ export class GuideWriter {
       brief.previous.length
         ? `Temas de borradores anteriores (no repetir):\n${brief.previous.join('\n')}`
         : '',
-      'Escribe la guía de esta semana.',
+      brief.topic
+        ? `Tema asignado por el calendario (escribe sobre esto, con tu criterio para el título y el enfoque final): ${brief.topic.topic}${brief.topic.angle ? `\nEnfoque: ${brief.topic.angle}` : ''}${brief.topic.keyword ? `\nBúsqueda objetivo: ${brief.topic.keyword}` : ''}`
+        : 'Escribe la guía de esta semana.',
     ]
       .filter(Boolean)
       .join('\n\n');

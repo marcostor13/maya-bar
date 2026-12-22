@@ -73,6 +73,8 @@ Orden: primero la seguridad (D1), luego la conexión y la Bandeja (D2), después
 | ~~HU123~~ | Salud de los canales y pruebas de punta a punta — **terminada 2026-12-17** | D1–D3 (se va completando) | HU115 |
 | HU124 | Permisos de Meta adicionales | Decisión del usuario | — |
 | ~~HU125~~ | Alta de WhatsApp robusta y guiada — **terminada 2026-12-18** | — | HU118 |
+| ~~HU126~~ | Conexión oficial con Meta en la web — **terminada 2026-12-22** | — | — |
+| ~~HU130~~ | Contenido automático diario en el blog y las redes — **terminada 2026-12-22** | — | HU104 |
 
 Fuera del backlog por ahora (no es para esta etapa): marketplace de apps,
 objetos a medida, certificación SOC 2.

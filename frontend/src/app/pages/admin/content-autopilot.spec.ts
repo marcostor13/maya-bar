@@ -1,0 +1,141 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { AdminContentComponent, AutopilotConfig, ContentPiece } from './content-autopilot';
+import { ToastService } from '../../shared/toast';
+import { ConfirmService } from '../../shared/confirm';
+import { environment } from '../../../environments/environment';
+
+const API = `${environment.apiUrl}/admin/content`;
+const ch = (connected: boolean, extra = {}) => ({ enabled: connected, time: '12:00', connected, ...extra });
+const CFG: AutopilotConfig = {
+  enabled: false, mode: 'review', days: [1, 2, 3, 4, 5, 6], saturdayChannels: ['blog', 'instagram'],
+  pillars: ['funcion'], allPillars: { funcion: 'Una función', industria: 'Industria' }, notifyEmail: '',
+  defaultNotifyEmail: 'ventas@test', maxAiCallsPerDay: 12, cronEnabled: true, aiConfigured: true,
+  channels: {
+    blog: ch(true, { time: '08:00' }), linkedin: ch(false), facebook: ch(true, { accountId: '9', authError: 'Facebook: token vencido' }),
+    instagram: ch(false), tiktok: ch(false, { tiktokMode: 'inbox' }), youtube: ch(false),
+  },
+};
+const PIECE: ContentPiece = {
+  _id: 'p1', day: '2026-12-22', status: 'needs_review', pillar: 'funcion', topic: 'Tema', slug: 'guias/x', title: 'Guía X',
+  derivatives: {
+    linkedin: 'Texto LinkedIn', facebook: 'Texto Facebook', instagram: 'Texto IG', hashtags: ['ventas'],
+    slides: [{ title: 'Uno', body: 'a' }], videoTitle: 'Video', videoDescription: 'Desc',
+  },
+  assets: { feed: ['https://s3/feed-1.jpg'], video: 'https://s3/video.mp4' },
+  score: 6, scoreNotes: 'Falta gancho', problems: ['Puntaje de calidad 6/10 (mínimo 7)'],
+  posts: [
+    { channel: 'blog', status: 'pending', scheduledFor: '2026-12-22T13:00:00Z', attempts: 0 },
+    { channel: 'facebook', status: 'skipped', scheduledFor: '2026-12-22T17:00:00Z', attempts: 0, error: 'Sin conectar: copia el texto desde el panel' },
+  ],
+  error: '',
+};
+
+describe('AdminContentComponent (HU130–HU135)', () => {
+  let http: HttpTestingController;
+  const toast = { success: vi.fn(), error: vi.fn(), warning: vi.fn() };
+  const confirm = { confirm: vi.fn(() => Promise.resolve(true)) };
+
+  async function render(pieces: ContentPiece[] = [PIECE], cfg = CFG) {
+    await TestBed.configureTestingModule({
+      imports: [AdminContentComponent],
+      providers: [
+        provideHttpClient(), provideHttpClientTesting(),
+        { provide: ToastService, useValue: toast }, { provide: ConfirmService, useValue: confirm },
+      ],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    const f = TestBed.createComponent(AdminContentComponent);
+    f.detectChanges();
+    http.expectOne(`${API}/config`).flush(cfg);
+    http.expectOne(`${API}/pieces`).flush(pieces);
+    http.expectOne(`${API}/topics`).flush([]);
+    http.expectOne(`${API}/ranking`).flush([{ pillar: 'funcion', pieces: 2, score: 30, signups: 1 }]);
+    f.detectChanges();
+    await f.whenStable();
+    f.detectChanges();
+    return { f, c: f.componentInstance, el: f.nativeElement as HTMLElement };
+  }
+  const q = (el: HTMLElement, t: string) => el.querySelector(`[data-test="${t}"]`) as HTMLElement;
+
+  afterEach(() => { http?.verify(); vi.clearAllMocks(); TestBed.resetTestingModule(); });
+
+  it('avisa que está apagado y lista las piezas; al abrir muestra problemas, redes y textos', async () => {
+    const { f, el } = await render();
+    expect(q(el, 'off').textContent).toContain('apagado');
+    const head = q(el, 'piece-2026-12-22').querySelector('.piece-head') as HTMLButtonElement;
+    expect(head.textContent).toContain('Necesita revisión');
+    head.click();
+    f.detectChanges();
+    expect(q(el, 'problems').textContent).toContain('6/10');
+    expect(q(el, 'post-facebook').textContent).toContain('Sin conectar');
+    // Con problemas no se puede aprobar.
+    expect((q(el, 'approve') as HTMLButtonElement).disabled).toBe(true);
+    await f.whenStable();
+    f.detectChanges();
+    expect(el.querySelector('textarea')?.value ?? '').toContain('Texto LinkedIn');
+  });
+
+  it('guardar los textos manda los hashtags sin # y reemplaza la pieza', async () => {
+    const { f, c, el } = await render();
+    c.toggle(PIECE);
+    f.detectChanges();
+    c.edit.update((e) => (e ? { ...e, tags: '#ventas #crm', facebook: 'Nuevo' } : e));
+    q(el, 'save-texts').click();
+    const req = http.expectOne(`${API}/pieces/p1`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toMatchObject({ facebook: 'Nuevo', hashtags: ['ventas', 'crm'] });
+    req.flush({ ...PIECE, problems: [], status: 'needs_review', derivatives: { ...PIECE.derivatives!, facebook: 'Nuevo' } });
+    f.detectChanges();
+    expect(toast.success).toHaveBeenCalledWith('Cambios guardados');
+    expect(c.pieces()[0].problems).toEqual([]);
+  });
+
+  it('rechazar pide confirmación y los errores van al toast', async () => {
+    const { c } = await render();
+    await c.reject(PIECE);
+    expect(confirm.confirm).toHaveBeenCalledWith(expect.objectContaining({ danger: true }));
+    http.expectOne(`${API}/pieces/p1/reject`).flush({ message: 'La pieza ya se publicó' }, { status: 400, statusText: 'Bad' });
+    expect(toast.error).toHaveBeenCalledWith('La pieza ya se publicó');
+  });
+
+  it('redes: muestra el error de credenciales y guarda el secreto solo si se escribió', async () => {
+    const { f, c, el } = await render();
+    c.tab.set('redes');
+    f.detectChanges();
+    expect(q(el, 'channel-facebook').textContent).toContain('token vencido');
+    q(el, 'save-linkedin').click();
+    const r1 = http.expectOne(`${API}/channels/linkedin`);
+    expect(r1.request.body.secret).toBeUndefined();
+    r1.flush(CFG);
+    c.chForm.linkedin!.secret = '{"token":"x"}';
+    q(el, 'save-linkedin').click();
+    const r2 = http.expectOne(`${API}/channels/linkedin`);
+    expect(r2.request.body.secret).toBe('{"token":"x"}');
+    r2.flush(CFG);
+  });
+
+  it('configuración: enciende el piloto en modo automático', async () => {
+    const { f, c, el } = await render([]);
+    expect(q(el, 'empty')).toBeTruthy();
+    c.tab.set('config');
+    f.detectChanges();
+    c.form.enabled = true;
+    c.form.mode = 'auto';
+    q(el, 'save-config').click();
+    const req = http.expectOne(`${API}/config`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toMatchObject({ enabled: true, mode: 'auto', maxAiCallsPerDay: 12 });
+    req.flush({ ...CFG, enabled: true, mode: 'auto' });
+    expect(c.cfg()?.mode).toBe('auto');
+  });
+
+  it('resultados: muestra el ranking de pilares', async () => {
+    const { f, c, el } = await render();
+    c.tab.set('resultados');
+    f.detectChanges();
+    expect(q(el, 'ranking').textContent).toContain('funcion');
+    expect(q(el, 'ranking').textContent).toContain('30');
+  });
+});

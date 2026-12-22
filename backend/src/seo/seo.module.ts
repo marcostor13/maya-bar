@@ -32,6 +32,6 @@ import { SeoService } from './seo.service';
   ],
   controllers: [SeoController, SeoDraftsController, PublicGuidesController],
   providers: [SeoService, SeoDraftsService, GeoClient, GscClient, GuideWriter],
-  exports: [SeoService],
+  exports: [SeoService, SeoDraftsService],
 })
 export class SeoModule {}

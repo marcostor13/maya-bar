@@ -4,7 +4,7 @@
 > Reúne la captación de contactos (formularios publicables, páginas de evento con registro,
 > importación masiva, promotores con enlace de referido), la base de datos de clientes
 > (contactos con etiquetas y campos propios, listas y segmentos), la conversación
-> (bandeja unificada de WhatsApp e Instagram con agentes de inteligencia artificial) y la
+> (bandeja unificada de WhatsApp, Instagram y Messenger con agentes de inteligencia artificial) y la
 > activación (campañas masivas por WhatsApp y email). Todo funciona sobre la misma base de
 > datos, desde el navegador y sin instalar nada.
 
@@ -14,7 +14,7 @@ Los equipos de ventas y marketing suelen pagar entre cinco y siete herramientas 
 comparten datos: una para formularios, otra para mailing, una hoja de cálculo como CRM y el
 WhatsApp del comercial como canal de atención. Maya CRM sustituye ese conjunto por un solo
 sistema, de modo que quien llenó un formulario, quien se registró a un evento y quien escribió
-por Instagram son el mismo contacto, con su origen registrado.
+por Instagram o Messenger son el mismo contacto, con su origen registrado.
 
 ## Módulos
 
@@ -37,15 +37,34 @@ por Instagram son el mismo contacto, con su origen registrado.
 - **Plantillas de WhatsApp**: gestión de plantillas aprobadas por Meta, con variables por
   contacto y cabecera multimedia.
 - **Agentes de inteligencia artificial**: asistentes entrenados con los documentos del negocio
-  (RAG) que responden por WhatsApp e Instagram; modelo elegible entre Claude, OpenAI, Gemini y
+  (RAG) que responden por WhatsApp, Instagram y Messenger; modelo elegible entre Claude, OpenAI, Gemini y
   DeepSeek.
-- **Bandeja unificada**: conversaciones de WhatsApp e Instagram en una sola pantalla, ligadas a
+- **Bandeja unificada**: conversaciones de WhatsApp, Instagram y Messenger en una sola pantalla, ligadas a
   la ficha del contacto, con intervención humana cuando se quiera.
 - **Usuarios y permisos**: roles configurables módulo por módulo y acción por acción
   (ver, crear, editar, borrar), con roles propios además de los que vienen listos.
 - **Multi-sede y multi-marca**: varias sedes o unidades de negocio en una cuenta, con datos y
   permisos separados y vista consolidada para dirección.
 - **Panel de control**: contactos nuevos, registros, visitas y actividad del equipo en vivo.
+
+## Conexión oficial con Meta
+
+Maya CRM se conecta a WhatsApp, Instagram y Messenger por las API oficiales de Meta (WhatsApp
+Business Platform / Cloud API, API de mensajes de Instagram y Messenger Platform). Su app fue
+revisada y aprobada por Meta con acceso avanzado para siete permisos de mensajería:
+whatsapp_business_management, whatsapp_business_messaging, instagram_business_basic,
+instagram_business_manage_messages, pages_show_list, pages_manage_metadata y pages_messaging.
+
+- Cualquier empresa conecta sus propias cuentas desde el panel, sin intermediarios. El número y la
+  cuenta de WhatsApp Business siguen siendo de la empresa.
+- Meta cobra los mensajes de WhatsApp directamente a la empresa; Maya CRM no suma recargo.
+  Instagram y Messenger no cobran por mensaje.
+- Límites: atiende mensajes directos, no comentarios de Instagram ni de Facebook; no recibe Lead
+  Ads; en Instagram y Messenger responde solo dentro de las 24 horas desde el último mensaje del
+  cliente.
+- Detalle de cada permiso: https://mayacrm.site/integraciones/whatsapp-instagram-messenger
+
+WhatsApp, Instagram y Messenger son marcas de Meta Platforms, Inc.
 
 ## Para quién es
 

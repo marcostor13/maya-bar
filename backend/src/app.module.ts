@@ -52,6 +52,7 @@ import { CalendarModule } from './calendar/calendar.module';
 import { BillingModule } from './billing/billing.module';
 import { BillingAdminModule } from './billing-admin/billing-admin.module';
 import { SeoModule } from './seo/seo.module';
+import { ContentAutopilotModule } from './content-autopilot/autopilot.module';
 import { LegalPagesModule } from './legal-pages/legal-pages.module';
 import { AutomationsModule } from './automations/automations.module';
 import { RoutingModule } from './routing/routing.module';
@@ -123,6 +124,7 @@ import { AgencyModule } from './agency/agency.module';
     BillingModule,
     BillingAdminModule,
     SeoModule,
+    ContentAutopilotModule,
     LegalPagesModule,
     AutomationsModule,
     RoutingModule,

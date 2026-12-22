@@ -44,6 +44,8 @@ export const GLOSSARY_PAGES: ContentPage[] = [
           'Coexistencia: la opción de Meta para usar el mismo número en la app de WhatsApp Business del celular y en la Cloud API a la vez.',
           'Verificación del negocio: la revisión con la que Meta confirma que la empresa existe; es uno de los caminos para subir el límite de envío.',
           'Webhook: el aviso automático que Meta envía al sistema cada vez que llega un mensaje o cambia el estado de uno enviado (entregado, leído, fallido).',
+          'Proveedor de tecnología (Tech Provider): una empresa de software, como un CRM, cuya app Meta revisó y aprobó para que otras empresas conecten sus propias cuentas de WhatsApp, Instagram o Messenger sin un intermediario.',
+          'WhatsApp Web o extensiones: herramientas que automatizan la app de WhatsApp desde el navegador. Meta no las autoriza para empresas y el número puede quedar bloqueado; la alternativa es la API oficial.',
         ],
       },
       {
