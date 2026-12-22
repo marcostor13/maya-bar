@@ -236,7 +236,7 @@ export const isGsc = (g: SeoRun['gsc']): g is GscSummary => !!g && 'impressions'
             </div>
             <div class="field">
               <label class="label" for="seo-q">Preguntas de IA por día</label>
-              <input id="seo-q" class="input" type="number" min="1" max="30" [(ngModel)]="form.questionsPerDay" />
+              <input id="seo-q" class="input" type="number" min="1" max="40" [(ngModel)]="form.questionsPerDay" />
               <p class="hint">
                 Cada pregunta se hace a {{ c.geoProviders.length }} asistente(s) ({{ providerNames(c.geoProviders) }}) y cuesta unos
                 US$ 0,05 cada una. Con 6 al día se recorre el banco de 30 preguntas cada 5 días.

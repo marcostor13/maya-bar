@@ -9,6 +9,7 @@ import { GeoClient, type GeoProvider } from '../src/seo/geo.client';
 import { SeoService, limaDay } from '../src/seo/seo.service';
 import { SeoConfig, SeoRun, type SeoDraft } from '../src/seo/seo.schemas';
 import { GuideWriter } from '../src/seo/guide-writer';
+import { GEO_QUESTIONS } from '../src/seo/geo-questions';
 import { SeoDraftsService } from '../src/seo/seo-drafts.service';
 
 const SITE = 'https://site.test';
@@ -138,7 +139,7 @@ describe('Monitoreo SEO/GEO (HU103, e2e)', () => {
     await http()
       .put('/admin/seo/config')
       .set(bearer(admin))
-      .send({ questionsPerDay: 30 })
+      .send({ questionsPerDay: GEO_QUESTIONS.length })
       .expect(200);
     const run = await seo.run('cron');
     const again = await seo.run('cron');
@@ -153,7 +154,7 @@ describe('Monitoreo SEO/GEO (HU103, e2e)', () => {
     ]);
     // Primera corrida: todas las URL a IndexNow.
     expect(run.indexnow!.sent).toEqual([`${SITE}/a`, `${SITE}/b`, `${SITE}/c`]);
-    expect(run.geo).toHaveLength(60);
+    expect(run.geo).toHaveLength(GEO_QUESTIONS.length * 2);
     const claude = run.geo.find((g) => g.provider === 'claude')!;
     expect(claude).toMatchObject({
       mentioned: true,

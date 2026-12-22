@@ -35,7 +35,7 @@ class SeoConfigDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(30)
+  @Max(40)
   questionsPerDay?: number;
 
   @IsOptional()
