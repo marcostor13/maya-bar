@@ -67,7 +67,8 @@ describe('ContentOAuthService («Conectar» del piloto automático)', () => {
     expect(svc.verifyState(st, 'tiktok')).toBeNull();
     expect(
       svc.verifyState(
-        st.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A')),
+        // El primer carácter de la firma: el último lleva bits de relleno que no cambian los bytes.
+        st.replace(/\.(.)/, (_, c) => (c === 'A' ? '.B' : '.A')),
         'linkedin',
       ),
     ).toBeNull();
