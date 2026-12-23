@@ -83,4 +83,19 @@ describe('Link público de la cotización (HU68)', () => {
     expect(el().textContent).not.toContain('Aceptar cotización');
     expect(fixture.componentInstance.notice()).toContain('en proceso');
   });
+  it('HU131 C7: con marca blanca de agencia no lleva el sello', async () => {
+    await setup({ madeWith: false });
+    expect(el().querySelector('.pq-card')).toBeTruthy();
+    expect(el().querySelector('app-made-with')).toBeNull();
+  });
+  it('lleva el sello «Hecho con Maya CRM» con UTMs y sin datos del cliente (HU131)', async () => {
+    await setup();
+    const a = el().querySelector('app-made-with a') as HTMLAnchorElement;
+    expect(a).toBeTruthy();
+    expect(a.textContent).toContain('Maya CRM');
+    expect(a.href).toContain('utm_campaign=cotizacion');
+    expect(a.href).not.toContain('tok');
+    expect(a.target).toBe('_blank');
+    expect(a.rel).toContain('noopener');
+  });
 });

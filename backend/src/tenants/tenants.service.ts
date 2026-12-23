@@ -165,6 +165,7 @@ export class TenantsService {
       };
     },
     now = new Date(),
+    attempt = 0,
   ): Promise<void> {
     const tenant = await this.tenantModel.findById(tenantId).exec();
     if (!tenant) throw new NotFoundException('Tenant not found');
@@ -194,8 +195,14 @@ export class TenantsService {
     // N meses cuentan desde que empieza el periodo pagado; en mensual automático
     // el descuento de una vez termina 2 días antes del cobro, para que el monto
     // nuevo llegue a Mercado Pago a tiempo (HU54).
+    // Con implementación (HU98) el primer periodo del plan empieza en su primer
+    // cobro, no hoy: si no, el descuento vencería antes de aplicarse (HU132 R2).
+    const planStart = p.periodEnd ?? base;
+    const planEnd = p.periodEnd
+      ? addMonths(p.periodEnd, PERIOD_MONTHS[p.period])
+      : from;
     let couponEnds = p.coupon
-      ? discountEndsAt(p.coupon, from, base)
+      ? discountEndsAt(p.coupon, planEnd, planStart)
       : undefined;
     if (couponEnds && p.coupon?.duration === 'once' && p.mpPreapprovalId)
       couponEnds = new Date(couponEnds.getTime() - 2 * 86400_000);
@@ -210,9 +217,14 @@ export class TenantsService {
     // bajada se conserva para la siguiente renovación.
     const keepPending =
       !scheduled && current === p.plan && !!tenant.subscription?.pendingPlan;
-    await this.tenantModel
+    // Condicional al fin leído: un cobro o un mes gratis (HU132) que entre a la
+    // vez no se pierde; se recalcula con el fin nuevo.
+    const res = await this.tenantModel
       .updateOne(
-        { _id: tenant._id },
+        {
+          _id: tenant._id,
+          'subscription.currentPeriodEnd': prevEnd ?? null,
+        },
         {
           $set: {
             ...(scheduled
@@ -268,6 +280,13 @@ export class TenantsService {
         },
       )
       .exec();
+    if (res.matchedCount === 0) {
+      if (attempt >= 4)
+        throw new ConflictException(
+          'La suscripción cambió mientras se activaba',
+        );
+      return this.activatePlan(tenantId, p, now, attempt + 1);
+    }
     this.billing?.invalidate(String(tenant._id));
   }
 

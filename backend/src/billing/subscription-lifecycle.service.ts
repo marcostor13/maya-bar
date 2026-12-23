@@ -17,6 +17,7 @@ import { CheckoutSession } from './checkout-session.schema';
 import { BillingHooks, type PaymentChange } from './billing-hooks.service';
 import { BillingAccessService } from './billing-access.service';
 import { CheckoutService } from './checkout.service';
+import { ReferralsService } from './referrals/referrals.service';
 import { PLANS, addMonths, priceFor } from './plans.catalog';
 import { agreedPrice } from './agreed-price';
 
@@ -55,6 +56,7 @@ export class SubscriptionLifecycleService implements OnModuleInit {
     private mp: MercadoPagoClient,
     private planChange: PlanChangeService,
     private access: BillingAccessService,
+    private referrals: ReferralsService,
   ) {}
 
   onModuleInit() {
@@ -252,6 +254,13 @@ export class SubscriptionLifecycleService implements OnModuleInit {
       )
       .exec();
     this.access.invalidate(String(tenant._id));
+    // Referido (HU132): el primer cobro del plan premia a quien recomendó. Un
+    // fallo aquí no frena el cobro; el del mes siguiente lo reintenta.
+    try {
+      await this.referrals.onPlanCharged(tenant._id);
+    } catch (err) {
+      this.logger.error(`Referido de ${String(tenant._id)}: ${String(err)}`);
+    }
     // Bajada programada (HU52): entra con el primer cobro del periodo nuevo.
     await this.planChange.applyPending(tenant._id);
     const fresh = await this.tenants.findById(tenant._id).lean().exec();

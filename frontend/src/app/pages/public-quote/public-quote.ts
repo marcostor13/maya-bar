@@ -7,6 +7,7 @@ import { LucideAngularModule, CheckCircle2, XCircle, CreditCard, FileText, Loade
 import { ToastService } from '../../shared/toast';
 import { ConfirmService } from '../../shared/confirm';
 import { environment } from '../../../environments/environment';
+import { MadeWithComponent } from '../../shared/made-with';
 
 export interface PublicQuote {
   number: string;
@@ -26,6 +27,8 @@ export interface PublicQuote {
   company: { name: string; logo: string; color: string };
   customerName: string;
   pdfUrl: string;
+  /** `false` con marca blanca de agencia: sin sello de Maya. */
+  madeWith?: boolean;
 }
 
 const API = `${environment.apiUrl}/public/quotes`;
@@ -34,7 +37,7 @@ const API = `${environment.apiUrl}/public/quotes`;
 @Component({
   selector: 'app-public-quote',
   standalone: true,
-  imports: [LucideAngularModule, DecimalPipe, DatePipe, FormsModule],
+  imports: [LucideAngularModule, DecimalPipe, DatePipe, FormsModule, MadeWithComponent],
   template: `
     <main class="pq">
       @if (loading()) {
@@ -110,12 +113,13 @@ const API = `${environment.apiUrl}/public/quotes`;
 
           <a class="pq-pdf" [href]="d.pdfUrl" target="_blank" rel="noopener"><lucide-icon [img]="FileText" [size]="16"></lucide-icon> Descargar PDF</a>
         </article>
+        @if (d.madeWith !== false) { <app-made-with source="cotizacion" /> }
       }
     </main>
   `,
   styles: [`
     :host { display: block; min-height: 100vh; background: var(--color-bg-app); }
-    .pq { width: 100%; box-sizing: border-box; padding: 32px 16px; display: flex; justify-content: center; }
+    .pq { width: 100%; box-sizing: border-box; padding: 32px 16px; display: flex; flex-direction: column; align-items: center; }
     .pq-state { padding: 48px 24px; text-align: center; max-width: 480px; }
     .pq-card { width: 100%; max-width: 760px; padding: 32px; display: flex; flex-direction: column; gap: 20px; --accent: var(--color-brand); }
     .pq-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }

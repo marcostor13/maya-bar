@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument } from 'mongoose';
+import { HydratedDocument, Types } from 'mongoose';
 
 export type CouponDocument = HydratedDocument<Coupon>;
 
@@ -61,6 +61,17 @@ export class Coupon {
   /** Texto público (landing, checkout). */
   @Prop()
   label?: string;
+
+  /** HU132: cupón de referido de esta empresa (uno por empresa). */
+  @Prop({ type: Types.ObjectId, ref: 'Tenant' })
+  referrerTenantId?: Types.ObjectId;
 }
 
 export const CouponSchema = SchemaFactory.createForClass(Coupon);
+CouponSchema.index(
+  { referrerTenantId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { referrerTenantId: { $exists: true } },
+  },
+);

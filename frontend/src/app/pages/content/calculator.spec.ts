@@ -67,7 +67,8 @@ describe('Calculadora del costo de WhatsApp (HU92)', () => {
       expect(el.querySelectorAll('tbody tr').length).toBe(CALC_MARKETS.length);
       expect(el.querySelectorAll('.faq').length).toBeGreaterThanOrEqual(4);
       expect(el.querySelector('a[href="/demo"]')).toBeTruthy();
-      expect(el.querySelector('a[href^="https://wa.me/"]')).toBeTruthy();
+      const wa = el.querySelector<HTMLAnchorElement>('.cta-actions a[href^="https://wa.me/"]')!;
+      expect(new URL(wa.href).searchParams.get('text')).toContain('calculadora');
       expect(el.querySelector('[aria-live="polite"]')).toBeTruthy();
       for (const i of el.querySelectorAll('input, select')) expect(el.querySelector(`label[for="${i.id}"]`), i.id).toBeTruthy();
       const types = [...document.head.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent!)['@type']);

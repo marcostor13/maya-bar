@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { PlanLimitsService } from '../billing/plan-limits.service';
 import { InjectModel } from '@nestjs/mongoose';
+import { showsMayaSeal } from '../agency/white-label';
 import { Model, Types } from 'mongoose';
 import { randomUUID } from 'crypto';
 import { Event, type EventTicketType } from './event.schema';
@@ -196,6 +197,7 @@ export class EventsService {
     brand: PublicBrand | null;
     venue: PublicVenue | null;
     payments: { online: boolean; feeIncluded: boolean };
+    madeWith: boolean;
   }> {
     const event = await this.eventModel
       .findOne({ slug, status: 'published' })
@@ -242,6 +244,7 @@ export class EventsService {
       brand,
       venue,
       payments: { online, feeIncluded: true },
+      madeWith: await showsMayaSeal(this.tenantModel, String(event.tenantId)),
     };
   }
 

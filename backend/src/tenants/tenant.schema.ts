@@ -56,6 +56,8 @@ export interface TenantSubscription {
   renewalNoticeFor?: Date;
   /** Cobros recurrentes que ya movieron el periodo (HU48): idempotencia. */
   appliedPayments?: string[];
+  /** Referidos cuyo mes gratis ya se sumó al periodo (HU132): idempotencia. */
+  referralCredits?: string[];
   /** Precio fundador congelado (HU54). */
   founder?: boolean;
 }

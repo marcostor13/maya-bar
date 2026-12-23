@@ -6,6 +6,7 @@ import { environment } from '../../../environments/environment';
 import { pageBySlug } from './content.data';
 import { ContentPage, KIND_LABEL, publishedOf } from './content.model';
 import { ContentShellComponent } from './content-shell';
+import { waDemoUrl } from './wa-link';
 
 /** "2026-11-25" → "25 de noviembre de 2026" (sin depender de la zona horaria). */
 export function longDate(iso: string): string {
@@ -108,7 +109,7 @@ export function longDate(iso: string): string {
           <h2>Míralo funcionando antes de contratar</h2>
           <p>Entra a la demo con datos de ejemplo, sin registrarte, o pide una demo en vivo por WhatsApp. Sin permanencia y, si prefieres, lo dejamos funcionando por ti.</p>
           <div class="cta-actions">
-            <a class="btn btn-primary btn-lg" href="https://wa.me/{{ waNumber }}?text=Hola%2C%20quiero%20ver%20una%20demo%20de%20Maya%20CRM" target="_blank" rel="noopener">Pide tu demo <lucide-icon [img]="ArrowRight" [size]="18" /></a>
+            <a class="btn btn-primary btn-lg" [href]="demoUrl()" target="_blank" rel="noopener">Pide tu demo <lucide-icon [img]="ArrowRight" [size]="18" /></a>
             <a class="btn btn-secondary btn-lg" routerLink="/demo">Explora la demo sin registrarte</a>
             <a class="btn btn-ghost btn-lg" routerLink="/" fragment="precios">Ver precios</a>
           </div>
@@ -199,6 +200,8 @@ export class ContentPageComponent {
   readonly related = computed(() =>
     (this.page()?.related ?? []).map((s) => pageBySlug(s)).filter((p): p is ContentPage => !!p),
   );
+  /** Botón de demo con el título de la página en el mensaje (HU131). */
+  readonly demoUrl = computed(() => waDemoUrl(this.waNumber, this.page()?.h1));
   readonly date = longDate;
   readonly kindLabel = (p: ContentPage) => KIND_LABEL[p.kind];
 

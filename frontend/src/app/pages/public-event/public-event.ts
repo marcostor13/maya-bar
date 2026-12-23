@@ -21,6 +21,7 @@ import { loadSpotifyIframeApi, spotifyUri, type SpotifyController } from '../../
 import { currentHost, isCustomDomain } from '../../shared/custom-domain';
 import { applyTabBrand } from '../../shared/page-brand';
 import { ToastService } from '../../shared/toast';
+import { MadeWithComponent } from '../../shared/made-with';
 import { buildIcs, ctaLabel, forgetTicket, googleCalendarUrl, loadTicket, mapsUrl, saveTicket } from './public-event-utils';
 const API = environment.apiUrl;
 
@@ -180,7 +181,7 @@ function hexToRgba(hex: string, opacity: number): string {
 @Component({
   selector: 'app-public-event',
   standalone: true,
-  imports: [ReactiveFormsModule, LucideAngularModule, NgStyle],
+  imports: [ReactiveFormsModule, LucideAngularModule, NgStyle, MadeWithComponent],
   template: `
     <div class="pe-shell">
 
@@ -590,6 +591,9 @@ function hexToRgba(hex: string, opacity: number): string {
         }
 
       }
+      @if (!loading() && ev() && madeWith()) {
+        <app-made-with [class.pe-made-bar]="hasCtaBar()" source="evento" [dark]="true" />
+      }
     </div>
   `,
   styles: [`
@@ -717,6 +721,9 @@ function hexToRgba(hex: string, opacity: number): string {
     .pe-title { font-size:26px; font-weight:800; margin:0 0 20px; font-family:var(--font-heading); line-height:1.25; color:var(--color-text-main); }
     .pe-meta { display:flex; flex-wrap:wrap; gap:12px; }
     .pe-meta-item { display:flex; align-items:center; gap:6px; font-size:14px; font-weight:500; color:var(--color-text-muted); background:var(--color-bg-app); padding:6px 12px; border-radius:var(--radius-pill); }
+
+    /* Sello (HU131): deja libre el alto de la barra fija para que no lo tape. */
+    .pe-made-bar { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
 
     /* ── CTA bar ── */
     .pe-cta-bar {
@@ -1010,6 +1017,8 @@ export class PublicEventComponent implements OnInit, OnDestroy {
   loadError = signal(false);
   ev = signal<PublicEvent | null>(null);
   brand = signal<PublicBrand | null>(null);
+  /** `false` con marca blanca de agencia: sin sello de Maya (HU131). */
+  madeWith = signal(true);
   venue = signal<PublicVenue | null>(null);
   showDetails = signal(false);
   /** Volvió con una entrada guardada en este dispositivo. */
@@ -1030,6 +1039,8 @@ export class PublicEventComponent implements OnInit, OnDestroy {
   private customFieldValues: Record<string, string> = {};
 
   hasDesign = computed(() => !!this.ev()?.invitationDesign?.elements?.length);
+  /** Hay barra fija abajo: evento lleno o diseño sin botón propio. */
+  hasCtaBar = computed(() => !this.registered() && ((this.spotsLeft() === 0 && (this.ev()?.capacity ?? 0) > 0) || !this.hasButtonEl()));
   hasButtonEl = computed(() => !!this.ev()?.invitationDesign?.elements?.some(e => e.type === 'button'));
   customFields = computed(() => this.ev()?.formFields ?? []);
 
@@ -1194,11 +1205,12 @@ export class PublicEventComponent implements OnInit, OnDestroy {
     this.notFound.set(false);
     this.loadError.set(false);
     this.http
-      .get<{ event: PublicEvent; registrationsCount: number; brand?: PublicBrand | null; venue?: PublicVenue | null; payments?: { online: boolean } }>(`${API}/public/events/${slug}`)
+      .get<{ event: PublicEvent; registrationsCount: number; brand?: PublicBrand | null; venue?: PublicVenue | null; payments?: { online: boolean }; madeWith?: boolean }>(`${API}/public/events/${slug}`)
       .subscribe({
         next: (res) => {
           this.ev.set(res.event);
           this.brand.set(res.brand ?? null);
+          this.madeWith.set(res.madeWith !== false);
           this.venue.set(res.venue ?? null);
           this.online.set(!!res.payments?.online);
           this.ticketType.set(this.ticketTypes().find(t => this.left(t) > 0)?.key ?? '');

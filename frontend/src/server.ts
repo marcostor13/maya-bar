@@ -260,7 +260,7 @@ app.get('/llms-full.txt', (_req, res, next) => {
 
 // Páginas prerenderizadas (`app.routes.server.ts`): `express.static` con
 // `index: false` no abre `privacidad/index.html`, así que se sirven a mano.
-const PRERENDERED = ['/privacidad', '/terminos', '/eliminacion-datos', '/herramientas/calculadora-costo-whatsapp', ...CONTENT_SLUGS.map((s) => `/${s}`)];
+const PRERENDERED = ['/privacidad', '/terminos', '/eliminacion-datos', '/herramientas/calculadora-costo-whatsapp', '/partners', ...CONTENT_SLUGS.map((s) => `/${s}`)];
 app.get(PRERENDERED, (req, res, next) => {
   res.setHeader('Cache-Control', 'no-cache, max-age=0, must-revalidate');
   res.sendFile(join(req.path.slice(1), 'index.html'), { root: browserDistFolder }, (err) =>

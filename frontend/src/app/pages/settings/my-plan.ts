@@ -4,13 +4,14 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import {
-  LucideAngularModule, CreditCard, Gauge, Receipt, FileText, Save, Sparkles,
+  LucideAngularModule, CreditCard, Gauge, Receipt, FileText, Save, Sparkles, Gift,
 } from 'lucide-angular';
 import { environment } from '../../../environments/environment';
 import { ToastService } from '../../shared/toast';
 import { BillingStatus, BillingStatusService } from '../../shared/billing-status.service';
 import { PlanChangePanelComponent } from './plan-change-panel';
 import { AddonsPanelComponent } from './addons-panel';
+import { ReferralsPanelComponent } from './referrals-panel';
 
 export interface UsageResource { key: string; limit: number | null; used: number }
 export interface CreditBalance {
@@ -60,7 +61,7 @@ export function usagePercent(used: number, limit: number | null): number {
 @Component({
   selector: 'app-my-plan',
   standalone: true,
-  imports: [FormsModule, RouterLink, DatePipe, DecimalPipe, LucideAngularModule, PlanChangePanelComponent, AddonsPanelComponent],
+  imports: [FormsModule, RouterLink, DatePipe, DecimalPipe, LucideAngularModule, PlanChangePanelComponent, AddonsPanelComponent, ReferralsPanelComponent],
   template: `
     <div class="page animate-fade-in">
       <div class="page-header">
@@ -160,6 +161,17 @@ export function usagePercent(used: number, limit: number | null): number {
         </div>
         <app-addons-panel (changed)="reloadStatus()" />
       </section>
+
+      <!-- Referidos (HU132) -->
+      @if (hasReferrals()) {
+      <section class="card section" id="referidos">
+        <div class="section-head">
+          <div class="section-icon"><lucide-icon [img]="Gift" [size]="20" /></div>
+          <h2 class="section-title">Recomienda y gana</h2>
+        </div>
+        <app-referrals-panel (unavailable)="hasReferrals.set(false)" />
+      </section>
+      }
 
       <!-- 3. Pagos -->
       <section class="card section">
@@ -291,12 +303,13 @@ export class MyPlanComponent implements OnInit {
   private api = `${environment.apiUrl}/billing`;
 
   readonly CreditCard = CreditCard; readonly Gauge = Gauge; readonly Receipt = Receipt;
-  readonly FileText = FileText; readonly Save = Save; readonly Sparkles = Sparkles;
+  readonly FileText = FileText; readonly Save = Save; readonly Sparkles = Sparkles; readonly Gift = Gift;
 
   status = this.billing.status;
   usage = signal<UsageResponse | null>(null);
   payments = signal<PaymentRow[]>([]);
   info: BillingInfo = { docType: 'boleta', docNumber: '', legalName: '', address: '', email: '' };
+  hasReferrals = signal(true);
   saving = signal(false);
   formError = signal('');
   /** Sin Zone.js: el formulario se pinta cuando llegan los datos guardados. */

@@ -118,6 +118,7 @@ describe('Panel de suscripciones (HU57)', () => {
     await setup();
     const f = TestBed.createComponent(CouponsAdminComponent);
     f.detectChanges();
+    http.expectOne(`${API.replace('/admin', '')}/referrals/admin`).flush([]);
     http.expectOne(`${API}/coupons`).flush([]);
     const c = f.componentInstance;
     c.openNew();
@@ -142,6 +143,15 @@ describe('Panel de suscripciones (HU57)', () => {
     await setup();
     const f = TestBed.createComponent(CouponsAdminComponent);
     f.detectChanges();
+    http.expectOne(`${API.replace('/admin', '')}/referrals/admin`).flush([{ id: 'r1', referrer: 'Acme', referred: 'Beta', couponCode: 'AMIGOABC234', status: 'pending', pendingReason: 'Cobro automático de Mercado Pago' }]);
+    f.detectChanges();
+    const ref = (f.nativeElement as HTMLElement).querySelector('[data-referral]')!;
+    expect(ref.textContent).toContain('Por aplicar');
+    expect(ref.textContent).toContain('Cobro automático de Mercado Pago');
+    ref.querySelector('button')!.click();
+    await vi.waitFor(() => http.expectOne((r) => r.method === 'POST' && r.url.endsWith('/referrals/admin/r1/apply')).flush({ ok: true }));
+    expect(toast.success).toHaveBeenCalledWith('Premio marcado como aplicado');
+    http.expectOne(`${API.replace('/admin', '')}/referrals/admin`).flush([]);
     http.expectOne(`${API}/coupons`).flush([]);
     const c = f.componentInstance;
     c.openNew();

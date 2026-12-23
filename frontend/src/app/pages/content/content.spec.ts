@@ -102,7 +102,7 @@ describe('Páginas de contenido (HU79–HU83)', () => {
     expect(xml).toContain('<loc>https://mayacrm.site/privacidad</loc>');
     for (const s of CONTENT_SLUGS) expect(xml).toContain(`<loc>https://mayacrm.site/${s}</loc>`);
     expect(xml).toContain('<loc>https://mayacrm.site/blog</loc>');
-    expect(xml.match(/<url>/g)).toHaveLength(7 + CONTENT_SLUGS.length);
+    expect(xml.match(/<url>/g)).toHaveLength(8 + CONTENT_SLUGS.length);
   });
 
   it('llms.txt conserva la base y añade precios y el índice; llms-full trae el texto', () => {
@@ -141,6 +141,9 @@ describe('Páginas de contenido (HU79–HU83)', () => {
     expect(ld).toEqual(expect.arrayContaining(['Article', 'BreadcrumbList', 'FAQPage']));
     expect(document.head.querySelector("link[rel='canonical']")?.getAttribute('href')).toContain('/comparar/kommo');
     expect(document.title).toBe(p.title);
+    // HU131 C4: el botón de demo de la página dice qué se estaba leyendo.
+    const wa = el.querySelector<HTMLAnchorElement>('.cta-actions a[href^="https://wa.me/"]')!;
+    expect(new URL(wa.href).searchParams.get('text')).toContain(p.h1);
   });
 
   it('/recursos deja JSON-LD CollectionPage con la lista de páginas y migas', async () => {

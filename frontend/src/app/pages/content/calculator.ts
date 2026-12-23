@@ -4,6 +4,7 @@ import { LucideAngularModule, ArrowRight, ChevronRight } from 'lucide-angular';
 import { SeoService } from '../../shared/seo';
 import { environment } from '../../../environments/environment';
 import { ContentShellComponent } from './content-shell';
+import { waDemoUrl } from './wa-link';
 import { longDate } from './content-page';
 import { fmtNum, fmtUsd } from './facts';
 import { CALC_MARKETS, FREE_SERVICE_PER_MONTH, WA_EFFECTIVE, WA_RATES, WaCounts, toCount, waEstimate } from './wa-cost';
@@ -121,7 +122,7 @@ export const CALC_FAQS = [
         <h2>Envía y responde por WhatsApp desde un solo CRM</h2>
         <p>Maya CRM usa la API oficial, estima el costo de cada envío y no les suma recargo a los mensajes de Meta.</p>
         <div class="cta-actions">
-          <a class="btn btn-primary btn-lg" href="https://wa.me/{{ waNumber }}?text=Hola%2C%20quiero%20ver%20una%20demo%20de%20Maya%20CRM" target="_blank" rel="noopener">Pide tu demo <lucide-icon [img]="ArrowRight" [size]="18" /></a>
+          <a class="btn btn-primary btn-lg" [href]="demoUrl" target="_blank" rel="noopener">Pide tu demo <lucide-icon [img]="ArrowRight" [size]="18" /></a>
           <a class="btn btn-secondary btn-lg" routerLink="/demo">Explora la demo sin registrarte</a>
         </div>
       </section>
@@ -170,7 +171,7 @@ export const CALC_FAQS = [
   ],
 })
 export class WaCalculatorComponent {
-  readonly waNumber = environment.whatsappNumber;
+  readonly demoUrl = waDemoUrl(environment.whatsappNumber, 'la calculadora de costo de WhatsApp');
   readonly ArrowRight = ArrowRight;
   readonly ChevronRight = ChevronRight;
   readonly markets = CALC_MARKETS;

@@ -20,6 +20,7 @@ import { BillingMailer } from '../billing/emails/billing-mailer.service';
 import { PlanChangeService } from '../billing/plan-change.service';
 import { AddonsService } from '../billing/addons.service';
 import { CouponsService } from '../billing/coupons/coupons.service';
+import { ReferralsService } from '../billing/referrals/referrals.service';
 import { ADDONS, isAddonId } from '../billing/addons.catalog';
 import { T, type PlanInfo } from '../billing/emails/billing-email.templates';
 
@@ -56,6 +57,7 @@ export class AccountProvisioningService implements OnModuleInit {
     @Optional() private planChange?: PlanChangeService,
     @Optional() private addons?: AddonsService,
     @Optional() private coupons?: CouponsService,
+    @Optional() private referrals?: ReferralsService,
   ) {}
 
   onModuleInit() {
@@ -243,6 +245,14 @@ export class AccountProvisioningService implements OnModuleInit {
           accountUrl: this.mailer.frontendUrl('/settings/plan'),
         }),
       });
+
+    // Referido (HU132): un fallo aquí nunca frena el alta del cliente. En la
+    // mensual con implementación el plan aún no se pagó: premia su primer cobro.
+    try {
+      if (!s.planStartsAt) await this.referrals?.onFulfilled(s, tenantId);
+    } catch (err) {
+      this.logger.error(`Referido de ${s.publicId}: ${String(err)}`);
+    }
 
     await checkout.markFulfilled(id, tenantId);
   }

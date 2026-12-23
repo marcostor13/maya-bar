@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, Plus, TicketPercent } from 'lucide-angular';
 import { ToastService } from '../../shared/toast';
 import { FormPageComponent } from '../../shared/form-page';
+import { ReferralsAdminComponent } from './referrals-admin';
 import { environment } from '../../../environments/environment';
 import { PERIOD_LABEL, planName } from './billing-admin.shared';
 
@@ -65,7 +66,7 @@ const EMPTY: CouponForm = {
 @Component({
   selector: 'app-coupons-admin',
   standalone: true,
-  imports: [DatePipe, FormsModule, LucideAngularModule, FormPageComponent],
+  imports: [DatePipe, FormsModule, LucideAngularModule, FormPageComponent, ReferralsAdminComponent],
   template: `
     <div class="bar">
       <p class="muted">Descuentos para el checkout. El código no se cambia una vez creado.</p>
@@ -101,6 +102,8 @@ const EMPTY: CouponForm = {
         </table>
       </div>
     }
+
+    <app-referrals-admin />
 
     @if (form(); as f) {
       <app-form-page [title]="f._id ? 'Editar cupón ' + f.code : 'Nuevo cupón'" subtitle="Lo que vale, para qué planes y cuánto dura."

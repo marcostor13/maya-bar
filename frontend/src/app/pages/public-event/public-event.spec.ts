@@ -16,13 +16,14 @@ describe('PublicEventComponent: música (HU22)', () => {
   const btn = () => el().querySelector('.pe-music-btn') as HTMLButtonElement | null;
   const win = window as unknown as Record<string, unknown>;
 
-  async function load(music: Music) {
+  async function load(music: Music, extra: object = {}) {
     http.expectOne((r) => r.url.endsWith('/public/events/fiesta')).flush({
       event: {
         _id: 'e1', title: 'Fiesta', date: '2026-12-01', capacity: 0, price: 0, status: 'published',
         invitationDesign: { version: '1', background: { type: 'color', color: '#000' }, elements: [], music },
       },
       registrationsCount: 0,
+      ...extra,
     });
     fixture.detectChanges();
     await fixture.whenStable();
@@ -53,6 +54,21 @@ describe('PublicEventComponent: música (HU22)', () => {
     resetSpotifyIframeApiForTests();
     delete win['SpotifyIframeApi'];
     vi.restoreAllMocks();
+  });
+
+  it('HU131: el evento cargado lleva el sello y reserva el alto de la barra fija', async () => {
+    expect(el().querySelector('app-made-with')).toBeNull();
+    await load({ embedCode: '' });
+    expect(el().querySelector('.pe-cta-bar')).toBeTruthy();
+    const seal = el().querySelector('app-made-with')!;
+    expect(seal.classList).toContain('pe-made-bar');
+    expect(seal.querySelector('a')!.href).toContain('utm_campaign=evento');
+  });
+
+  it('HU131 C7: con marca blanca de agencia no lleva el sello', async () => {
+    await load({ embedCode: '' }, { madeWith: false });
+    expect(el().querySelector('.pe-cta-bar')).toBeTruthy();
+    expect(el().querySelector('app-made-with')).toBeNull();
   });
 
   it('sin música no hay botón', async () => {

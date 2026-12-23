@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
+import { showsMayaSeal } from '../agency/white-label';
 import { randomBytes } from 'crypto';
 import { Model, Types } from 'mongoose';
 import { Customer } from '../customers/customer.schema';
@@ -458,12 +459,14 @@ export class QuotesService implements OnModuleInit {
       q.viewedAt = new Date();
       await q.save();
     }
-    const [tenant, customer, connected] = await Promise.all([
+    const [tenant, customer, connected, madeWith] = await Promise.all([
       this.tenants.findById(q.tenantId).lean().exec(),
       q.customerId ? this.customers.findById(q.customerId).lean().exec() : null,
       this.tickets.status(String(q.tenantId)).then((s) => s.connected),
+      showsMayaSeal(this.tenants, String(q.tenantId)),
     ]);
     return {
+      madeWith,
       number: q.number,
       status: q.status,
       currency: q.currency,

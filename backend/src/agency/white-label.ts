@@ -54,6 +54,14 @@ export async function brandForTenant(
     : MAYA_BRAND;
 }
 
+/** El sello «Hecho con Maya CRM» (HU131) no sale en empresas con marca blanca. */
+export async function showsMayaSeal(
+  tenants: Model<Tenant>,
+  tenantId: string,
+): Promise<boolean> {
+  return (await brandForTenant(tenants, tenantId)) === MAYA_BRAND;
+}
+
 export function brandOf(t: Tenant): Brand {
   const wl = t.whiteLabel ?? {};
   return {

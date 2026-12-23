@@ -134,6 +134,11 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/content/calculator').then(m => m.WaCalculatorComponent),
   },
   {
+    // Programa de partners para agencias (HU132).
+    path: 'partners',
+    loadComponent: () => import('./pages/content/partners').then(m => m.PartnersComponent),
+  },
+  {
     path: 'blog',
     resolve: { guides: publishedGuidesResolver },
     loadComponent: () => import('./pages/content/blog').then(m => m.BlogComponent),

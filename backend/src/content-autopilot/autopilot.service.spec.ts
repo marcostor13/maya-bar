@@ -69,7 +69,7 @@ const TITLES = [
 beforeAll(async () => {
   mongod = await MongoMemoryServer.create();
   conn = await mongoose.createConnection(mongod.getUri()).asPromise();
-});
+}, 60_000); // Mongo en memoria tarda en arrancar con la suite en paralelo.
 afterAll(async () => {
   await conn.close();
   await mongod.stop();

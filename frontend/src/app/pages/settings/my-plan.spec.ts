@@ -12,7 +12,7 @@ describe('MyPlanComponent (HU44)', () => {
   let http: HttpTestingController;
   const toast = { success: vi.fn(), error: vi.fn() };
 
-  async function render(info: object | null = null) {
+  async function render(info: object | null = null, referrals: object = { code: 'AMIGOABC234', link: 'https://x/checkout?cupon=AMIGOABC234', discountPct: 15, rewardMonths: 1, monthsEarned: 0, referrals: [] }) {
     await TestBed.configureTestingModule({
       imports: [MyPlanComponent],
       providers: [
@@ -44,6 +44,7 @@ describe('MyPlanComponent (HU44)', () => {
     // Panel de cambio de plan (HU52) del plan activo.
     http.match(`${API}/plan/options`).forEach(r => r.flush({ current: 'inicia', paid: true, cancelAtPeriodEnd: false, plans: [], users: [] }));
     http.match(`${API}/addons`).forEach(r => r.flush({ currency: 'PEN', paid: true, aiCreditsPurchased: 0, campaignEmailsPurchased: 0, addons: [] }));
+    http.expectOne(`${API}/referrals`).flush(referrals);
     f.detectChanges();
     return { f, el: f.nativeElement as HTMLElement };
   }
@@ -63,6 +64,13 @@ describe('MyPlanComponent (HU44)', () => {
     expect(el.querySelector('[data-key="users"] .bar-fill')!.classList).toContain('bar-full');
     expect(el.querySelector('[data-key="aiCredits"]')!.textContent).toContain('375 disponibles');
     expect(el.textContent).toContain('Próximo cobro');
+  });
+
+  it('HU132 C12: la sección de referidos solo sale si la empresa tiene programa', async () => {
+    const { el } = await render();
+    expect(el.querySelector('#referidos')).toBeTruthy();
+    TestBed.resetTestingModule();
+    expect((await render(null, { available: false })).el.querySelector('#referidos')).toBeNull();
   });
 
   it('C2: lista los pagos con enlaces al comprobante', async () => {

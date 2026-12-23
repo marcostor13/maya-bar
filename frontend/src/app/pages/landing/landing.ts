@@ -659,6 +659,7 @@ const SAME_AS = [
           <a routerLink="/blog">Blog</a>
           <a routerLink="/herramientas/calculadora-costo-whatsapp">Calculadora de costo de WhatsApp</a>
           <a routerLink="/recursos">Comparativas y guías</a>
+          <a routerLink="/partners">Partners para agencias</a>
         </nav>
         <nav class="footer-links" aria-label="Soluciones">
           <h3>Soluciones</h3>

@@ -44,6 +44,9 @@ import {
   OnboardingTask,
   OnboardingTaskSchema,
 } from './onboarding/onboarding-task.schema';
+import { ReferralsController } from './referrals/referrals.controller';
+import { ReferralsService } from './referrals/referrals.service';
+import { Referral, ReferralSchema } from './referrals/referral.schema';
 import { Coupon, CouponSchema } from './coupons/coupon.schema';
 import { BillingNoticesService } from './emails/billing-notices.service';
 import {
@@ -70,6 +73,7 @@ import { User, UserSchema } from '../users/user.schema';
       { name: UsageLedger.name, schema: UsageLedgerSchema },
       { name: Payment.name, schema: PaymentSchema },
       { name: Coupon.name, schema: CouponSchema },
+      { name: Referral.name, schema: ReferralSchema },
       { name: OnboardingTask.name, schema: OnboardingTaskSchema },
       { name: BillingEvent.name, schema: BillingEventSchema },
       { name: CheckoutSession.name, schema: CheckoutSessionSchema },
@@ -88,6 +92,7 @@ import { User, UserSchema } from '../users/user.schema';
     PlanChangeController,
     AddonsController,
     OnboardingController,
+    ReferralsController,
   ],
   providers: [
     BillingMigrationService,
@@ -107,6 +112,7 @@ import { User, UserSchema } from '../users/user.schema';
     PlanChangeService,
     AddonsService,
     CouponsService,
+    ReferralsService,
     OnboardingService,
     BillingEventsService,
     CheckoutService,
@@ -127,6 +133,7 @@ import { User, UserSchema } from '../users/user.schema';
     PlanChangeService,
     AddonsService,
     CouponsService,
+    ReferralsService,
   ],
 })
 export class BillingModule {}

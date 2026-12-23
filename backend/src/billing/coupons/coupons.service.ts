@@ -13,6 +13,7 @@ import { Coupon } from './coupon.schema';
 import { CheckoutSession } from '../checkout-session.schema';
 import { PERIOD_NAMES_ES } from './coupon-math';
 import { Tenant } from '../../tenants/tenant.schema';
+import { User } from '../../users/user.schema';
 import { agreedPrice } from '../agreed-price';
 import { isPlanId, withIgv } from '../plans.catalog';
 
@@ -65,6 +66,7 @@ export class CouponsService implements OnModuleInit {
     @InjectModel(CheckoutSession.name)
     private sessions: Model<CheckoutSession>,
     @InjectModel(Tenant.name) private tenants: Model<Tenant>,
+    @InjectModel(User.name) private users: Model<User>,
   ) {}
 
   /**
@@ -162,6 +164,40 @@ export class CouponsService implements OnModuleInit {
     const why = this.reason(c, plan, period, currency, new Date(), setupId);
     if (why) throw new BadRequestException(why);
     return c!;
+  }
+
+  /**
+   * HU132: el cupón de referido es solo para el primer pago de una empresa
+   * recomendada; ni la dueña del código ni quien ya contrató pueden usarlo.
+   */
+  async assertReferralAllowed(code: string, tenantId: string) {
+    const c = await this.coupons
+      .findOne({ code: normalizeCode(code) })
+      .lean()
+      .exec();
+    if (!c?.referrerTenantId) return;
+    if (String(c.referrerTenantId) === tenantId)
+      throw new BadRequestException('No puedes usar tu propio código');
+    const t = await this.tenants.findById(tenantId).lean().exec();
+    if (t?.legacy || t?.subscription?.period)
+      throw new BadRequestException(
+        'Este código es solo para el primer pago de empresas nuevas',
+      );
+  }
+
+  /**
+   * Checkout sin sesión (HU132 R11): si el correo es del administrador de una
+   * empresa, el alta activará el plan ahí (rama `existing`), así que rige la
+   * misma regla que desde su cuenta.
+   */
+  async assertReferralEmailAllowed(code: string, email: string) {
+    const u = await this.users
+      .findOne({ email: email.trim().toLowerCase() })
+      .select('tenantId role emailVerified')
+      .lean()
+      .exec();
+    if (u?.tenantId && u.role === 'TENANT_ADMIN' && u.emailVerified !== false)
+      await this.assertReferralAllowed(code, String(u.tenantId));
   }
 
   /** Reserva un cupo de forma atómica (al crear el checkout). */

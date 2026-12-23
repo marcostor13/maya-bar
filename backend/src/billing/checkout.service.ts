@@ -176,6 +176,8 @@ export class CheckoutService implements OnModuleInit {
     setup?: string,
   ) {
     const setupId = isSetupId(setup) ? setup : undefined;
+    if (coupon?.trim())
+      await this.coupons?.assertReferralAllowed(coupon, tenantId);
     const { q: priced, setupCoupon } = await this.applyCoupon(
       this.quote(plan, period, currency),
       coupon,
@@ -433,6 +435,13 @@ export class CheckoutService implements OnModuleInit {
         dto.buyer,
         dto.billing,
         ctx,
+      );
+    if (ctx.tenantId)
+      await this.coupons.assertReferralAllowed(dto.coupon, ctx.tenantId);
+    else
+      await this.coupons.assertReferralEmailAllowed(
+        dto.coupon,
+        dto.buyer.email,
       );
     // El cupo se reserva al crear el checkout; si no se llega a abrir el pago, se libera.
     const c = await this.coupons.reserve(

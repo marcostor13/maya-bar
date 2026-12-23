@@ -49,6 +49,7 @@ import { environment } from '../../../environments/environment';
           <a routerLink="/recursos">Recursos y guías</a>
           <a routerLink="/" fragment="precios">Precios</a>
           <a routerLink="/checkout">Contratar un plan</a>
+          <a routerLink="/partners">Partners para agencias</a>
           <a routerLink="/privacidad">Privacidad</a>
           <a routerLink="/terminos">Términos</a>
         </nav>
