@@ -46,7 +46,10 @@ jobs:
           key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('backend/package-lock.json') }}
       - name: e2e de API
         # La app real contra una Mongo en memoria: guards, DTO, multitenancy.
-        run: npm run test:e2e -- --ci --silent
+        # En dos tandas: un solo proceso con todas las suites agota los 4 GB de Node.
+        run: |
+          npm run test:e2e -- --ci --silent --shard=1/2
+          npm run test:e2e -- --ci --silent --shard=2/2
       - name: Build
         run: npm run build
 

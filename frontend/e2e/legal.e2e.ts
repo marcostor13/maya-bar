@@ -52,8 +52,12 @@ test('Precios: el primer pago coincide con el del checkout', async ({ page }) =>
   for (const period of ['Mensual', 'Anual']) {
     await page.goto('/precios');
     await page.getByRole('button', { name: period }).click();
+    // El enlace y el importe se pintan juntos: sin esperar se leía el periodo anterior.
+    const buy = page.locator('a[data-setup]');
+    await expect(buy).toHaveAttribute('href', new RegExp(`periodo=${period.toLowerCase()}`));
+    await expect(buy).toHaveAttribute('href', /moneda=PEN/);
     const today = (await page.locator('[data-test="hoy"]').textContent())!.replace(/[^\d,]/g, '').replace(',', '.');
-    await page.locator('a[data-setup]').click();
+    await buy.click();
     await expect(page.locator('[data-testid="due-today"]')).toContainText(/\d/);
     const checkout = (await page.locator('[data-testid="due-today"]').textContent())!.replace(/[^\d.]/g, '').replace(/\.(?=\d{3})/g, '');
     expect(Number(checkout)).toBeCloseTo(Number(today), 2);
