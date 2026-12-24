@@ -16,7 +16,7 @@ import { NativePushService } from '../../core/push.service';
 import { DevicePermissionsService } from '../../core/device-permissions.service';
 import { CallOverlayComponent } from '../../shared/calls/call-overlay';
 import {
-  LucideAngularModule, Wallet, ClipboardCheck, Building2, LayoutDashboard, BarChart3, Store, Users, LogOut, ChevronLeft, ChevronRight,
+  LucideAngularModule, Wallet, ClipboardCheck, BookOpenText, Building2, LayoutDashboard, BarChart3, Store, Users, LogOut, ChevronLeft, ChevronRight,
   Zap, ContactRound, Megaphone, Settings, List, MapPin, Gauge, Bot, X, MessagesSquare,
   LayoutTemplate,
   MailPlus,
@@ -833,6 +833,7 @@ export class ShellComponent {
           { key: 'admin-users', label: 'Usuarios', icon: Users, route: '/admin/users' },
           { key: 'admin-billing', label: 'Suscripciones', icon: Wallet, route: '/admin/billing' },
           { key: 'admin-onboarding', label: 'Implementaciones', icon: ClipboardCheck, route: '/admin/onboarding' },
+          { key: 'admin-complaints', label: 'Reclamaciones', icon: BookOpenText, route: '/admin/reclamaciones' },
           { key: 'admin-ai', label: 'IA de la plataforma', icon: Bot, route: '/admin/ai' },
           { key: 'admin-seo', label: 'SEO y GEO', icon: Radar, route: '/admin/seo' },
           { key: 'admin-content', label: 'Contenido automático', icon: Megaphone, route: '/admin/contenido' },

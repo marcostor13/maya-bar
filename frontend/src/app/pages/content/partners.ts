@@ -54,7 +54,7 @@ export const PARTNER_FAQS = [
         <section class="block">
           <h2>Preguntas frecuentes</h2>
           @for (f of faqs; track f.q) {
-            <div class="faq"><h3>{{ f.q }}</h3><p>{{ f.a }}</p></div>
+            <details class="faq"><summary>{{ f.q }}</summary><p>{{ f.a }}</p></details>
           }
         </section>
       </article>
@@ -80,6 +80,8 @@ export const PARTNER_FAQS = [
       .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
       .step { padding: 24px; }
       .step p, .faq p { margin: 0; }
+      .faq summary { cursor: pointer; font: 600 16px var(--font-heading); color: var(--color-text-main); }
+      .faq[open] summary { margin-bottom: 8px; }
       .faq { padding: 16px 0; border-bottom: 1px solid var(--color-border); }
       .faq:last-child { border-bottom: none; }
       .cta { padding: 28px; margin: 8px 0 40px; text-align: center; }

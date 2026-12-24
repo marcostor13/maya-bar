@@ -77,12 +77,12 @@ Planes publicados con precio (ver "Precios" abajo), pago con Mercado Pago (tarje
 Yape en pagos únicos, PagoEfectivo) y boleta o factura electrónica. No hay prueba gratis:
 antes de contratar se pide una demo en vivo por WhatsApp. Sin permanencia; los datos se
 pueden exportar en cualquier momento.
-Opcionalmente, el equipo de Maya hace la puesta en marcha (importación de la base,
-formularios, conexión de WhatsApp y entrenamiento del agente de IA).
+Toda cuenta nueva incluye una implementación de pago único: importación de la base,
+formularios, conexión de WhatsApp y entrenamiento del agente de IA.
 
 ## Enlaces
 
 - Inicio: https://mayacrm.site/
 - Ingresar: https://mayacrm.site/login
-- Crear cuenta: https://mayacrm.site/register
+- Precios: https://mayacrm.site/precios
 - Recursos y guías: https://mayacrm.site/recursos

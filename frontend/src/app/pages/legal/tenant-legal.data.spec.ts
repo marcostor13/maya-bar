@@ -1,3 +1,4 @@
+import { COMPANY } from '../../shared/company';
 import { LEGAL_CONTACT, LEGAL_DOCS } from './legal.data';
 import { PublicLegalProfile, buildTenantLegalDocs } from './tenant-legal.data';
 
@@ -54,6 +55,6 @@ describe('buildTenantLegalDocs (HU105)', () => {
 
   it('C4: las páginas de Maya no cambian', () => {
     expect(LEGAL_DOCS.privacy.title).toBe('Política de privacidad');
-    expect(allText(LEGAL_DOCS.privacy)).toContain('El responsable del tratamiento es Maya IA (Maya CRM).');
+    expect(allText(LEGAL_DOCS.privacy)).toContain(`El responsable del tratamiento es ${COMPANY.legalName}.`);
   });
 });

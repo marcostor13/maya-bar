@@ -8,13 +8,16 @@ import { PLAN_FACTS, PRICING_NOTE } from './facts';
  */
 
 const STATIC_PAGES: { path: string; lastmod: string; priority: string; changefreq: string }[] = [
-  { path: '/', lastmod: '2026-11-25', priority: '1.0', changefreq: 'weekly' },
+  { path: '/', lastmod: '2026-12-23', priority: '1.0', changefreq: 'weekly' },
+  { path: '/precios', lastmod: '2026-12-23', priority: '0.9', changefreq: 'monthly' },
   { path: '/recursos', lastmod: '2026-11-25', priority: '0.6', changefreq: 'weekly' },
   { path: '/blog', lastmod: '2026-11-28', priority: '0.7', changefreq: 'weekly' },
   { path: '/herramientas/calculadora-costo-whatsapp', lastmod: '2026-11-28', priority: '0.8', changefreq: 'monthly' },
   { path: '/partners', lastmod: '2026-12-22', priority: '0.6', changefreq: 'monthly' },
-  { path: '/privacidad', lastmod: '2026-11-05', priority: '0.2', changefreq: 'yearly' },
-  { path: '/terminos', lastmod: '2026-11-05', priority: '0.2', changefreq: 'yearly' },
+  { path: '/privacidad', lastmod: '2026-12-23', priority: '0.2', changefreq: 'yearly' },
+  { path: '/terminos', lastmod: '2026-12-23', priority: '0.2', changefreq: 'yearly' },
+  { path: '/cambios-y-devoluciones', lastmod: '2026-12-23', priority: '0.2', changefreq: 'yearly' },
+  { path: '/libro-de-reclamaciones', lastmod: '2026-12-23', priority: '0.2', changefreq: 'yearly' },
   { path: '/eliminacion-datos', lastmod: '2026-11-05', priority: '0.2', changefreq: 'yearly' },
 ];
 
@@ -82,6 +85,8 @@ export function buildLlms(base: string, siteUrl: string, pages: ContentPage[]): 
     '',
     ...byKind.flatMap((b) => [b, '']),
     `Blog con todas las guías: ${url}/blog (RSS: ${url}/blog/rss.xml)`,
+    `Precios, comparativa de planes y cálculo del primer pago: ${url}/precios`,
+    `Términos y Condiciones: ${url}/terminos · Cambios y devoluciones: ${url}/cambios-y-devoluciones · Libro de Reclamaciones: ${url}/libro-de-reclamaciones`,
     `Calculadora gratuita del costo de WhatsApp Business API por país, con las tarifas de Meta: ${url}/herramientas/calculadora-costo-whatsapp`,
     `Programa de partners para agencias (comisión del 20 % por 12 meses): ${url}/partners`,
     `Texto completo de todas las páginas: ${url}/llms-full.txt`,

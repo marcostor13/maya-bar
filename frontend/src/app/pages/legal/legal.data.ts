@@ -1,4 +1,9 @@
+import { COMPANY } from '../../shared/company';
+
+/** Documentos que también genera cada empresa (HU105). */
 export type LegalDocKey = 'privacy' | 'terms' | 'deletion';
+/** Los de la plataforma añaden cambios y devoluciones (HU136). */
+export type PlatformDocKey = LegalDocKey | 'returns';
 
 export interface LegalSection {
   title: string;
@@ -14,24 +19,25 @@ export interface LegalDoc {
 }
 
 export const LEGAL_CONTACT = {
-  company: 'Maya IA (Maya CRM), Marcos Torres',
-  address: 'Av. San Felipe 1035, Of. 1205, Jesús María, Lima 15072, Perú',
-  email: 'ceo@marcostorresalarcon.com',
+  company: COMPANY.legalName,
+  ruc: COMPANY.ruc,
+  address: COMPANY.address,
+  email: COMPANY.email,
 };
 
 const UPDATED = '5 de noviembre de 2026';
 
-export const LEGAL_DOCS: Record<LegalDocKey, LegalDoc> = {
+export const LEGAL_DOCS: Record<PlatformDocKey, LegalDoc> = {
   privacy: {
     title: 'Política de privacidad',
-    updated: '25 de noviembre de 2026',
+    updated: '23 de diciembre de 2026',
     intro:
       'Maya CRM es una plataforma de ventas y marketing que permite a las empresas atender a sus clientes por WhatsApp, Messenger, Instagram, correo y SMS desde una sola bandeja. Esta política explica qué datos tratamos, para qué y cómo puedes ejercer tus derechos, conforme a la Ley N.° 29733 de Protección de Datos Personales del Perú y a las condiciones de la plataforma de Meta.',
     sections: [
       {
         title: 'Quién es el responsable',
         paragraphs: [
-          'El responsable del tratamiento es Maya IA (Maya CRM). Cada empresa que usa Maya CRM (el "cliente") es responsable de los datos de sus propios contactos; Maya CRM actúa como encargado y los trata solo para prestarle el servicio.',
+          `El responsable del tratamiento es ${COMPANY.legalName}. Cada empresa que usa Maya CRM (el "cliente") es responsable de los datos de sus propios contactos; Maya CRM actúa como encargado y los trata solo para prestarle el servicio.`,
         ],
       },
       {
@@ -78,6 +84,12 @@ export const LEGAL_DOCS: Record<LegalDocKey, LegalDoc> = {
         ],
       },
       {
+        title: 'Libro de Reclamaciones',
+        paragraphs: [
+          'Si registras un reclamo o una queja, usamos tu nombre, documento, domicilio, correo, teléfono y el detalle de tu hoja solo para atenderla. La ley nos obliga a conservarla al menos dos años, y a entregarla al INDECOPI si la pide.',
+        ],
+      },
+      {
         title: 'Con quién compartimos datos',
         paragraphs: ['Solo con proveedores que necesitamos para operar el servicio, bajo acuerdos de confidencialidad:'],
         items: [
@@ -85,6 +97,7 @@ export const LEGAL_DOCS: Record<LegalDocKey, LegalDoc> = {
           'Mensajería: Meta (WhatsApp, Messenger e Instagram) y proveedores de correo y SMS.',
           'Inteligencia artificial: OpenAI, Anthropic, DeepSeek, Groq o Google, según el asistente que configure el cliente. Se envía solo el contenido necesario para generar la respuesta.',
           'Seguridad: Cloudflare (protección contra bots).',
+          'Medición de visitas de esta web: Google Analytics.',
           'Publicidad propia, solo con tu consentimiento: Meta Platforms (píxel y API de conversiones).',
         ],
       },
@@ -114,26 +127,51 @@ export const LEGAL_DOCS: Record<LegalDocKey, LegalDoc> = {
   },
 
   terms: {
-    title: 'Términos del servicio',
-    updated: UPDATED,
+    title: 'Términos y Condiciones',
+    updated: '23 de diciembre de 2026',
     intro:
-      'Estos términos regulan el uso de Maya CRM. Al crear una cuenta o usar la plataforma aceptas estas condiciones.',
+      'Estas condiciones regulan la contratación y el uso de Maya CRM. Al contratar un plan o usar la plataforma las aceptas.',
     sections: [
       {
-        title: 'El servicio',
+        title: '1. Quién presta el servicio',
         paragraphs: [
-          'Maya CRM ofrece herramientas para gestionar contactos, conversaciones de WhatsApp, Messenger, Instagram, correo y SMS, asistentes de inteligencia artificial y campañas de marketing.',
+          'Maya CRM lo presta el proveedor identificado al pie de esta página, con sus datos de contacto.',
         ],
       },
       {
-        title: 'Tu cuenta',
+        title: '2. El servicio',
+        paragraphs: [
+          'Maya CRM es un software por suscripción que se usa desde el navegador. Permite gestionar contactos, conversaciones de WhatsApp, Messenger, Instagram, correo y SMS, asistentes de inteligencia artificial y campañas. Es un servicio digital: no hay entrega de productos físicos.',
+          'Lo que incluye cada plan y sus límites están en la página de Precios. Antes de contratar puedes ver la demo.',
+        ],
+      },
+      {
+        title: '3. Precios y pagos',
+        items: [
+          'Los precios en soles se publican con su total con IGV. Los precios en dólares se muestran para clientes de otros países.',
+          'Los planes se pagan por adelantado, cada mes, cada tres meses o cada año. El plan mensual se renueva solo hasta que lo canceles.',
+          'Toda cuenta nueva incluye una implementación de pago único. En el plan mensual, hoy pagas la implementación y el plan se cobra desde el mes siguiente.',
+          'Los pagos se procesan con Mercado Pago. No guardamos los datos de tu tarjeta.',
+          'Emitimos boleta o factura electrónica según los datos que indiques.',
+          'Los mensajes de la API oficial de WhatsApp los cobra Meta directamente a tu cuenta. No están incluidos en el plan.',
+        ],
+      },
+      {
+        title: '4. Cambios, cancelación y devoluciones',
+        paragraphs: [
+          'Puedes cambiar de plan o cancelar cuando quieras desde Configuración, en Mi plan. Al cancelar, el servicio sigue activo hasta el final del periodo pagado y no se vuelve a cobrar.',
+          'Cuándo corresponde una devolución y cómo pedirla está en la Política de cambios y devoluciones, que forma parte de estos términos.',
+        ],
+      },
+      {
+        title: '5. Tu cuenta',
         items: [
           'Debes dar información veraz y mantener segura tu contraseña.',
           'Eres responsable de lo que hagan los usuarios de tu empresa dentro de la plataforma.',
         ],
       },
       {
-        title: 'Uso aceptable',
+        title: '6. Uso aceptable',
         items: [
           'Solo puedes contactar a personas que hayan dado su consentimiento, y debes respetar sus pedidos de no ser contactadas.',
           'Debes cumplir las políticas de WhatsApp Business, Messenger e Instagram, incluidas las ventanas de atención y el uso de plantillas aprobadas.',
@@ -141,32 +179,102 @@ export const LEGAL_DOCS: Record<LegalDocKey, LegalDoc> = {
         ],
       },
       {
-        title: 'Canales de terceros',
+        title: '7. Canales de terceros',
         paragraphs: [
           'Las conexiones con Meta y otros proveedores dependen de ellos. Si un proveedor suspende o limita tu cuenta, el canal correspondiente dejará de funcionar en Maya CRM.',
         ],
       },
       {
-        title: 'Tus datos',
+        title: '8. Tus datos',
         paragraphs: [
           'Los datos que cargas siguen siendo tuyos. Los tratamos según la Política de privacidad y puedes exportarlos o pedir su eliminación.',
         ],
       },
       {
-        title: 'Pagos y cancelación',
+        title: '9. Propiedad intelectual',
         paragraphs: [
-          'Los planes de pago se cobran por adelantado según el plan elegido. Puedes cancelar cuando quieras; el servicio sigue activo hasta el final del periodo pagado.',
+          'El software, la marca y los contenidos de Maya CRM son del proveedor. Tu plan te da derecho a usarlos mientras esté vigente, no a copiarlos ni revenderlos.',
         ],
       },
       {
-        title: 'Responsabilidad',
+        title: '10. Responsabilidad',
         paragraphs: [
-          'Prestamos el servicio con diligencia, pero no garantizamos que esté libre de interrupciones. No somos responsables del contenido que envíes ni de decisiones tomadas a partir de respuestas generadas por inteligencia artificial.',
+          'Prestamos el servicio con diligencia, pero no garantizamos que esté libre de interrupciones. No somos responsables del contenido que envíes ni de decisiones tomadas a partir de respuestas generadas por inteligencia artificial. Nada de esto limita los derechos que la ley reconoce a los consumidores.',
         ],
       },
       {
-        title: 'Ley aplicable',
-        paragraphs: ['Estos términos se rigen por las leyes del Perú.'],
+        title: '11. Reclamos',
+        paragraphs: [
+          'Puedes registrar un reclamo o una queja en nuestro Libro de Reclamaciones virtual. Respondemos por escrito en un máximo de 15 días hábiles.',
+        ],
+      },
+      {
+        title: '12. Cambios a estos términos y ley aplicable',
+        paragraphs: [
+          'Si cambiamos estos términos, publicaremos la nueva versión en esta página con su fecha. No afectan al periodo que ya pagaste. Se rigen por las leyes del Perú.',
+        ],
+      },
+    ],
+  },
+
+  returns: {
+    title: 'Política de cambios y devoluciones',
+    updated: '23 de diciembre de 2026',
+    intro:
+      'Maya CRM es un servicio digital por suscripción: no hay productos físicos que cambiar. Aquí te explicamos cómo cambiar de plan, cómo cancelar y cuándo te devolvemos el dinero.',
+    sections: [
+      {
+        title: 'Cambios de plan',
+        items: [
+          'Subir de plan: se aplica al confirmarse el pago. Pagas solo la diferencia por los días que quedan de tu periodo.',
+          'Bajar de plan: se aplica al terminar el periodo que ya pagaste.',
+          'Lo haces tú desde Configuración, en Mi plan.',
+        ],
+      },
+      {
+        title: 'Cancelación',
+        paragraphs: [
+          'Cancelas cuando quieras desde Configuración, en Mi plan, sin penalidad. Tu cuenta sigue activa hasta el final del periodo pagado y no se vuelve a cobrar. Hasta esa fecha puedes reactivarla.',
+        ],
+      },
+      {
+        title: 'Cuándo te devolvemos el dinero',
+        items: [
+          'Te cobramos dos veces o un monto equivocado: devolvemos lo cobrado de más.',
+          'No pudimos activar o prestar el servicio contratado por una causa nuestra: devolvemos lo pagado por lo que no recibiste.',
+          'Lo que recibiste no corresponde a lo ofrecido y no pudimos corregirlo.',
+          'Pagaste la implementación y aún no la hemos iniciado: devolvemos su importe completo.',
+        ],
+      },
+      {
+        title: 'Cuándo no corresponde',
+        items: [
+          'Por el tiempo restante de un periodo cuando cancelas antes de que termine y el servicio funcionó como se ofreció.',
+          'Por la parte de la implementación que ya se realizó.',
+          'Por créditos de IA o envíos de campaña ya consumidos.',
+          'Por los mensajes de WhatsApp: los cobra Meta, no Maya CRM.',
+        ],
+      },
+      {
+        title: 'Cómo pedir una devolución',
+        items: [
+          'Escríbenos al correo de contacto desde el correo de tu cuenta, con la fecha del pago, el monto y el motivo.',
+          'Te respondemos en un máximo de 15 días hábiles.',
+          'Si corresponde, devolvemos el dinero por Mercado Pago al mismo medio con el que pagaste. Cuándo lo verás depende de tu banco o tarjeta.',
+          'Si ya emitimos boleta o factura, emitimos la nota de crédito.',
+        ],
+      },
+      {
+        title: 'Compras a empresas que usan Maya CRM',
+        paragraphs: [
+          'Si compraste un producto, un servicio o una entrada a una empresa que atiende con Maya CRM, el cambio o la devolución los resuelve esa empresa, según sus propias condiciones.',
+        ],
+      },
+      {
+        title: 'Tus derechos',
+        paragraphs: [
+          'Esta política no limita los derechos que te da el Código de Protección y Defensa del Consumidor (Ley N.° 29571). Si no estás conforme, puedes usar nuestro Libro de Reclamaciones.',
+        ],
       },
     ],
   },

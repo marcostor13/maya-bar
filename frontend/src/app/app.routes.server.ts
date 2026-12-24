@@ -14,6 +14,9 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'privacidad', renderMode: RenderMode.Prerender },
   { path: 'terminos', renderMode: RenderMode.Prerender },
   { path: 'eliminacion-datos', renderMode: RenderMode.Prerender },
+  { path: 'cambios-y-devoluciones', renderMode: RenderMode.Prerender },
+  { path: 'libro-de-reclamaciones', renderMode: RenderMode.Prerender },
+  { path: 'precios', renderMode: RenderMode.Prerender },
   // Contenido indexable (HU79): buscadores e IA lo leen sin JavaScript.
   // Índices: se pintan al pedirlos para incluir las guías publicadas desde el panel.
   { path: 'recursos', renderMode: RenderMode.Server },

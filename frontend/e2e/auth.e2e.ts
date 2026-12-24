@@ -11,7 +11,9 @@ test.describe('Acceso', () => {
   test('las páginas legales son públicas (las pide Meta)', async ({ page }) => {
     for (const [path, title] of [
       ['/privacidad', 'Política de privacidad'],
-      ['/terminos', 'Términos del servicio'],
+      ['/terminos', 'Términos y Condiciones'],
+      ['/cambios-y-devoluciones', 'Política de cambios y devoluciones'],
+      ['/libro-de-reclamaciones', 'Libro de Reclamaciones'],
       ['/eliminacion-datos', 'Eliminación de datos'],
     ]) {
       await page.goto(path);

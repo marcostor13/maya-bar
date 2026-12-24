@@ -1,6 +1,7 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { LucideAngularModule, ArrowRight, CheckCircle2, ChevronRight } from 'lucide-angular';
+import { LucideAngularModule, ArrowRight, CheckCircle2, ChevronDown, ChevronRight } from 'lucide-angular';
 import { SeoService } from '../../shared/seo';
 import { environment } from '../../../environments/environment';
 import { pageBySlug } from './content.data';
@@ -23,7 +24,7 @@ export function longDate(iso: string): string {
 @Component({
   selector: 'app-content-page',
   standalone: true,
-  imports: [RouterLink, LucideAngularModule, ContentShellComponent],
+  imports: [NgTemplateOutlet, RouterLink, LucideAngularModule, ContentShellComponent],
   template: `
     @if (page(); as p) {
       <app-content-shell>
@@ -43,75 +44,51 @@ export function longDate(iso: string): string {
 
           <p class="answer">{{ p.answer }}</p>
 
-          @for (s of p.sections; track s.h2) {
-            <section class="block">
-              <h2>{{ s.h2 }}</h2>
-              @for (para of s.paragraphs ?? []; track $index) {
-                <p>{{ para }}</p>
-              }
-              @if (s.items?.length) {
-                <ul class="checks">
-                  @for (i of s.items; track $index) {
-                    <li><lucide-icon [img]="CheckCircle2" [size]="18" aria-hidden="true" /><span>{{ i }}</span></li>
-                  }
-                </ul>
-              }
-              @if (s.steps?.length) {
-                <ol class="steps">
-                  @for (i of s.steps; track $index) {
-                    <li>{{ i }}</li>
-                  }
-                </ol>
-              }
-              @if (s.table; as t) {
-                <div class="table-wrap">
-                  <table>
-                    <thead><tr>@for (h of t.head; track $index) { <th scope="col">{{ h }}</th> }</tr></thead>
-                    <tbody>
-                      @for (r of t.rows; track $index) {
-                        <tr>@for (c of r; track $index; let first = $first) {
-                          @if (first) { <th scope="row">{{ c }}</th> } @else { <td>{{ c }}</td> }
-                        }</tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-                @if (t.note) { <p class="note">{{ t.note }}</p> }
-              }
-            </section>
+          @for (s of p.sections; track s.h2; let i = $index) {
+            @if (folds(p, i)) {
+              <details class="block fold">
+                <summary><h2>{{ s.h2 }}</h2><lucide-icon [img]="ChevronDown" [size]="20" aria-hidden="true" /></summary>
+                <ng-container [ngTemplateOutlet]="body" [ngTemplateOutletContext]="{ $implicit: s }" />
+              </details>
+            } @else {
+              <section class="block">
+                <h2>{{ s.h2 }}</h2>
+                <ng-container [ngTemplateOutlet]="body" [ngTemplateOutletContext]="{ $implicit: s }" />
+              </section>
+            }
           }
 
           @if (p.faqs.length) {
             <section class="block">
               <h2>Preguntas frecuentes</h2>
               @for (f of p.faqs; track f.q) {
-                <div class="faq">
-                  <h3>{{ f.q }}</h3>
+                <details class="faq">
+                  <summary><h3>{{ f.q }}</h3><lucide-icon [img]="ChevronDown" [size]="18" aria-hidden="true" /></summary>
                   <p>{{ f.a }}</p>
-                </div>
+                </details>
               }
             </section>
           }
 
           @if (p.sources?.length) {
-            <section class="sources">
-              <h2>Fuentes</h2>
+            <details class="sources">
+              <summary>Fuentes ({{ p.sources?.length }})</summary>
               <ul>
                 @for (s of p.sources; track s.url) {
                   <li><a [href]="s.url" target="_blank" rel="noopener">{{ s.label }}</a></li>
                 }
               </ul>
-            </section>
+            </details>
           }
         </article>
 
         <section class="card cta">
           <h2>Míralo funcionando antes de contratar</h2>
-          <p>Entra a la demo con datos de ejemplo, sin registrarte, o pide una demo en vivo por WhatsApp. Sin permanencia y, si prefieres, lo dejamos funcionando por ti.</p>
+          <p>Explora la demo sin registrarte o pídenos una en vivo por WhatsApp.</p>
           <div class="cta-actions">
             <a class="btn btn-primary btn-lg" [href]="demoUrl()" target="_blank" rel="noopener">Pide tu demo <lucide-icon [img]="ArrowRight" [size]="18" /></a>
             <a class="btn btn-secondary btn-lg" routerLink="/demo">Explora la demo sin registrarte</a>
-            <a class="btn btn-ghost btn-lg" routerLink="/" fragment="precios">Ver precios</a>
+            <a class="btn btn-ghost btn-lg" routerLink="/precios">Ver precios</a>
           </div>
         </section>
 
@@ -130,6 +107,41 @@ export function longDate(iso: string): string {
         }
       </app-content-shell>
     }
+
+    <ng-template #body let-s>
+      @for (para of s.paragraphs ?? []; track $index) {
+        <p>{{ para }}</p>
+      }
+      @if (s.items?.length) {
+        <ul class="checks">
+          @for (i of s.items; track $index) {
+            <li><lucide-icon [img]="CheckCircle2" [size]="18" aria-hidden="true" /><span>{{ i }}</span></li>
+          }
+        </ul>
+      }
+      @if (s.steps?.length) {
+        <ol class="steps">
+          @for (i of s.steps; track $index) {
+            <li>{{ i }}</li>
+          }
+        </ol>
+      }
+      @if (s.table; as t) {
+        <div class="table-wrap">
+          <table>
+            <thead><tr>@for (h of t.head; track $index) { <th scope="col">{{ h }}</th> }</tr></thead>
+            <tbody>
+              @for (r of t.rows; track $index) {
+                <tr>@for (c of r; track $index; let first = $first) {
+                  @if (first) { <th scope="row">{{ c }}</th> } @else { <td>{{ c }}</td> }
+                }</tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (t.note) { <p class="note">{{ t.note }}</p> }
+      }
+    </ng-template>
   `,
   styles: [
     `
@@ -155,11 +167,20 @@ export function longDate(iso: string): string {
       tbody th { font-weight: 600; }
       tr:last-child th, tr:last-child td { border-bottom: none; }
       .note { font-size: 13px; color: var(--color-text-muted); margin-top: 8px; }
-      .faq { padding: 16px 0; border-bottom: 1px solid var(--color-border); }
-      .faq:last-child { border-bottom: none; }
-      .faq p { margin: 0; }
-      .sources { margin-bottom: 32px; }
-      .sources h2 { font-size: 16px; }
+      .faq, .fold { border-bottom: 1px solid var(--color-border); }
+      .fold { margin-bottom: 0; }
+      .fold + .block:not(.fold) { margin-top: 36px; }
+      .faq summary, .fold summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 0; cursor: pointer; list-style: none; }
+      .faq summary::-webkit-details-marker, .fold summary::-webkit-details-marker { display: none; }
+      .faq summary h3, .fold summary h2 { margin: 0; }
+      .fold summary h2 { font-size: 20px; }
+      .faq summary lucide-icon, .fold summary lucide-icon { flex: none; color: var(--color-brand); transition: transform var(--transition-fast); }
+      .faq[open] > summary lucide-icon, .fold[open] > summary lucide-icon { transform: rotate(180deg); }
+      .fold[open] { padding-bottom: 24px; }
+      .faq p { margin: 0 0 18px; }
+      summary:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+      .sources { margin-bottom: 32px; font-size: 14px; }
+      .sources summary { cursor: pointer; color: var(--color-text-muted); }
       .sources li { font-size: 14px; }
       .sources a, .faq a { color: var(--color-brand); }
       .cta { padding: 28px; margin: 8px 0 40px; text-align: center; }
@@ -189,7 +210,10 @@ export class ContentPageComponent {
 
   readonly ArrowRight = ArrowRight;
   readonly CheckCircle2 = CheckCircle2;
+  readonly ChevronDown = ChevronDown;
   readonly ChevronRight = ChevronRight;
+  /** Fuera de las guías, desde la tercera sección se pliega: menos texto a la vista, todo en el HTML (HU136). */
+  readonly folds = (p: ContentPage, i: number) => p.kind !== 'guia' && i >= 2;
 
   readonly page = computed(
     () =>

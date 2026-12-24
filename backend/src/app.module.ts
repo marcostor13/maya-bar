@@ -54,6 +54,7 @@ import { BillingAdminModule } from './billing-admin/billing-admin.module';
 import { SeoModule } from './seo/seo.module';
 import { ContentAutopilotModule } from './content-autopilot/autopilot.module';
 import { LegalPagesModule } from './legal-pages/legal-pages.module';
+import { ComplaintsModule } from './complaints/complaints.module';
 import { AutomationsModule } from './automations/automations.module';
 import { RoutingModule } from './routing/routing.module';
 import { AuditModule } from './audit/audit.module';
@@ -126,6 +127,7 @@ import { AgencyModule } from './agency/agency.module';
     SeoModule,
     ContentAutopilotModule,
     LegalPagesModule,
+    ComplaintsModule,
     AutomationsModule,
     RoutingModule,
     AuditModule,

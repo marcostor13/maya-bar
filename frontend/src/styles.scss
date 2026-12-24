@@ -762,3 +762,8 @@ html.is-native textarea {
 .safe-top {
   padding-top: calc(16px + var(--safe-top));
 }
+
+/* Impresión de páginas públicas (HU136, Hoja de Reclamación): sin avisos flotantes. */
+@media print {
+  app-toast, app-consent-banner, app-progress-bar, app-offline-banner { display: none !important; }
+}

@@ -15,7 +15,7 @@ const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'ut
 
 /** Páginas públicas donde se mide; la app privada y las páginas de clientes nunca. */
 const PUBLIC_PATHS = new Set([
-  '/', '/register', '/login', '/checkout', '/recursos', '/privacidad', '/terminos', '/eliminacion-datos',
+  '/', '/register', '/login', '/checkout', '/recursos', '/privacidad', '/terminos', '/eliminacion-datos', '/cambios-y-devoluciones', '/precios',
   ...CONTENT_SLUGS.map((s) => `/${s}`),
 ]);
 

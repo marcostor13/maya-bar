@@ -111,7 +111,7 @@ export class AuthController {
   @Post('register')
   register() {
     throw new GoneException(
-      'El alta es con pago: elige un plan en mayacrm.site/#precios o pide una demo.',
+      'El alta es con pago: elige un plan en mayacrm.site/precios o pide una demo.',
     );
   }
 

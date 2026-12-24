@@ -16,6 +16,11 @@ const turnstileSiteKey = process.env.TURNSTILE_SITE_KEY ?? '0x4AAAAAAFyRq2FkWFMu
 const metaPixelId = process.env.META_PIXEL_ID ?? '1379074650817335';
 // ID de medición de GA4 (flujo "Maya CRM Web"); público, va en el HTML. Vacío = sin GA4.
 const ga4MeasurementId = process.env.GA4_MEASUREMENT_ID ?? 'G-ZPK7NNCWMM';
+// Datos legales del proveedor (HU136). Son públicos y obligatorios en el Libro de Reclamaciones.
+const companyRuc = (process.env.COMPANY_RUC || '').trim();
+const companyLegalName = (process.env.COMPANY_LEGAL_NAME || '').trim();
+if (!companyRuc || !companyLegalName)
+  console.warn('[set-env] AVISO: faltan COMPANY_RUC o COMPANY_LEGAL_NAME; la web sale sin esos datos obligatorios del Libro de Reclamaciones.');
 
 const content = `export const environment = {
   production: true,
@@ -29,6 +34,9 @@ const content = `export const environment = {
   metaPixelId: '${metaPixelId}',
   /** Google Analytics 4: mismas páginas y mismo consentimiento que el píxel. */
   ga4MeasurementId: '${ga4MeasurementId}',
+  /** RUC y razón social del proveedor (HU136): pie, legales y Libro de Reclamaciones. */
+  companyRuc: ${JSON.stringify(companyRuc)},
+  companyLegalName: ${JSON.stringify(companyLegalName)},
 };
 `;
 

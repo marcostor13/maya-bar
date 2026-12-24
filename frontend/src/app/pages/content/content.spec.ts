@@ -102,7 +102,7 @@ describe('Páginas de contenido (HU79–HU83)', () => {
     expect(xml).toContain('<loc>https://mayacrm.site/privacidad</loc>');
     for (const s of CONTENT_SLUGS) expect(xml).toContain(`<loc>https://mayacrm.site/${s}</loc>`);
     expect(xml).toContain('<loc>https://mayacrm.site/blog</loc>');
-    expect(xml.match(/<url>/g)).toHaveLength(8 + CONTENT_SLUGS.length);
+    expect(xml.match(/<url>/g)).toHaveLength(11 + CONTENT_SLUGS.length);
   });
 
   it('llms.txt conserva la base y añade precios y el índice; llms-full trae el texto', () => {

@@ -10,7 +10,7 @@ export interface EmailContent {
 }
 
 const BRAND = '#E11D48';
-const esc = (v: string | number | undefined | null) =>
+export const esc = (v: string | number | undefined | null) =>
   String(v ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -90,7 +90,8 @@ const text = (l: Layout) =>
     .filter(Boolean)
     .join('\n');
 
-const build = (subject: string, l: Layout): EmailContent => ({
+/** Arma asunto, HTML y texto; también la usa el Libro de Reclamaciones (HU136). */
+export const build = (subject: string, l: Layout): EmailContent => ({
   subject,
   html: layout(l),
   text: text(l),

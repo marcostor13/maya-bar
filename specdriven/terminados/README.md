@@ -5,6 +5,7 @@ La más reciente arriba. Cada carpeta contiene `hu.md`, `spec.md`, `plan.md`,
 
 | Fecha | Historia | Estado | Verificación |
 |---|---|---|---|
+| 2026-12-23 | [HU136 — Legales INDECOPI, precios y menos texto](2026-12-23-hu136-legales-indecopi-y-precios/cierre.md) | Terminada con pendientes del usuario | 13 CUMPLE · 2 [usuario] |
 | 2026-12-23 | [HU132 — Programa de referidos y página de partners](2026-12-23-hu132-referidos-y-partners/cierre.md) | Terminada | 14 CUMPLE · 3 CUMPLE (autoverificados) |
 | 2026-12-23 | [HU131 — Sello «Hecho con Maya CRM» y botón de WhatsApp por página](2026-12-23-hu131-sello-y-cta-por-pagina/cierre.md) | Terminada | 6 CUMPLE · 1 CUMPLE (autoverificado) |
 | 2026-12-22 | [HU130 — Contenido automático diario en el blog y las redes](2026-12-22-hu130-contenido-automatico/cierre.md) | Terminada con pendientes del usuario | 12 CUMPLE · 1 [usuario] (autoverificada) |

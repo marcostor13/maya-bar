@@ -279,7 +279,7 @@ export function docValidator(group: AbstractControl): ValidationErrors | null {
 
           <label class="check-row">
             <input type="checkbox" formControlName="acceptTerms" />
-            <span>Acepto los <a routerLink="/terminos" target="_blank">términos del servicio</a> y la <a routerLink="/privacidad" target="_blank">política de privacidad</a>.</span>
+            <span>Acepto los <a routerLink="/terminos" target="_blank">Términos y Condiciones</a>, la <a routerLink="/cambios-y-devoluciones" target="_blank">política de cambios y devoluciones</a> y la <a routerLink="/privacidad" target="_blank">política de privacidad</a>.</span>
           </label>
 
           @if (!loggedIn() && siteKey) {
@@ -297,6 +297,8 @@ export function docValidator(group: AbstractControl): ValidationErrors | null {
           />
         </form>
       </div>
+
+      <p class="legal-links"><a routerLink="/libro-de-reclamaciones" target="_blank">Libro de Reclamaciones</a></p>
 
       <!-- Barra de pago fija en móvil -->
       <div class="mobile-bar">
@@ -316,6 +318,8 @@ export function docValidator(group: AbstractControl): ValidationErrors | null {
       :host {
         display: block;
       }
+      .legal-links { text-align: center; margin: 24px 0 0; font-size: 13px; }
+      .legal-links a { color: var(--color-text-muted); }
       .checkout-page {
         min-height: 100vh;
         background: var(--color-bg-app);

@@ -104,5 +104,5 @@ describe('EventsComponent (HU28)', () => {
     expect(cmp.qrModalOpen()).toBe(true);
     // El import dinámico de qrcode tarda más con la suite completa en paralelo.
     await vi.waitFor(() => expect(cmp.qrDataUrl()).toMatch(/^data:image\/png/), { timeout: 8000 });
-  });
+  }, 10_000);
 });

@@ -111,7 +111,7 @@ export const CALC_FAQS = [
         <section class="block">
           <h2>Preguntas frecuentes</h2>
           @for (f of faqs; track f.q) {
-            <div class="faq"><h3>{{ f.q }}</h3><p>{{ f.a }}</p></div>
+            <details class="faq"><summary>{{ f.q }}</summary><p>{{ f.a }}</p></details>
           }
         </section>
 
@@ -156,6 +156,8 @@ export const CALC_FAQS = [
       tr:last-child th, tr:last-child td { border-bottom: none; }
       .note { font-size: 13px; color: var(--color-text-muted); margin: 8px 0 0; }
       .note a, .more a { color: var(--color-brand); }
+      .faq summary { cursor: pointer; font: 600 16px var(--font-heading); color: var(--color-text-main); }
+      .faq[open] summary { margin-bottom: 8px; }
       .faq { padding: 16px 0; border-bottom: 1px solid var(--color-border); }
       .faq:last-child { border-bottom: none; }
       .faq p { margin: 0; }

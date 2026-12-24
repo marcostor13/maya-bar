@@ -110,11 +110,20 @@ export const routes: Routes = [
     canActivate: [authGuard],
   },
   // Legales públicas: Meta las pide en la app y en la revisión.
-  ...(['privacy', 'terms', 'deletion'] as const).map((doc) => ({
-    path: { privacy: 'privacidad', terms: 'terminos', deletion: 'eliminacion-datos' }[doc],
+  ...(['privacy', 'terms', 'returns', 'deletion'] as const).map((doc) => ({
+    path: { privacy: 'privacidad', terms: 'terminos', returns: 'cambios-y-devoluciones', deletion: 'eliminacion-datos' }[doc],
     data: { doc },
     loadComponent: () => import('./pages/legal/legal').then(m => m.LegalComponent),
   })),
+  {
+    // Libro de Reclamaciones virtual (HU136).
+    path: 'libro-de-reclamaciones',
+    loadComponent: () => import('./pages/legal/complaints-book').then(m => m.ComplaintsBookComponent),
+  },
+  {
+    path: 'precios',
+    loadComponent: () => import('./pages/pricing/pricing').then(m => m.PricingComponent),
+  },
   // Legales de cada empresa para su propia app de Meta (HU105).
   ...(['privacy', 'terms', 'deletion'] as const).map((doc) => ({
     path: `l/:slug/${{ privacy: 'privacidad', terms: 'terminos', deletion: 'eliminacion-datos' }[doc]}`,
@@ -416,6 +425,12 @@ export const routes: Routes = [
         // Contenido automático diario para el blog y las redes (HU130–HU135).
         path: 'admin/contenido',
         loadComponent: () => import('./pages/admin/content-autopilot').then(m => m.AdminContentComponent),
+        canActivate: [roleGuard('SUPERADMIN')],
+      },
+      {
+        // Libro de Reclamaciones: hojas recibidas y respuesta (HU136).
+        path: 'admin/reclamaciones',
+        loadComponent: () => import('./pages/admin/complaints-admin').then(m => m.AdminComplaintsComponent),
         canActivate: [roleGuard('SUPERADMIN')],
       },
       {

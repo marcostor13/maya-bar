@@ -10,4 +10,7 @@ export const environment = {
   metaPixelId: '',
   /** ID de medición de Google Analytics 4. Vacío = sin GA4. */
   ga4MeasurementId: '',
+  /** RUC y razón social del proveedor (HU136): pie, legales y Libro de Reclamaciones. Vacíos = no se muestran. */
+  companyRuc: '',
+  companyLegalName: '',
 };

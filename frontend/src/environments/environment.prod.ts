@@ -10,4 +10,7 @@ export const environment = {
   metaPixelId: '1379074650817335',
   /** ID de medición de Google Analytics 4 (flujo "Maya CRM Web"). Vacío = sin GA4. */
   ga4MeasurementId: 'G-ZPK7NNCWMM',
+  /** RUC y razón social del proveedor (HU136): pie, legales y Libro de Reclamaciones. Vacíos = no se muestran. */
+  companyRuc: '',
+  companyLegalName: '',
 };

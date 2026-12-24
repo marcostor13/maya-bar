@@ -2,6 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ALT_NAMES, LandingComponent } from './landing';
 import { PLANS, ADDONS, SETUP_PACKAGES } from './landing.data';
+import { PricingState } from '../pricing/pricing-state';
+import { SOCIAL_LINKS } from '../../shared/company';
 import CATALOG from '../../shared/catalog.generated.json';
 
 /** HU56: precios de la landing desde el catálogo. */
@@ -135,25 +137,13 @@ describe('Landing: precios (HU56)', () => {
     expect(faq.mainEntity.map((q: { name: string }) => q.name)).toContain('¿La conexión con WhatsApp, Instagram y Messenger es oficial?');
   });
 
-  it('HU101 C1/C2: la implementación viene con la cuenta: sin "Autoservicio" y cada paquete lleva al checkout con su paquete', async () => {
-    const { el } = await render();
-    const section = el.querySelector('#implementacion')!;
-    expect(section.textContent).not.toMatch(/Autoservicio|Lo configuras tú/);
-    expect(SETUP_PACKAGES.map((p) => p.id)).toEqual(['puesta', 'pro']);
-    const cta = section.querySelector('a[data-setup="puesta"]')!;
-    expect(cta.getAttribute('href')).toContain('/checkout?');
-    expect(cta.getAttribute('href')).toContain('implementacion=puesta');
-    expect(cta.getAttribute('href')).toContain('periodo=mensual');
-    expect(section.querySelector('a[href*="wa.me/"]')).toBeNull();
-  });
-
   it('HU101 C3: cada plan dice lo que se paga hoy según el periodo', async () => {
     const { f, el } = await render();
     expect(el.querySelector('[data-today="crece"]')!.textContent).toContain(
       'Hoy pagas solo la implementación',
     );
     expect(el.querySelector('[data-today="crece"]')!.textContent).toContain('desde el mes 2');
-    f.componentInstance.billing.set('annual');
+    TestBed.inject(PricingState).billing.set('annual');
     f.detectChanges();
     const annual = el.querySelector('[data-today="crece"]')!.textContent!;
     expect(annual).toContain('Hoy pagas el año más la implementación');
@@ -161,17 +151,21 @@ describe('Landing: precios (HU56)', () => {
     expect(el.querySelector('[data-today="empresa"]')).toBeNull();
   });
 
-  it('HU101 C4: la FAQ y el JSON-LD dicen que la implementación va con toda cuenta nueva', async () => {
+  it('HU136 C7: el pie muestra legales, el aviso del Libro de Reclamaciones y las redes con su enlace', async () => {
     const { el } = await render();
-    expect(el.textContent).not.toContain('No es obligatorio. Puedes configurar');
-    const ld = [...document.head.querySelectorAll('script[type="application/ld+json"]')].map((s) =>
-      JSON.parse(s.textContent!),
-    );
-    const faq = ld.find((x) => x['@type'] === 'FAQPage');
-    const q = (faq.mainEntity as { name: string; acceptedAnswer: { text: string } }[]).find(
-      (x) => x.name === '¿Tengo que pagar la implementación?',
-    )!;
-    expect(q.acceptedAnswer.text).toMatch(/^Sí\. Toda cuenta nueva incluye una implementación/);
-    expect(q.acceptedAnswer.text).toContain('hoy pagas solo la implementación');
+    const footer = el.querySelector('app-site-footer')!;
+    for (const href of ['/terminos', '/cambios-y-devoluciones', '/privacidad', '/libro-de-reclamaciones'])
+      expect(footer.querySelector(`nav a[href="${href}"]`), href).not.toBeNull();
+    expect(footer.querySelector('[data-test="libro"]')!.getAttribute('href')).toBe('/libro-de-reclamaciones');
+    expect([...footer.querySelectorAll('[data-social]')].map((a) => a.getAttribute('href'))).toEqual(SOCIAL_LINKS.map((s) => s.url));
+    expect(SOCIAL_LINKS.map((s) => s.id).sort()).toEqual(['facebook', 'instagram', 'linkedin', 'tiktok', 'youtube']);
+    expect(footer.querySelector('[data-test="proveedor"]')!.textContent).toContain('Lima');
+    expect(el.querySelector('#precios a[href="/precios"]')).not.toBeNull();
+  });
+
+  it('HU136 C11: la portada se lee en menos de 750 palabras', async () => {
+    const { el } = await render();
+    const main = el.querySelector('main')!;
+    expect(main.textContent!.trim().split(/\s+/).length).toBeLessThan(750);
   });
 });
