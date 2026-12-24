@@ -122,6 +122,15 @@ describe('Costos de mensajes (HU18, e2e)', () => {
       type: 'regular',
       category: 'marketing',
     });
+    // El webhook procesa después de responder: sin esperar, el segundo aviso
+    // puede adelantarse al primero.
+    for (const end = Date.now() + 4000; Date.now() < end; ) {
+      const m = await model<Message>(Message.name)
+        .findOne({ externalId: 'wamid.costos-0' })
+        .lean();
+      if (m?.pricing) break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
     // Un segundo pricing (delivered) no cambia ni duplica.
     await ack('wamid.costos-0', 'delivered', {
       type: 'regular',

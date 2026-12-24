@@ -68,6 +68,8 @@ interface Agent {
   systemPrompt: string;
   provider: string;
   aiModel?: string;
+  /** HU137: lo sencillo lo responde el modelo rápido; sin valor = encendido. */
+  smartRouting?: boolean;
   temperature: number;
   maxTokens: number;
   /** HU11: espera para juntar mensajes seguidos (0–30 s); vacío = global. */
@@ -154,7 +156,7 @@ add_action('wp_loaded', function () {
 function blankAgent(): Agent {
   return {
     _id: '', name: '', description: '', systemPrompt: 'Eres un asistente amable y servicial. Responde de forma clara y breve.',
-    provider: 'auto', aiModel: '', temperature: 0.4, maxTokens: 800, greeting: '',
+    provider: 'auto', aiModel: '', smartRouting: true, temperature: 0.4, maxTokens: 800, greeting: '',
     fallbackMessage: 'Lo siento, no tengo esa información en este momento.',
     ragEnabled: true, topK: 5, accountIds: [], instagramAccountIds: [], messengerAccountIds: [], emailAccountIds: [],
     handoffEnabled: false, handoffTargets: [], handoffNumbers: [], handoffAccountId: '', handoffInstructions: '',
@@ -727,6 +729,18 @@ function blankAgent(): Agent {
                   }
                 }
               </div>
+              @if (form.provider === 'claude' || form.provider === 'auto') {
+                <div class="field" style="flex-direction:row;align-items:center;justify-content:space-between;gap:16px">
+                  <div>
+                    <label class="field-label" style="margin:0" for="smart-routing">Ahorro inteligente</label>
+                    <span class="field-hint">Un modelo rápido de Claude responde lo sencillo (precios, horarios, saludos). Lo delicado (salud, reclamos, compras) lo responde el modelo que elegiste.</span>
+                  </div>
+                  <label class="switch">
+                    <input id="smart-routing" type="checkbox" [(ngModel)]="form.smartRouting" />
+                    <span class="slider"></span>
+                  </label>
+                </div>
+              }
               <div class="field-row">
                 <div class="field">
                   <label class="field-label">Temperatura: {{ form.temperature }}</label>

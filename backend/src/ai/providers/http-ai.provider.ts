@@ -16,7 +16,13 @@ const DEFAULT_TOOL_ROUNDS = 4;
 interface ClaudeResponse {
   stop_reason?: string;
   model?: string;
-  usage?: { input_tokens?: number; output_tokens?: number };
+  usage?: {
+    input_tokens?: number;
+    output_tokens?: number;
+    cache_read_input_tokens?: number;
+    cache_creation_input_tokens?: number;
+    cache_creation?: { ephemeral_1h_input_tokens?: number };
+  };
   content?: {
     type?: string;
     text?: string;
@@ -39,7 +45,7 @@ interface OpenAiMessage {
  * Modelos de razonamiento de OpenAI: rechazan `temperature` distinto de 1 con
  * `Unsupported value: 'temperature'`, así que el parámetro no se envía.
  */
-const OPENAI_FIXED_TEMPERATURE = /^(gpt-5|o\d)/i;
+const OPENAI_FIXED_TEMPERATURE = /^(gpt-[5-9]|o\d)/i;
 
 /**
  * Claude solo acepta `temperature` hasta la generación 4.6 (Haiku 4.5, Sonnet/Opus
@@ -51,6 +57,16 @@ const CLAUDE_ACCEPTS_TEMPERATURE =
 
 /** Tope mínimo para Claude con razonamiento: el thinking sale del mismo `max_tokens`. */
 const CLAUDE_THINKING_MIN_TOKENS = 2048;
+/**
+ * DeepSeek también razona dentro del mismo tope: con 800, el 4 % de las
+ * respuestas reales salían vacías y el cliente recibía el mensaje de respaldo.
+ */
+const DEEPSEEK_MIN_TOKENS = 2048;
+/**
+ * Desde este largo lo que cambia (base de conocimiento) también se cachea: se
+ * relee en cada vuelta de herramientas. Más corto, escribirlo cuesta más.
+ */
+const VARIABLE_CACHE_MIN_CHARS = 8000;
 
 /** Respuesta del endpoint de modelos: `data` en OpenAI/DeepSeek/Anthropic, `models` en Gemini. */
 interface ModelListResponse {
@@ -187,7 +203,7 @@ export class HttpAiProvider implements AiChatProvider {
     const turns = req.messages
       .filter((m) => m.role !== 'system')
       .map((m) => ({ role: m.role, content: m.content }));
-    const model = req.model ?? 'claude-haiku-4-5';
+    const model = req.model ?? 'claude-haiku-5-5';
     const legacy = CLAUDE_ACCEPTS_TEMPERATURE.test(model);
     const maxTokens = req.maxTokens ?? DEFAULT_MAX_TOKENS;
     return {
@@ -201,6 +217,8 @@ export class HttpAiProvider implements AiChatProvider {
           ? maxTokens
           : Math.max(maxTokens, CLAUDE_THINKING_MIN_TOKENS),
         temperature: legacy ? req.temperature : undefined,
+        output_config:
+          !legacy && req.effort ? { effort: req.effort } : undefined,
       },
     };
   }
@@ -228,6 +246,10 @@ export class HttpAiProvider implements AiChatProvider {
       model: data.model ?? (body.model as string | undefined),
       inputTokens: data.usage?.input_tokens ?? 0,
       outputTokens: data.usage?.output_tokens ?? 0,
+      cacheReadTokens: data.usage?.cache_read_input_tokens ?? 0,
+      cacheWriteTokens: data.usage?.cache_creation_input_tokens ?? 0,
+      cacheWrite1hTokens:
+        data.usage?.cache_creation?.ephemeral_1h_input_tokens ?? 0,
     });
     return data;
   }
@@ -243,11 +265,40 @@ export class HttpAiProvider implements AiChatProvider {
       .join('');
   }
 
+  /** Mensaje de sistema en bloques, con la caché de cada parte. */
+  private claudeSystem(req: AiChatRequest, system: string) {
+    // Lo fijo se cachea aparte y 1 hora: un cliente de chat tarda a menudo más
+    // de 5 minutos en contestar y todo el prompt se volvía a pagar entero.
+    const cut = req.systemCacheChars ?? 0;
+    return [
+      {
+        text: system.slice(0, cut),
+        cache: { type: 'ephemeral', ttl: '1h' },
+      },
+      {
+        text: system.slice(cut),
+        cache:
+          !cut || system.length - cut >= VARIABLE_CACHE_MIN_CHARS
+            ? { type: 'ephemeral' }
+            : undefined,
+      },
+    ]
+      .filter(({ text }) => text.trim())
+      .map(({ text, cache }) => ({
+        type: 'text',
+        text,
+        ...(cache ? { cache_control: cache } : {}),
+      }));
+  }
+
   private async callClaude(req: AiChatRequest): Promise<string> {
     const { system, turns, body } = this.claudeBase(req);
     const data = await this.postClaude(req, {
       ...body,
-      system: system || undefined,
+      // Sin parte fija declarada (textos sueltos) no hay nada que reutilizar.
+      system: req.systemCacheChars
+        ? this.claudeSystem(req, system)
+        : system || undefined,
       messages: turns,
     });
     return this.claudeText(data);
@@ -262,20 +313,13 @@ export class HttpAiProvider implements AiChatProvider {
       input_schema: t.parameters,
     }));
     const rounds = req.maxRounds ?? DEFAULT_TOOL_ROUNDS;
+    const blocks = this.claudeSystem(req, system);
     for (let round = 0; ; round++) {
       const last = round >= rounds;
       const data = await this.postClaude(req, {
         ...body,
         // El prompt y las herramientas se repiten en cada vuelta: se cachean.
-        system: system
-          ? [
-              {
-                type: 'text',
-                text: system,
-                cache_control: { type: 'ephemeral' },
-              },
-            ]
-          : undefined,
+        system: blocks.length ? blocks : undefined,
         tools,
         ...(last ? { tool_choice: { type: 'none' } } : {}),
         messages,
@@ -355,7 +399,8 @@ export class HttpAiProvider implements AiChatProvider {
       req.provider === 'deepseek' ? 'deepseek-v4-flash' : 'gpt-4o-mini';
     const model = req.model ?? defaultModel;
     const isOpenAi = req.provider === 'openai';
-    const maxTokens = req.maxTokens ?? DEFAULT_MAX_TOKENS;
+    const asked = req.maxTokens ?? DEFAULT_MAX_TOKENS;
+    const maxTokens = isOpenAi ? asked : Math.max(asked, DEEPSEEK_MIN_TOKENS);
     return {
       model,
       // OpenAI dejó de aceptar `max_tokens` en Chat Completions;

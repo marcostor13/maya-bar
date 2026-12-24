@@ -70,7 +70,8 @@ describe('HttpAiProvider', () => {
       );
       expect(body).toEqual({
         model: 'deepseek-v4-flash',
-        max_tokens: 256,
+        // Razona dentro del mismo tope: con menos respondía vacío.
+        max_tokens: 2048,
         temperature: 0.4,
         messages: [{ role: 'user', content: 'hola' }],
       });
@@ -232,8 +233,8 @@ describe('HttpAiProvider', () => {
       const headers = init.headers as Record<string, string>;
       expect(headers['x-api-key']).toBe('ck');
       expect(headers['anthropic-version']).toBe('2023-06-01');
-      expect(body.model).toBe('claude-haiku-4-5');
-      expect(body.max_tokens).toBe(512);
+      expect(body.model).toBe('claude-haiku-5-5');
+      expect(body.max_tokens).toBe(2048);
       expect(body.system).toBe('Eres útil.\n\nResponde en español.');
       expect(body.messages).toEqual([
         { role: 'user', content: 'hola' },
@@ -474,6 +475,63 @@ describe('HttpAiProvider', () => {
           is_error: true,
         },
       ]);
+    });
+
+    it('Claude: cachea aparte la parte fija del mensaje de sistema', async () => {
+      fetchSpy.mockResolvedValue(
+        mockResponse({ content: [{ type: 'text', text: 'ok' }] }),
+      );
+      await provider.chatWithTools({
+        provider: 'claude',
+        apiKey: 'ck',
+        maxTokens: 800,
+        messages: [{ role: 'system', content: 'fijo variable' }],
+        systemCacheChars: 4,
+        tools,
+        runTool: jest.fn(),
+      });
+      // Lo fijo, 1 hora; lo que cambia, sin caché mientras sea corto.
+      expect(bodyOf(0).system).toEqual([
+        {
+          type: 'text',
+          text: 'fijo',
+          cache_control: { type: 'ephemeral', ttl: '1h' },
+        },
+        { type: 'text', text: ' variable' },
+      ]);
+    });
+
+    it('Claude: informa los tokens de la caché y acepta el esfuerzo', async () => {
+      fetchSpy.mockResolvedValue(
+        mockResponse({
+          content: [{ type: 'text', text: 'ok' }],
+          usage: {
+            input_tokens: 5,
+            output_tokens: 7,
+            cache_read_input_tokens: 100,
+            cache_creation_input_tokens: 40,
+            cache_creation: { ephemeral_1h_input_tokens: 30 },
+          },
+        }),
+      );
+      const onUsage = jest.fn();
+      await provider.chat({
+        provider: 'claude',
+        apiKey: 'ck',
+        maxTokens: 300,
+        effort: 'low',
+        messages: userMessages,
+        onUsage,
+      });
+      expect(bodyOf(0).output_config).toEqual({ effort: 'low' });
+      expect(onUsage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          inputTokens: 5,
+          cacheReadTokens: 100,
+          cacheWriteTokens: 40,
+          cacheWrite1hTokens: 30,
+        }),
+      );
     });
 
     it('Claude: al agotar las vueltas exige la respuesta sin herramientas', async () => {

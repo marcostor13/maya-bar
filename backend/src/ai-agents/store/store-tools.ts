@@ -4,8 +4,11 @@ import {
   normalizeStoreUrl,
   StoreProduct,
   StoreProductFull,
-  WooStoreService,
 } from './woo-store.service';
+import type { WooConnectionService } from '../../store/woo-connection.service';
+import { slugOf } from '../../store/product-search';
+import type { StoreCatalogService } from '../../store/store-catalog.service';
+import { storeUrlsIn } from '../chat-links';
 
 /** Cómo se arma el link de pago de la tienda. */
 export const STORE_CART_MODES = ['native', 'multi'] as const;
@@ -26,10 +29,24 @@ export interface StoreToolOptions {
   channel: string;
   /** Si el agente puede derivar: agrega la herramienta derivar_a_humano. */
   handoffEnabled: boolean;
+  /** Tienda conectada por la empresa: agrega consultar_pedido (HU134). */
+  orders?: {
+    lookup: WooConnectionService['orderFor'];
+    tenantId: string;
+    /** Teléfono verificado por el canal (WhatsApp), no el que diga el cliente. */
+    phone?: string;
+    email?: string;
+  };
 }
 
 const MAX_PHOTOS = 3;
 const MAX_ITEMS = 20;
+/** Enlaces de producto que se identifican por mensaje. */
+const MAX_LINKED = 3;
+/** Mensajes más largos no se buscan tal cual: casi todo sería ruido. */
+const MAX_RAW_QUERY = 160;
+/** Intentos por mensaje: que nadie recorra números de pedido. */
+const MAX_ORDER_LOOKUPS = 3;
 
 const SEARCH_TOOL: AiTool = {
   name: 'buscar_producto',
@@ -41,7 +58,7 @@ const SEARCH_TOOL: AiTool = {
       consulta: {
         type: 'string',
         description:
-          "Nombre comercial, principio activo y/o concentración. Ej: 'amoxicilina 500', 'dolopak'",
+          "Solo el nombre comercial, principio activo, marca y/o concentración, sin frases. Ej: 'amoxicilina 500', 'repelente off'. También acepta el enlace de un producto de la tienda.",
       },
     },
     required: ['consulta'],
@@ -90,6 +107,23 @@ const PAY_TOOL: AiTool = {
   },
 };
 
+const ORDER_TOOL: AiTool = {
+  name: 'consultar_pedido',
+  description:
+    'Consulta el estado de un pedido hecho en la tienda online. Pide antes el número de pedido. Comprueba sola que el pedido sea de quien escribe; si no lo reconoce, pide el correo de la compra y vuelve a llamarla con él.',
+  parameters: {
+    type: 'object',
+    properties: {
+      numero: { type: 'string', description: 'Número de pedido. Ej: 20561' },
+      correo: {
+        type: 'string',
+        description: 'Correo con el que compró, solo si el cliente lo dio',
+      },
+    },
+    required: ['numero'],
+  },
+};
+
 const HANDOFF_TOOL: AiTool = {
   name: 'derivar_a_humano',
   description:
@@ -120,18 +154,23 @@ const HANDOFF_TOOL: AiTool = {
   },
 };
 
-/** Lo que ve el modelo de un producto: sin la URL de la foto ni datos internos. */
-function forModel(p: StoreProductFull): StoreProduct {
+/**
+ * Lo que ve el modelo de un producto: sin la URL de la foto ni datos internos.
+ * Lo que no aplica se omite: son tokens que se pagan en cada vuelta.
+ */
+function forModel(p: StoreProductFull): Partial<StoreProduct> {
   return {
     id: p.id,
     nombre: p.nombre,
     precio: p.precio,
-    precio_regular: p.precio_regular,
+    ...(p.precio_regular ? { precio_regular: p.precio_regular } : {}),
     disponible: p.disponible,
-    stock_bajo: p.stock_bajo,
-    requiere_receta: p.requiere_receta,
+    ...(p.stock_bajo != null ? { stock_bajo: p.stock_bajo } : {}),
+    ...(p.requiere_receta ? { requiere_receta: true } : {}),
     link: p.link,
-    tiene_foto: p.tiene_foto,
+    ...(p.tiene_foto ? {} : { tiene_foto: false }),
+    ...(p.coincidencia ? { coincidencia: p.coincidencia } : {}),
+    ...(p.precio_confirmado === false ? { precio_confirmado: false } : {}),
   };
 }
 
@@ -147,9 +186,10 @@ export class StoreToolSession {
 
   private readonly seen = new Map<number, StoreProductFull>();
   private readonly base: string;
+  private lookups = 0;
 
   constructor(
-    private readonly store: WooStoreService,
+    private readonly store: StoreCatalogService,
     private readonly opts: StoreToolOptions,
   ) {
     this.base = normalizeStoreUrl(opts.storeUrl);
@@ -157,6 +197,7 @@ export class StoreToolSession {
       SEARCH_TOOL,
       PHOTO_TOOL,
       PAY_TOOL,
+      ...(opts.orders ? [ORDER_TOOL] : []),
       ...(opts.handoffEnabled ? [HANDOFF_TOOL] : []),
     ];
   }
@@ -173,6 +214,8 @@ export class StoreToolSession {
         return this.photo(Number(call.input.producto_id));
       case 'generar_link_pago':
         return this.paymentLink(call.input.items);
+      case 'consultar_pedido':
+        return this.order(text('numero'), text('correo'));
       case 'derivar_a_humano':
         return this.derive(text('motivo'), text('resumen'));
       default:
@@ -180,20 +223,81 @@ export class StoreToolSession {
     }
   };
 
+  /**
+   * Búsquedas hechas antes de llamar al modelo (HU137): le ahorran una vuelta y
+   * aseguran que responda con datos de la tienda. `exact`: todas dieron con un
+   * producto que coincide del todo, así que no queda nada que interpretar.
+   */
+  async prefetch(
+    queries: string[],
+  ): Promise<{ results: unknown[]; exact: boolean }> {
+    const results = await Promise.all(
+      queries.map(async (consulta) => ({
+        consulta,
+        ...(await this.search(consulta)),
+      })),
+    );
+    return {
+      results,
+      exact: results.every(
+        (r) =>
+          'productos' in r &&
+          (r.productos as Partial<StoreProduct>[]).some(
+            (p) => p.coincidencia === 'exacta',
+          ),
+      ),
+    };
+  }
+
+  /** Sin clasificador: solo si el mensaje nombra un producto tal cual. */
+  async prefetchExact(message: string): Promise<unknown[]> {
+    if (message.length > MAX_RAW_QUERY) return [];
+    if (!(await this.store.hasExact(this.base, message).catch(() => false)))
+      return [];
+    return (await this.prefetch([message])).results;
+  }
+
   private async search(query: string) {
     if (!query.trim()) return { error: 'consulta vacía' };
     try {
-      const items = await this.store.search(this.base, query);
+      const [url] = storeUrlsIn(query, this.base);
+      const linked = url && (await this.store.byUrl(this.base, url));
+      // Enlace que no se reconoce: valen las palabras de su dirección.
+      const words = url ? (slugOf(url) ?? '').replace(/[-_]+/g, ' ') : query;
+      const items = linked
+        ? [linked]
+        : words
+          ? await this.store.search(this.base, words)
+          : [];
       items.forEach((p) => this.seen.set(p.id, p));
       return items.length
         ? { productos: items.map(forModel) }
-        : { productos: [], nota: 'Sin resultados para esa búsqueda.' };
+        : {
+            productos: [],
+            nota: 'Sin resultados. Antes de decir que no lo encuentras, prueba UNA vez más solo con la marca o el principio activo.',
+          };
     } catch {
       return {
         error: 'web_no_responde',
         link_busqueda: `${this.base}/?s=${encodeURIComponent(query)}&post_type=product`,
       };
     }
+  }
+
+  /**
+   * Productos cuyos enlaces pegó el cliente en su mensaje: ya cuentan como
+   * buscados. Los que no se pueden identificar se omiten.
+   */
+  async linked(message: string): Promise<Partial<StoreProduct>[]> {
+    const urls = storeUrlsIn(message, this.base).slice(0, MAX_LINKED);
+    const items = await Promise.all(
+      urls.map((u) => this.store.byUrl(this.base, u).catch(() => undefined)),
+    );
+    return items.flatMap((p) => {
+      if (!p) return [];
+      this.seen.set(p.id, p);
+      return [forModel(p)];
+    });
   }
 
   private photo(id: number) {
@@ -246,11 +350,19 @@ export class StoreToolSession {
       const p = this.seen.get(i.id)!;
       return `${i.qty} × ${p.nombre} – ${money(p.precioNum * i.qty, p.moneda)}`;
     });
+    const total = money(
+      items.reduce((n, i) => n + this.seen.get(i.id)!.precioNum * i.qty, 0),
+      this.seen.get(items[0].id)!.moneda,
+    );
     const utm = `utm_source=agente_ia&utm_medium=${encodeURIComponent(this.opts.channel)}`;
 
     if (this.opts.cartMode === 'multi') {
       const pedido = items.map((i) => `${i.id}:${i.qty}`).join(',');
-      return { link: `${this.base}/?fc_pedido=${pedido}&${utm}`, resumen };
+      return {
+        link: `${this.base}/?fc_pedido=${pedido}&${utm}`,
+        resumen,
+        total,
+      };
     }
     // Sin el snippet de la tienda, WooCommerce solo carga un producto por link.
     const links = items.map(
@@ -258,12 +370,44 @@ export class StoreToolSession {
         `${this.base}/checkout/?add-to-cart=${i.id}&quantity=${i.qty}&${utm}`,
     );
     return items.length === 1
-      ? { link: links[0], resumen }
+      ? { link: links[0], resumen, total }
       : {
           links,
           resumen,
+          total,
           nota: 'Esta tienda carga un producto por link: cada link agrega su producto al carrito. Pídale al cliente que los abra en orden desde el mismo navegador; el último ya muestra el pedido completo.',
         };
+  }
+
+  private async order(number: string, email: string) {
+    const o = this.opts.orders;
+    if (!o) return { error: 'consulta de pedidos no disponible' };
+    if (++this.lookups > MAX_ORDER_LOOKUPS)
+      return { error: 'Demasiadas consultas: ofrece un asesor.' };
+    try {
+      const order = await o.lookup(o.tenantId, number, {
+        phone: o.phone,
+        email: email || o.email,
+      });
+      if (!order)
+        return {
+          encontrado: false,
+          nota: 'No hay un pedido con ese número a nombre de este teléfono o correo. Pide el correo de la compra; si ya lo dio, ofrece un asesor. No confirmes ni niegues que el pedido exista.',
+        };
+      return {
+        encontrado: true,
+        numero: order.number,
+        estado: order.statusLabel,
+        fecha: order.date?.slice(0, 10),
+        total: order.total,
+        envio: order.shipping,
+        ...(order.items
+          ? { productos: order.items.map((i) => `${i.quantity} × ${i.name}`) }
+          : {}),
+      };
+    } catch {
+      return { error: 'web_no_responde' };
+    }
   }
 
   private derive(motivo: string, resumen: string) {

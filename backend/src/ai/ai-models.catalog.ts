@@ -22,33 +22,27 @@ export interface AiModelOption {
 export const AI_MODEL_CATALOG: Record<AiProviderId, AiModelOption[]> = {
   claude: [
     {
-      id: 'claude-haiku-4-5',
-      label: 'Claude Haiku 4.5',
-      note: 'El más rápido y barato de Anthropic (~$1/$5 por millón de tokens, 200K de contexto). Es el que conviene para responder chats.',
+      id: 'claude-sonnet-5-6',
+      label: 'Claude Sonnet 5.6',
+      note: 'Equilibrio calidad/precio (~$2/$10 por millón de tokens). Con el ahorro inteligente encendido, los mensajes sencillos los responde Haiku 5.5.',
       recommended: true,
     },
     {
-      id: 'claude-sonnet-5',
-      label: 'Claude Sonnet 5',
-      note: 'Equilibrio calidad/precio (~$2/$10, 1M de contexto). Úsalo si el agente tiene que seguir instrucciones largas o mucha base de conocimiento.',
+      id: 'claude-haiku-5-5',
+      label: 'Claude Haiku 5.5',
+      note: 'El más rápido y barato de Anthropic (~$0.10/$0.50). Suficiente para preguntas frecuentes, precios y horarios.',
     },
     {
-      id: 'claude-opus-5',
-      label: 'Claude Opus 5',
-      note: 'El más capaz de la familia Opus (~$5/$25, 1M). Caro para chat masivo; sirve para agentes que resuelven casos difíciles.',
-    },
-    {
-      id: 'claude-opus-4-8',
-      label: 'Claude Opus 4.8',
-      note: 'Generación anterior de Opus, mismo precio que Opus 5. Solo si ya tenías prompts afinados con él.',
+      id: 'claude-opus-5-6',
+      label: 'Claude Opus 5.6',
+      note: 'El más capaz de la familia Opus (~$4/$20). Caro para chat masivo; sirve para agentes que resuelven casos difíciles.',
     },
   ],
   openai: [
     {
       id: 'gpt-5.4-mini',
       label: 'GPT-5.4 mini',
-      note: 'Rápido y barato dentro de la familia GPT-5. Buen punto de partida para chat.',
-      recommended: true,
+      note: 'Rápido y barato dentro de la familia GPT-5. En nuestras pruebas llamó equivalente a un medicamento que no lo era: evítalo en salud.',
     },
     {
       // OpenAI retiró `gpt-5` y `gpt-5-mini` (404 «has been deprecated», dic-2026).
@@ -107,11 +101,17 @@ export const AI_MODEL_CATALOG: Record<AiProviderId, AiModelOption[]> = {
 
 /** Modelos que usa la plataforma cuando el agente no elige ninguno. */
 export const AI_DEFAULT_MODEL: Record<AiProviderId, string> = {
-  claude: 'claude-haiku-4-5',
+  claude: 'claude-haiku-5-5',
   openai: 'gpt-4o-mini',
   deepseek: 'deepseek-v4-flash',
   gemini: 'gemini-2.0-flash',
 };
+
+/**
+ * Modelo que clasifica cada mensaje y responde los sencillos (HU137). Solo
+ * Claude: el modelo pequeño de OpenAI inventó equivalencias en las pruebas.
+ */
+export const AI_FAST_MODEL = 'claude-haiku-5-5';
 
 /** Descarta de un listado en vivo lo que no sirve para conversar. */
 const NON_CHAT = [

@@ -9,6 +9,7 @@ import {
   AiCreditsException,
   AiCreditsService,
 } from '../billing/ai-credits.service';
+import { AI_FAST_MODEL } from './ai-models.catalog';
 import type { AiAction } from '../billing/usage-ledger.schema';
 import { ConfigService } from '@nestjs/config';
 import { getModelToken } from '@nestjs/mongoose';
@@ -51,6 +52,11 @@ interface AiOptions {
   apiKeys?: AiApiKeys;
   /** Tiempo máximo de la llamada; sin él, espera lo que tarde el proveedor. */
   timeoutMs?: number;
+  /** Inicio del mensaje de sistema que no cambia entre mensajes (caché). */
+  systemCacheChars?: number;
+  /** Con Claude, usa el modelo rápido en vez del pedido (HU137). */
+  fast?: boolean;
+  effort?: 'low' | 'medium' | 'high';
   /** Herramientas que el modelo puede llamar antes de responder. */
   tools?: AiTool[];
   runTool?: (call: AiToolCall) => Promise<unknown>;
@@ -199,12 +205,22 @@ export class AiService {
     if (!credits && !onUsage) return run(req);
     if (meter && credits && source === 'credits')
       await credits.assertCanSpend(meter.tenantId, meter.action, meter.units);
-    const usage = { inputTokens: 0, outputTokens: 0, model: req.model };
+    const usage = {
+      inputTokens: 0,
+      outputTokens: 0,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      cacheWrite1hTokens: 0,
+      model: req.model,
+    };
     const out = await run({
       ...req,
       onUsage: (u) => {
         usage.inputTokens += u.inputTokens;
         usage.outputTokens += u.outputTokens;
+        usage.cacheReadTokens += u.cacheReadTokens ?? 0;
+        usage.cacheWriteTokens += u.cacheWriteTokens ?? 0;
+        usage.cacheWrite1hTokens += u.cacheWrite1hTokens ?? 0;
         usage.model = u.model ?? usage.model;
       },
     });
@@ -220,7 +236,12 @@ export class AiService {
         },
         meter.units,
       );
-    onUsage?.({ provider: req.provider, ...usage });
+    onUsage?.({
+      provider: req.provider,
+      model: usage.model,
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+    });
     return out;
   }
 
@@ -327,6 +348,17 @@ export class AiService {
     return Object.values(this.resolveKeys(apiKeys)).some(Boolean);
   }
 
+  /** ¿Responderá Claude? Es el único con modelo rápido probado (HU137). */
+  async usesClaude(
+    provider: AiProvider = 'auto',
+    apiKeys?: AiApiKeys,
+  ): Promise<boolean> {
+    const platform = await this.platformFor(apiKeys);
+    if (platform) return platform.provider === 'claude';
+    if (provider !== 'auto' && provider !== 'claude') return false;
+    return !!this.resolveKeys(apiKeys).claude;
+  }
+
   /** Chat con historial de mensajes (system + turnos). */
   async chatMessages(
     messages: ChatMessage[],
@@ -342,6 +374,8 @@ export class AiService {
       temperature,
       messages,
       timeoutMs: options.timeoutMs,
+      systemCacheChars: options.systemCacheChars,
+      effort: options.effort,
     };
     let req: ChatReq;
     let source: KeySource;
@@ -376,6 +410,8 @@ export class AiService {
     options: AiOptions,
   ): Promise<string> {
     const { tools, runTool } = options;
+    if (options.fast && req.provider === 'claude')
+      req = { ...req, model: AI_FAST_MODEL };
     if (tools?.length && runTool)
       return this.metered(
         req,

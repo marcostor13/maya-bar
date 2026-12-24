@@ -498,6 +498,11 @@ export class ContactCareService {
   // Internos
   // ------------------------------------------------------------------
 
+  /** El contacto, si existe en la empresa y quien pregunta puede verlo. */
+  accessible(id: string, tenantId: string, userId: string, role: string) {
+    return this.load(id, tenantId, userId, role);
+  }
+
   private async load(
     id: string,
     tenantId: string,

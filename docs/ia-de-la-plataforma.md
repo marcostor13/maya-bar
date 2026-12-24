@@ -9,7 +9,7 @@ conectaron su propia API key de IA. Solo con el modelo que elijas.
 2. Elige el proveedor y pega la API key. Conviene una key dedicada a Maya, con
    límite de gasto mensual configurado en la consola del proveedor.
 3. Pulsa **Ver modelos** y elige uno rápido y barato para chat (p. ej.
-   `claude-haiku-4-5`, `gpt-4o-mini` o `deepseek-v4-flash`). Con Gemini los
+   `claude-haiku-5-5`, `gpt-4o-mini` o `deepseek-v4-flash`). Con Gemini los
    agentes no usan herramientas (agenda, tienda, derivar a humano).
 4. Pulsa **Probar**: debe decir "Conexión correcta".
 5. Marca **Activar la IA de la plataforma** y **Guardar**. Se aplica en menos de 30 s.

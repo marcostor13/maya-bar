@@ -17,6 +17,7 @@ import { AuthService } from '../../auth/auth.service';
 import { ContactImportComponent } from './contact-import/contact-import';
 import { FormPageComponent, snapshotOf } from '../../shared/form-page';
 import { ContactCareComponent } from './contact-care';
+import { StoreOrdersComponent } from './store-orders';
 import {
   ContactCareApiService,
   ContactOwner,
@@ -154,7 +155,7 @@ const COLUMNS_STORAGE_KEY = 'bar.customers.columns';
 @Component({
   selector: 'app-customers',
   standalone: true,
-  imports: [ReactiveFormsModule, LucideAngularModule, ContactImportComponent, ContactCareComponent, FormPageComponent, ScoreBadgeComponent],
+  imports: [ReactiveFormsModule, LucideAngularModule, ContactImportComponent, ContactCareComponent, StoreOrdersComponent, FormPageComponent, ScoreBadgeComponent],
   template: `
     <div class="page animate-fade-in">
 
@@ -667,6 +668,8 @@ const COLUMNS_STORAGE_KEY = 'bar.customers.columns';
               <app-contact-care [customerId]="c._id" [ownerRef]="c.ownerId"
                 (ownerChanged)="onOwnerChanged(c, $event)" />
             </div>
+
+            <app-store-orders class="view-section" [customerId]="c._id" />
 
             <!-- Etiquetas -->
             <div class="view-section">

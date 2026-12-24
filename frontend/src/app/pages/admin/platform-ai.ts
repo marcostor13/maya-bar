@@ -82,7 +82,7 @@ const PROVIDERS: { id: PlatformProvider; label: string }[] = [
                 {{ modelsLoading() ? 'Consultando…' : 'Ver modelos' }}
               </button>
             </div>
-            <input class="input custom" [(ngModel)]="model" placeholder="O escribe el id exacto, ej. claude-haiku-4-5" aria-label="Id del modelo" />
+            <input class="input custom" [(ngModel)]="model" placeholder="O escribe el id exacto, ej. claude-haiku-5-5" aria-label="Id del modelo" />
             @if (modelNote(); as note) { <p class="hint">{{ note }}</p> }
           </div>
 

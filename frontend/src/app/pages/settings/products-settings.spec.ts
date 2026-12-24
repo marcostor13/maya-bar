@@ -24,6 +24,7 @@ describe('Catálogo de productos (HU68)', () => {
     const f = TestBed.createComponent(ProductsSettingsComponent);
     f.detectChanges();
     http.expectOne(`${API}?all=1`).flush([P]);
+    http.expectOne(`${environment.apiUrl}/store/enabled`).flush({ connected: true, storeUrl: 'https://conectada.pe' });
     f.detectChanges();
     return f;
   }
@@ -45,6 +46,8 @@ describe('Catálogo de productos (HU68)', () => {
     expect(toast.success).toHaveBeenCalledWith('Producto creado');
     expect(c.editing()).toBeNull();
 
+    // HU134: la tienda conectada ya viene escrita.
+    expect(c.storeUrl).toBe('https://conectada.pe');
     c.storeUrl = 'https://tienda.pe';
     c.importWoo();
     const imp = http.expectOne(`${API}/import-woocommerce`);

@@ -17,8 +17,7 @@ import { AiModule } from '../ai/ai.module';
 import { EMBEDDINGS_PROVIDER } from '../ai/providers/ai-provider.interface';
 import { HttpEmbeddingsProvider } from '../ai/providers/http-embeddings.provider';
 import { WhatsAppModule } from '../whatsapp/whatsapp.module';
-import { WooStoreService } from './store/woo-store.service';
-import { LinksModule } from '../links/links.module';
+import { StoreModule } from '../store/store.module';
 import { CalendarModule } from '../calendar/calendar.module';
 import {
   AgentBooking,
@@ -58,7 +57,7 @@ import { AgentInsightsController } from './insights/agent-insights.controller';
     ]),
     AiModule,
     WhatsAppModule,
-    LinksModule,
+    StoreModule,
     CalendarModule,
   ],
   // Los webhooks de WhatsApp/Instagram viven ahora en ConversationsModule:
@@ -68,7 +67,6 @@ import { AgentInsightsController } from './insights/agent-insights.controller';
     AiAgentsService,
     RagService,
     EmbeddingsService,
-    WooStoreService,
     PromptVersionsService,
     PromptReviewService,
     AgentGeneratorService,

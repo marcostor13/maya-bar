@@ -108,18 +108,38 @@ export function optionsAsText(text: string, options: string[]): string {
   return text ? `${text}\n\n${list}` : list;
 }
 
-/** URLs del texto que apuntan a `base` (la tienda), sin repetir. */
+/** Hasta dónde se buscan enlaces en un mensaje, y el largo máximo de uno. */
+const MAX_TEXT = 20_000;
+const MAX_URL = 1000;
+
+/**
+ * URLs del texto que apuntan a `base` (la tienda), sin repetir. Acepta lo que
+ * pega un cliente: con o sin www, http o sin protocolo.
+ */
 export function storeUrlsIn(text: string, base: string): string[] {
+  const hostOf = (u: URL) => u.hostname.replace(/^www\./, '');
+  const store = hostOf(new URL(base));
   const found = new Set<string>();
-  for (const m of text.matchAll(/https?:\/\/[^\s<>()[\]"'*]+/g)) {
+  // Por palabras y sin las larguísimas: sobre una tira de 50 KB sin espacios la
+  // expresión tarda segundos y bloquearía el servidor para todas las empresas.
+  const matches = text
+    .slice(0, MAX_TEXT)
+    .split(/\s+/)
+    .filter((w) => w.includes('/') && w.length <= MAX_URL)
+    .flatMap((w) => [
+      ...w.matchAll(
+        /(?:https?:\/\/)?[a-z0-9-]+(?:\.[a-z0-9-]+)+\/[^\s<>()[\]"'*]+/gi,
+      ),
+    ]);
+  for (const m of matches) {
     // Un punto o coma final es puntuación de la frase, no parte del link.
-    const url = m[0].replace(/[.,;:!?¡¿]+$/, '');
-    if (
-      url === base ||
-      url.startsWith(`${base}/`) ||
-      url.startsWith(`${base}?`)
-    )
-      found.add(url);
+    const raw = m[0].replace(/[.,;:!?¡¿]+$/, '');
+    try {
+      const url = new URL(/^https?:/i.test(raw) ? raw : `https://${raw}`);
+      if (hostOf(url) === store) found.add(url.href);
+    } catch {
+      // No era una URL.
+    }
   }
   return [...found];
 }

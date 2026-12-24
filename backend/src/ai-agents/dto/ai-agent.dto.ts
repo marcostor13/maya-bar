@@ -92,6 +92,10 @@ export class CreateAiAgentDto {
   aiModel?: string;
 
   @IsOptional()
+  @IsBoolean()
+  smartRouting?: boolean;
+
+  @IsOptional()
   @IsNumber()
   temperature?: number;
 

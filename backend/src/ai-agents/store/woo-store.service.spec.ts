@@ -41,6 +41,52 @@ describe('WooStoreService', () => {
     service = new WooStoreService();
     fetchSpy = jest.spyOn(global, 'fetch');
   });
+
+  it('HU133 C2: byIds pide todos los productos en una consulta', async () => {
+    const f = jest
+      .spyOn(global, 'fetch')
+      .mockImplementation(() => Promise.resolve(new Response('[]')));
+    await service.byIds('https://farmacenter.com.pe', [1, 2, 3]);
+    await service.byIds('https://farmacenter.com.pe', []);
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(f.mock.calls[0][0]).toContain('include=1,2,3&per_page=3');
+    f.mockRestore();
+  });
+
+  it('HU133 C9: no sigue una redirección a la red interna', async () => {
+    const f = jest.spyOn(global, 'fetch').mockImplementation(() =>
+      Promise.resolve(
+        new Response(null, {
+          status: 302,
+          headers: { location: 'https://169.254.169.254/latest' },
+        }),
+      ),
+    );
+    await expect(service.byIds('https://tienda.pe', [1])).rejects.toThrow(
+      'web_no_responde',
+    );
+    expect(
+      f.mock.calls.every(([u]) => u !== 'https://169.254.169.254/latest'),
+    ).toBe(true);
+    f.mockRestore();
+  });
+
+  it('HU133 C8: nunca hay más de dos consultas a la vez en la misma tienda', async () => {
+    let running = 0;
+    let peak = 0;
+    const f = jest.spyOn(global, 'fetch').mockImplementation(async () => {
+      peak = Math.max(peak, ++running);
+      await new Promise((r) => setTimeout(r, 5));
+      running--;
+      return new Response('[]');
+    });
+    await Promise.all(
+      [1, 2, 3, 4, 5].map((i) => service.byIds('https://tienda.pe', [i])),
+    );
+    expect(f).toHaveBeenCalledTimes(5);
+    expect(peak).toBe(2);
+    f.mockRestore();
+  });
   afterEach(() => fetchSpy.mockRestore());
 
   it('consulta la Store API y deja el producto listo para el modelo', async () => {
@@ -77,6 +123,35 @@ describe('WooStoreService', () => {
     const [p] = await service.search('https://farmacenter.com.pe', 'x');
     expect(p.precio_regular).toBeNull();
     expect(p.disponible).toBe(false);
+  });
+
+  it('la lectura del catálogo trae la ficha y saca de ella si pide receta', async () => {
+    const item = (description: string) => ({
+      ...wooItem,
+      categories: [{ name: 'Analgésicos' }],
+      brands: [{ name: 'Bayer' }],
+      description,
+    });
+    fetchSpy.mockResolvedValue(
+      json([
+        item('<p>Condición de venta: <b>Requiere receta</b> médica</p>'),
+        item('Producto sujeto a receta médica'),
+        item('Venta libre, no requiere receta'),
+        item('Se vende sin receta médica'),
+      ]),
+    );
+    const list = await service.page('https://farmacenter.com.pe', 1, 100);
+    expect(String(fetchSpy.mock.calls[0][0])).toContain('description');
+    expect(list.map((p) => p.requiere_receta)).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(list[0]).toMatchObject({
+      etiquetas: 'Bayer Analgésicos',
+      detalle: 'Condición de venta: Requiere receta médica',
+    });
   });
 
   it('cachea la misma búsqueda por un minuto', async () => {

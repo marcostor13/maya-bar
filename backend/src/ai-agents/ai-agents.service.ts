@@ -18,6 +18,7 @@ import {
 } from './dto/ai-agent.dto';
 import { RagService } from './rag.service';
 import { AiService, ChatMessage, AiApiKeys } from '../ai/ai.service';
+import { AiCreditsException } from '../billing/ai-credits.service';
 import {
   AI_MODEL_CATALOG,
   AiModelOption,
@@ -27,18 +28,24 @@ import {
 import type { AiProviderId } from '../ai/providers/ai-provider.interface';
 import { TenantConfig } from '../settings/tenant-config.schema';
 import { WaMediaType } from '../whatsapp/whatsapp.service';
-import { normalizeStoreUrl, WooStoreService } from './store/woo-store.service';
+import { normalizeStoreUrl } from './store/woo-store.service';
+import { StoreCatalogService } from '../store/store-catalog.service';
+import { WooConnectionService } from '../store/woo-connection.service';
 import { StoreToolSession } from './store/store-tools';
+import { parseTriage, type Triage, triageMessages } from './triage';
+import {
+  correctionPrompt,
+  dropUnsupported,
+  isClean,
+  unsupported,
+} from './answer-check';
 import {
   formatForChat,
   optionsAsText,
   parseOptionsToken,
-  storeUrlsIn,
   WHATSAPP_FORMAT_HINT,
   META_DM_OPTIONS_HINT,
 } from './chat-links';
-import { LinksService } from '../links/links.service';
-import type { LinkChannel } from '../links/link.schemas';
 import { CalendarService } from '../calendar/calendar.service';
 import { formatLocal } from '../calendar/availability';
 import { AgentBooking } from './calendar/agent-booking.schema';
@@ -79,6 +86,13 @@ export interface AgentFileSend {
   card?: { title: string; subtitle?: string; url?: string };
 }
 
+/** {{FECHA_HORA_LIMA}} y parecidos: la fecha y la hora van al final del prompt. */
+const NOW_TOKEN = /\{\{\s*FECHA(?:_Y)?_HORA\w*\s*\}\}/gi;
+/** {{ES_INICIO_CONVERSACION}}: para que el agente salude una sola vez. */
+const START_TOKEN = /\{\{\s*ES_INICIO\w*\s*\}\}/gi;
+/** El clasificador ahorra tiempo; si tarda más que esto, se sigue sin él. */
+const TRIAGE_TIMEOUT_MS = 8000;
+
 /** WhatsApp admite pies de foto de hasta 1024 caracteres. */
 const MAX_CAPTION = 1024;
 
@@ -94,6 +108,32 @@ export function todayLabel(timeZone: string, now = new Date()): string {
     }).format(now);
   } catch {
     return now.toISOString().slice(0, 10);
+  }
+}
+
+/** Los huecos del sistema se resuelven al final: así lo fijo se puede cachear. */
+const promptWithoutTokens = (prompt: string) =>
+  prompt
+    .replace(
+      NOW_TOKEN,
+      'la fecha y hora que figuran al final de estas instrucciones',
+    )
+    .replace(
+      START_TOKEN,
+      '«inicio de la conversación», al final de estas instrucciones,',
+    );
+
+/** "11:40" en la zona horaria del agente. */
+export function timeLabel(timeZone: string, now = new Date()): string {
+  try {
+    return new Intl.DateTimeFormat('es-PE', {
+      timeZone,
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(now);
+  } catch {
+    return now.toISOString().slice(11, 16);
   }
 }
 
@@ -121,6 +161,8 @@ export interface AgentAnswerOptions {
   conversationId?: string;
   contactName?: string;
   contactEmail?: string;
+  /** Teléfono que garantiza el canal (WhatsApp), para verificar pedidos. */
+  contactPhone?: string;
   /** Playground: las herramientas que escriben (agendar) solo simulan. */
   simulate?: boolean;
   /**
@@ -180,8 +222,8 @@ export class AiAgentsService {
     @InjectModel(AgentBooking.name) private bookingModel: Model<AgentBooking>,
     private rag: RagService,
     private ai: AiService,
-    private store: WooStoreService,
-    private links: LinksService,
+    private store: StoreCatalogService,
+    private woo: WooConnectionService,
     private calendar: CalendarService,
     private versions: PromptVersionsService,
   ) {}
@@ -548,7 +590,7 @@ export class AiAgentsService {
       agent.storeCartMode === 'multi'
         ? 'El link de pago admite varios productos a la vez.'
         : 'El link de pago carga un producto por link; si son varios, la herramienta devuelve un link por producto.';
-    return `\n\n--- TIENDA ONLINE EN VIVO (${agent.storeUrl}) ---\nTienes herramientas que consultan la tienda en tiempo real: buscar_producto (precio, stock, link e id), enviar_foto_producto (foto con pie de foto), generar_link_pago (checkout con el pedido cargado)${agent.handoffEnabled ? ' y derivar_a_humano' : ''}.\nLlámalas directamente, sin avisar antes al cliente que vas a revisar. Precios, stock, links e ids salen SOLO de lo que devuelven en esta respuesta: nunca los inventes ni los recuerdes de mensajes anteriores. Si el cliente pregunta por varios productos, búscalos todos a la vez.\n${cart}\nSi buscar_producto devuelve error web_no_responde, no adivines: comparte link_busqueda y ofrece un asesor.\nLinks: pega la URL completa tal como la devuelve la herramienta, sola en su línea y sin formato (nada de [texto](url), asteriscos ni signos pegados): el sistema la acorta y el cliente solo toca para abrirla.\n--- FIN TIENDA ---`;
+    return `\n\n--- TIENDA ONLINE EN VIVO (${agent.storeUrl}) ---\nTienes herramientas que consultan la tienda en tiempo real: buscar_producto (precio, stock, link e id), enviar_foto_producto (foto con pie de foto), generar_link_pago (checkout con el pedido cargado)${agent.handoffEnabled ? ' y derivar_a_humano' : ''}.\nLlámalas directamente, sin avisar antes al cliente que vas a revisar. Precios, stock, links e ids salen SOLO de lo que devuelven en esta respuesta: nunca los inventes ni los recuerdes de mensajes anteriores. Si el cliente pregunta por varios productos, búscalos todos a la vez.\n${cart}\nCada producto trae "coincidencia": exacta; parcial (coincide solo en parte: revisa que sirva para lo que pidió y ofrécelo como opción, no como si fuera lo mismo); aproximada (se corrigió una letra: confirma con el cliente que es ese antes de venderlo); o relacionada (lo que pidió solo aparece en la descripción o la marca, no en el nombre: preséntalo como relacionado). Si el cliente describe un síntoma, no recomiendes un medicamento como tratamiento: menciona opciones como información y sugiere consultar al médico o al químico farmacéutico.\nprecio_regular (oferta), stock_bajo y requiere_receta solo vienen cuando aplican. Con requiere_receta, avisa que se vende con receta médica.\nCon precio_confirmado: false, di que el precio y el stock son referenciales y comparte el link del producto.\nNunca digas que un producto no existe ni que no lo vendemos: si la búsqueda no lo encuentra, di que no lo encontraste con ese nombre.\nSi lo que pidió no aparece con coincidencia exacta, no digas que sí lo tienes ni llames equivalente, genérico o sustituto a otro producto, salvo que el nombre del producto muestre el mismo principio activo y la misma concentración. No digas de qué está hecho un producto que no encontraste.\nNo ofrezcas avisar cuando vuelva el stock ni nada que no puedas hacer con tus herramientas.\nSi buscar_producto devuelve error web_no_responde, no adivines: comparte link_busqueda y ofrece un asesor.\nLinks: pega la URL completa tal como la devuelve la herramienta, sola en su línea y sin formato (nada de [texto](url), asteriscos ni signos pegados).\n--- FIN TIENDA ---`;
   }
 
   /** Le enseña al agente a ofrecer horarios reales y agendar. */
@@ -700,51 +742,36 @@ export class AiAgentsService {
     return { text, filesToSend };
   }
 
-  /**
-   * Cambia los links de la tienda por links cortos de la plataforma: el de
-   * WooCommerce con UTM es larguísimo y en el chat se ve como ruido. Además
-   * así se cuentan los clics. Si algo falla, el link original sigue sirviendo.
-   */
-  private async shortenStoreLinks(
+  /** null: no aplica o falló, y responde el modelo elegido como siempre. */
+  private async triage(
     agent: AiAgent,
-    text: string,
-    channel?: string,
-  ): Promise<string> {
-    const urls = storeUrlsIn(text, normalizeStoreUrl(agent.storeUrl!));
-    if (!urls.length) return text;
-    const linkChannel: LinkChannel =
-      channel === 'whatsapp' || channel === 'email' || channel === 'sms'
-        ? channel
-        : 'other';
-    const short = await Promise.all(
-      urls.map((destination) =>
-        this.links
-          .createPersonalLinks(
-            String(agent.tenantId),
-            {
-              destination,
-              channel: linkChannel,
-              title: `Agente IA · ${agent.name}`,
-            },
-            [{}],
-          )
-          .then(([l]) => (/^https:\/\//.test(l.shortUrl) ? l.shortUrl : null))
-          .catch((err: unknown) => {
-            this.logger.warn(
-              `No se pudo acortar ${destination}: ${String(err)}`,
-            );
-            return null;
-          }),
-      ),
-    );
-    // Primero las URLs más largas: una puede ser prefijo de otra.
-    const pairs = urls
-      .map((u, i) => [u, short[i]] as const)
-      .filter((p): p is readonly [string, string] => !!p[1])
-      .sort((a, b) => b[0].length - a[0].length);
-    let out = text;
-    for (const [long, s] of pairs) out = out.split(long).join(s);
-    return out;
+    message: string,
+    history: { role: 'user' | 'assistant'; content: string }[],
+    apiKeys: AiApiKeys | undefined,
+  ): Promise<Triage | null> {
+    if (agent.smartRouting === false) return null;
+    const provider = agent.provider as 'auto' | AiProviderId;
+    try {
+      if (!(await this.ai.usesClaude(provider, apiKeys))) return null;
+      return parseTriage(
+        await this.ai.chatMessages(triageMessages(history, message), {
+          provider: 'claude',
+          fast: true,
+          effort: 'low',
+          maxTokens: 300,
+          timeoutMs: TRIAGE_TIMEOUT_MS,
+          apiKeys,
+          meter: {
+            tenantId: String(agent.tenantId),
+            action: 'agent_reply',
+            units: 0,
+          },
+        }),
+      );
+    } catch (err) {
+      this.logger.warn(`Clasificador: ${String(err).slice(0, 200)}`);
+      return null;
+    }
   }
 
   async generateAnswer(
@@ -762,6 +789,9 @@ export class AiAgentsService {
     /** Botones o lista nativa de WhatsApp (solo en ese canal). */
     options?: string[];
   }> {
+    const apiKeys = await this.getTenantApiKeys(agent.tenantId);
+    // Se clasifica a la vez que se busca en la base: no suma espera.
+    const triaging = this.triage(agent, userMessage, history, apiKeys);
     const [ragChunks, agentFiles] = await Promise.all([
       agent.ragEnabled
         ? this.rag.retrieve(
@@ -785,20 +815,54 @@ export class AiAgentsService {
             .join('\n\n')
         : '';
 
-    const system = [
-      agent.systemPrompt,
-      context
-        ? `\n\nUsa EXCLUSIVAMENTE la siguiente información de la base de conocimiento para responder. Si la respuesta no está aquí, dilo claramente y no inventes.\n\n--- BASE DE CONOCIMIENTO ---\n${context}\n--- FIN ---`
-        : agent.ragEnabled
-          ? '\n\nNo hay información relevante en la base de conocimiento para esta consulta. Si no sabes la respuesta, indícalo amablemente.'
-          : '',
+    const orders =
+      !!agent.storeUrl &&
+      (await this.woo.covers(String(agent.tenantId), agent.storeUrl));
+    const storeTools = agent.storeUrl
+      ? new StoreToolSession(this.store, {
+          storeUrl: agent.storeUrl,
+          cartMode: agent.storeCartMode ?? 'native',
+          channel: options.channel ?? 'chat',
+          handoffEnabled: agent.handoffEnabled,
+          ...(orders
+            ? {
+                orders: {
+                  lookup: (...a) => this.woo.orderFor(...a),
+                  tenantId: String(agent.tenantId),
+                  phone: options.contactPhone,
+                  email: options.contactEmail,
+                },
+              }
+            : {}),
+        })
+      : null;
+    const linked = (await storeTools?.linked(userMessage)) ?? [];
+    const triage = await triaging;
+    // Con el enlace pegado el producto ya está identificado, salvo que además
+    // pregunte por otro.
+    const found =
+      !storeTools || (linked.length && !triage?.products.length)
+        ? { results: [], exact: true }
+        : triage
+          ? await storeTools.prefetch(triage.products)
+          : {
+              results: await storeTools.prefetchExact(userMessage),
+              exact: false,
+            };
+    // El modelo rápido solo responde lo sencillo y sin nada que interpretar.
+    const fast = !!triage?.simple && found.exact;
+
+    // Primero lo que no cambia entre mensajes, para que la caché del proveedor
+    // lo reutilice; la base de conocimiento, los enlaces y la fecha van al final.
+    const fixed = [
+      promptWithoutTokens(agent.systemPrompt),
       this.buildFilesPromptSection(agentFiles),
       this.buildHandoffPromptSection(agent),
       this.buildStorePromptSection(agent),
-      calendarOn ? this.buildCalendarPromptSection(cal, new Date()) : '',
+      orders
+        ? '\n\nPEDIDOS: con consultar_pedido puedes ver el estado de un pedido de la tienda online. Pide el número de pedido y responde solo con lo que devuelve; nunca des datos de un pedido que la herramienta no confirmó.'
+        : '',
       options.allowSilence ? this.buildSilencePromptSection() : '',
-      // Sin la fecha la IA no sabe si una promoción o un plazo ya venció.
-      `\n\nFecha de hoy: ${todayLabel(cal.timeZone)}.`,
       options.channel === 'whatsapp' || options.channel === 'prueba'
         ? `\n\n${WHATSAPP_FORMAT_HINT}`
         : options.channel === 'instagram' || options.channel === 'messenger'
@@ -806,15 +870,23 @@ export class AiAgentsService {
           : '',
       options.channelHint ? `\n\n${options.channelHint}` : '',
     ].join('');
+    const variable = [
+      context
+        ? `\n\nUsa EXCLUSIVAMENTE la siguiente información de la base de conocimiento para responder. Si la respuesta no está aquí, dilo claramente y no inventes.\n\n--- BASE DE CONOCIMIENTO ---\n${context}\n--- FIN ---`
+        : agent.ragEnabled
+          ? '\n\nNo hay información relevante en la base de conocimiento para esta consulta. Si no sabes la respuesta, indícalo amablemente.'
+          : '',
+      linked.length
+        ? `\n\nEl cliente pegó el enlace de estos productos; ya están buscados en la tienda (no vuelvas a buscarlos): ${JSON.stringify(linked)}`
+        : '',
+      found.results.length
+        ? `\n\nBúsqueda ya hecha en la tienda para este mensaje, con precio y stock de ahora. Úsala como si vinieras de llamar a buscar_producto; vuelve a buscar solo si no sirve o falta algo, y no la nombres si no tiene que ver con lo que pregunta: ${JSON.stringify(found.results)}`
+        : '',
+      calendarOn ? this.buildCalendarPromptSection(cal, new Date()) : '',
+      // Sin la fecha la IA no sabe si una promoción o un plazo ya venció.
+      `\n\nFecha de hoy: ${todayLabel(cal.timeZone)}. Hora: ${timeLabel(cal.timeZone)}. Inicio de la conversación: ${history.some((m) => m.role === 'assistant') ? 'no' : 'sí'}.`,
+    ].join('');
 
-    const storeTools = agent.storeUrl
-      ? new StoreToolSession(this.store, {
-          storeUrl: agent.storeUrl,
-          cartMode: agent.storeCartMode ?? 'native',
-          channel: options.channel ?? 'chat',
-          handoffEnabled: agent.handoffEnabled,
-        })
-      : null;
     const calendarTools = calendarOn
       ? new CalendarToolSession(
           this.calendar,
@@ -836,24 +908,31 @@ export class AiAgentsService {
       ...(storeTools?.tools ?? []),
       ...(calendarTools?.tools ?? []),
     ];
-    const runTool = (call: AiToolCall): Promise<unknown> => {
-      if (calendarTools?.handles(call.name)) return calendarTools.run(call);
-      if (storeTools) return storeTools.run(call);
-      return Promise.resolve({
-        error: `Herramienta desconocida: ${call.name}`,
-      });
+    // Lo que devuelven las herramientas respalda los precios y enlaces.
+    const done: { herramienta: string; resultado: unknown }[] = [];
+    const runTool = async (call: AiToolCall): Promise<unknown> => {
+      const out = calendarTools?.handles(call.name)
+        ? await calendarTools.run(call)
+        : storeTools
+          ? await storeTools.run(call)
+          : { error: `Herramienta desconocida: ${call.name}` };
+      done.push({ herramienta: call.name, resultado: out });
+      return out;
     };
 
     const messages: ChatMessage[] = [
-      { role: 'system', content: system },
+      { role: 'system', content: fixed + variable },
       ...history
         .slice(-HISTORY_LIMIT)
         .map((m) => ({ role: m.role, content: m.content })),
       { role: 'user', content: userMessage },
     ];
 
-    const apiKeys = await this.getTenantApiKeys(agent.tenantId);
-    const raw = await this.ai.chatMessages(messages, {
+    const meter = {
+      tenantId: String(agent.tenantId),
+      action: 'agent_reply' as const,
+    };
+    const callOptions = {
       provider: agent.provider as
         | 'auto'
         | 'openai'
@@ -864,9 +943,107 @@ export class AiAgentsService {
       temperature: agent.temperature,
       maxTokens: agent.maxTokens,
       apiKeys,
+      systemCacheChars: fixed.length,
       ...(tools.length ? { tools, runTool } : {}),
-      meter: { tenantId: String(agent.tenantId), action: 'agent_reply' },
-    });
+      meter,
+    };
+    let raw = '';
+    let charged = false;
+    if (fast) {
+      try {
+        raw = await this.ai.chatMessages(messages, {
+          ...callOptions,
+          fast: true,
+        });
+        charged = true;
+      } catch (err) {
+        // Sin créditos el otro modelo tampoco puede: que lo vea el llamador.
+        if (err instanceof AiCreditsException) throw err;
+        this.logger.warn(`Modelo rápido: ${String(err).slice(0, 200)}`);
+      }
+    }
+    if (!raw.trim()) {
+      // Si el rápido ya agendó o derivó, el otro tiene que saberlo.
+      if (done.length)
+        messages[0] = {
+          role: 'system',
+          content: `${fixed}${variable}\n\nPara este mensaje ya se ejecutaron estas herramientas; no las repitas y cuéntale al cliente lo que corresponda: ${JSON.stringify(done)}`,
+        };
+      raw = await this.ai.chatMessages(messages, {
+        ...callOptions,
+        // Una respuesta vacía ya descontó su crédito.
+        ...(charged ? { meter: { ...meter, units: 0 } } : {}),
+      });
+    }
+
+    const said = history.slice(-HISTORY_LIMIT);
+    const customer = [
+      userMessage,
+      ...said.filter((m) => m.role === 'user').map((m) => m.content),
+    ];
+    const check = (text: string) =>
+      unsupported(
+        text,
+        {
+          // Sin los textos de la plataforma: sus números no son de la empresa.
+          business: [
+            agent.systemPrompt,
+            agent.storeUrl,
+            this.buildFilesPromptSection(agentFiles),
+            options.channelHint,
+            context,
+          ].join('\n'),
+          facts: [
+            JSON.stringify([linked, found.results]),
+            ...done.map((d) => JSON.stringify(d.resultado) ?? ''),
+            ...said.filter((m) => m.role === 'assistant').map((m) => m.content),
+          ],
+          customer,
+        },
+        // Sin tienda los precios salen del prompt y puede haber cuentas propias.
+        { prices: !!agent.storeUrl },
+      );
+    let bad = check(raw);
+    if (!isClean(bad)) {
+      this.logger.warn(
+        `Agente ${String(agent._id)}: datos sin respaldo ${JSON.stringify(bad)}`,
+      );
+      try {
+        const fixedReply = await this.ai.chatMessages(
+          [
+            ...messages,
+            { role: 'assistant', content: raw },
+            { role: 'user', content: correctionPrompt(bad) },
+          ],
+          {
+            ...callOptions,
+            // Las mismas herramientas (así vale la caché), pero solo buscar:
+            // agendar, derivar o mandar fotos ya se hizo en el primer intento.
+            ...(tools.length
+              ? {
+                  runTool: (call: AiToolCall) =>
+                    call.name === 'buscar_producto'
+                      ? runTool(call)
+                      : Promise.resolve({ error: 'Ya hecho; solo reescribe.' }),
+                }
+              : {}),
+            // Es la misma respuesta: no descuenta otro crédito.
+            meter: { ...meter, units: 0 },
+          },
+        );
+        if (fixedReply.trim()) {
+          // Al reescribir a veces olvida la marca: derivar no puede perderse.
+          const lost = (raw.match(/\{\{[^}]*\}\}/g) ?? []).filter(
+            (m) => !fixedReply.includes(m),
+          );
+          raw = [fixedReply, ...lost].join(' ').trim();
+        }
+      } catch (err) {
+        this.logger.warn(`Corrección: ${String(err).slice(0, 200)}`);
+      }
+      bad = check(raw);
+      if (!isClean(bad)) raw = dropUnsupported(raw, bad, customer);
+    }
 
     // La marca de silencio se quita siempre: si no se permite callar, se
     // responde como si no estuviera (texto o respaldo). Una respuesta vacía
@@ -917,8 +1094,6 @@ export class AiAgentsService {
     // Al derivar, el texto puede quedar vacío: ahí habla el mensaje de derivación.
     let reply = text || (handoff ? '' : agent.fallbackMessage);
     if (options.channel !== 'email') reply = formatForChat(reply);
-    if (agent.storeUrl)
-      reply = await this.shortenStoreLinks(agent, reply, options.channel);
 
     // Fotos de producto: con una sola, la respuesta viaja como su pie de foto
     // (un solo mensaje, como pide el agente). Con varias, cada foto lleva el
@@ -1128,7 +1303,7 @@ export class AiAgentsService {
       },
     };
     const instructions = [
-      agent.systemPrompt,
+      promptWithoutTokens(agent.systemPrompt),
       '\n\nEstás atendiendo una LLAMADA DE VOZ de WhatsApp. Habla en frases cortas y naturales, en español, sin listas, enlaces ni emojis. Confirma en voz alta nombres, fechas y horas.',
       ctx.announce
         ? ' Al saludar, avisa que la llamada se transcribe para dejar registro.'
@@ -1139,6 +1314,7 @@ export class AiAgentsService {
       ' Si el cliente pide hablar con una persona o no puedes resolver, usa dejar_recado con un resumen y dile que un asesor le devolverá la llamada. Cuando la conversación termine, despídete y usa colgar.',
       this.buildHandoffPromptSection(agent),
       cal.enabled ? this.buildCalendarPromptSection(cal, new Date()) : '',
+      `\n\nFecha de hoy: ${todayLabel(cal.timeZone)}. Hora: ${timeLabel(cal.timeZone)}. Inicio de la conversación: sí.`,
     ].join('');
     const tools = [
       ...(agent.ragEnabled ? [knowledge] : []),

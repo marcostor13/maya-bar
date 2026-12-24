@@ -4,6 +4,7 @@ import { DecimalPipe } from '@angular/common';
 import { LucideAngularModule, Package, Plus, Pencil, Trash2, Download, X } from 'lucide-angular';
 import { ToastService } from '../../shared/toast';
 import { ConfirmService } from '../../shared/confirm';
+import { StoreApiService } from '../../core/api/store-api.service';
 import { Product, ProductInput, QuotesApiService } from '../../core/api/quotes-api.service';
 
 const EMPTY: ProductInput = { name: '', price: 0, taxIncluded: true, unit: 'unidad' };
@@ -121,6 +122,7 @@ const EMPTY: ProductInput = { name: '', price: 0, taxIncluded: true, unit: 'unid
 })
 export class ProductsSettingsComponent implements OnInit {
   private api = inject(QuotesApiService);
+  private store = inject(StoreApiService);
   private toast = inject(ToastService);
   private confirm = inject(ConfirmService);
   readonly Package = Package; readonly Plus = Plus; readonly Pencil = Pencil;
@@ -133,7 +135,11 @@ export class ProductsSettingsComponent implements OnInit {
   form: ProductInput & { active: boolean } = { ...EMPTY, active: true };
   storeUrl = '';
 
-  ngOnInit() { this.load(); }
+  ngOnInit() {
+    this.load();
+    // La tienda ya conectada no se vuelve a escribir (HU134).
+    this.store.enabled().subscribe(s => { this.storeUrl ||= s.storeUrl ?? ''; });
+  }
 
   load() {
     this.api.products(true).subscribe({

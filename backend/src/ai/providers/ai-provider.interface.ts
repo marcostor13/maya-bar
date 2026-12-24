@@ -18,6 +18,13 @@ export interface AiChatRequest {
   errorLabel?: string;
   /** Aborta la llamada pasado este tiempo. Sin él, espera indefinidamente. */
   timeoutMs?: number;
+  /**
+   * Cuántos caracteres del inicio del mensaje de sistema no cambian de un
+   * mensaje a otro: el proveedor los cachea aparte de lo que sí cambia.
+   */
+  systemCacheChars?: number;
+  /** Cuánto razona (solo modelos de Claude que lo admiten). */
+  effort?: 'low' | 'medium' | 'high';
   /** Recibe los tokens de cada respuesta del proveedor (créditos, HU43). */
   onUsage?: (u: AiTokenUsage) => void;
 }
@@ -26,6 +33,11 @@ export interface AiTokenUsage {
   model?: string;
   inputTokens: number;
   outputTokens: number;
+  /** Tokens leídos de la caché (Claude no los cuenta en inputTokens). */
+  cacheReadTokens?: number;
+  /** Tokens escritos en la caché, y cuántos de ellos por 1 hora. */
+  cacheWriteTokens?: number;
+  cacheWrite1hTokens?: number;
 }
 
 /** Herramienta que el modelo puede llamar (function calling). */

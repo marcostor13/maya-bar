@@ -38,6 +38,7 @@ import { windowState, formatLeft, type ChatWindow } from './wa-window';
 import { OutboxService, newClientId, type OutboxBody, type OutboxItem } from '../../shared/outbox';
 import { InboxBlockedComponent } from './inbox-blocked';
 import { ContactCareComponent } from '../customers/contact-care';
+import { StoreOrdersComponent } from '../customers/store-orders';
 import type { OwnerRef } from '../../core/api/contact-care-api.service';
 
 import { environment } from '../../../environments/environment';
@@ -237,7 +238,7 @@ const EMOJIS = [
 @Component({
   selector: 'app-inbox',
   standalone: true,
-  imports: [LongPressDirective, FormsModule, RichText, LucideAngularModule, EmailComposeComponent, InboxActionsComponent, InboxFiltersComponent, ContactCareComponent,
+  imports: [LongPressDirective, FormsModule, RichText, LucideAngularModule, EmailComposeComponent, InboxActionsComponent, InboxFiltersComponent, ContactCareComponent, StoreOrdersComponent,
     BlockDialogComponent, SaleDialogComponent, InboxTrashComponent, InboxBlockedComponent, WaTemplatePickerComponent],
   host: { '(document:paste)': 'onPaste($event)' },
   template: `
@@ -1436,6 +1437,7 @@ const EMOJIS = [
                 <app-contact-care [customerId]="customerId" [ownerRef]="crmOwner()"
                   [conversationId]="selected()!._id" (ownerChanged)="crmOwner.set($event)" />
               </div>
+              <app-store-orders [customerId]="customerId" />
             }
           </div>
 

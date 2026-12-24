@@ -18,6 +18,7 @@ import { ResendSettingsComponent } from './resend-settings';
 import { CalendarSettingsComponent } from './calendar-settings';
 import { EventPaymentsSettingsComponent } from './event-payments-settings';
 import { ProductsSettingsComponent } from './products-settings';
+import { StoreSettingsComponent } from './store-settings';
 import { WebchatSettingsComponent } from './webchat-settings';
 import { CompanyBrandingSettingsComponent } from './company-branding-settings';
 import { RoutingSettingsComponent } from './routing-settings';
@@ -32,7 +33,7 @@ type ProspectingKey = 'googlePlacesApiKey' | 'pageSpeedApiKey' | 'serperApiKey' 
   imports: [ChannelsOverviewComponent, 
     FormsModule, RouterLink, LucideAngularModule, WhatsappSettingsComponent,
     InstagramSettingsComponent, MessengerSettingsComponent,
-    NotificationsSettingsComponent, EmailSettingsComponent, SmsSettingsComponent, ResendSettingsComponent, CalendarSettingsComponent, EventPaymentsSettingsComponent, ProductsSettingsComponent, WebchatSettingsComponent,
+    NotificationsSettingsComponent, EmailSettingsComponent, SmsSettingsComponent, ResendSettingsComponent, CalendarSettingsComponent, EventPaymentsSettingsComponent, ProductsSettingsComponent, StoreSettingsComponent, WebchatSettingsComponent,
     CompanyBrandingSettingsComponent, RoutingSettingsComponent, LeadAdsSettingsComponent, SecuritySettingsComponent,
   ],
   template: `
@@ -75,6 +76,7 @@ type ProspectingKey = 'googlePlacesApiKey' | 'pageSpeedApiKey' | 'serperApiKey' 
         <button type="button" class="cfg-chip" (click)="goTo('cfg-sms')">SMS</button>
         <button type="button" class="cfg-chip" (click)="goTo('cfg-cal')">Calendario</button>
         <button type="button" class="cfg-chip" (click)="goTo('cfg-event-payments')">Cobros con Mercado Pago</button>
+        @if (canRoute()) { <button type="button" class="cfg-chip" (click)="goTo('cfg-store')">Tienda online</button> }
         @if (canRoute()) { <button type="button" class="cfg-chip" (click)="goTo('cfg-products')">Productos</button> }
         <button type="button" class="cfg-chip" (click)="goTo('cfg-ai')">IA</button>
       </nav>
@@ -117,6 +119,9 @@ type ProspectingKey = 'googlePlacesApiKey' | 'pageSpeedApiKey' | 'serperApiKey' 
       <section id="cfg-event-payments" class="cfg-section"><app-event-payments-settings /></section>
 
       @if (canRoute()) { <section id="cfg-webchat" class="cfg-section"><app-webchat-settings /></section> }
+
+      <!-- Tienda WooCommerce (HU134) -->
+      @if (canRoute()) { <section id="cfg-store" class="cfg-section"><app-store-settings /></section> }
 
       @if (canRoute()) { <section id="cfg-products" class="cfg-section"><app-products-settings /></section> }
 

@@ -68,6 +68,14 @@ export class UsageLedger extends Document {
   @Prop({ default: 0 })
   outputTokens: number;
 
+  /** Tokens leídos de la caché del proveedor; Claude los cuenta aparte (HU137). */
+  @Prop({ default: 0 })
+  cacheReadTokens: number;
+
+  /** Tokens escritos en la caché. */
+  @Prop({ default: 0 })
+  cacheWriteTokens: number;
+
   /** Unidades cobradas en la llamada (p. ej. conversaciones clasificadas en recuperación). */
   @Prop({ default: 1 })
   units: number;

@@ -30,6 +30,9 @@ export interface AiUsage {
   model?: string;
   inputTokens?: number;
   outputTokens?: number;
+  cacheReadTokens?: number;
+  cacheWriteTokens?: number;
+  cacheWrite1hTokens?: number;
 }
 
 export interface CreditBalance {
@@ -138,8 +141,13 @@ export class AiCreditsService {
             _id: '$tenantId',
             credits: { $sum: '$credits' },
             costUsd: { $sum: '$costUsd' },
-            calls: { $sum: 1 },
-            byokCalls: { $sum: { $cond: ['$byok', 1, 0] } },
+            // Clasificar y corregir (0 unidades) son parte de la misma respuesta.
+            calls: { $sum: { $cond: [{ $eq: ['$units', 0] }, 0, 1] } },
+            byokCalls: {
+              $sum: {
+                $cond: [{ $and: ['$byok', { $ne: ['$units', 0] }] }, 1, 0],
+              },
+            },
           },
         },
         { $sort: { costUsd: -1 } },
@@ -167,7 +175,8 @@ export class AiCreditsService {
         {
           $group: {
             _id: '$action',
-            calls: { $sum: 1 },
+            // Clasificar y corregir (0 unidades) son parte de la misma respuesta.
+            calls: { $sum: { $cond: [{ $eq: ['$units', 0] }, 0, 1] } },
             units: { $sum: { $ifNull: ['$units', 1] } },
             credits: { $sum: '$credits' },
             costUsd: { $sum: '$costUsd' },
@@ -228,6 +237,8 @@ export class AiCreditsService {
         aiModel: usage.model,
         inputTokens: usage.inputTokens ?? 0,
         outputTokens: usage.outputTokens ?? 0,
+        cacheReadTokens: usage.cacheReadTokens ?? 0,
+        cacheWriteTokens: usage.cacheWriteTokens ?? 0,
         costUsd: usage.byok
           ? 0
           : estimateCostUsd(
@@ -235,6 +246,11 @@ export class AiCreditsService {
               usage.provider,
               usage.inputTokens,
               usage.outputTokens,
+              {
+                read: usage.cacheReadTokens,
+                write: usage.cacheWriteTokens,
+                write1h: usage.cacheWrite1hTokens,
+              },
             ),
       });
       if (credits && this.usageHandlers.length) {

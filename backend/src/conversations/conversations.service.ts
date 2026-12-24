@@ -3188,6 +3188,11 @@ export class ConversationsService {
           conversationId: String(conv._id),
           contactName: conv.contactName,
           contactEmail: conv.channel === 'email' ? conv.contact : undefined,
+          // Sin teléfono (usuarios con username) el contacto no es un número.
+          contactPhone:
+            conv.channel === 'whatsapp' && /^\+?\d+$/.test(conv.contact)
+              ? conv.contact
+              : undefined,
         });
 
       conv.agentId = agent._id;

@@ -9,6 +9,7 @@ import { Types } from 'mongoose';
 import {
   AiAgentsService,
   normalizeHandoffTargets,
+  timeLabel,
   todayLabel,
 } from './ai-agents.service';
 import { AiAgent } from './ai-agent.schema';
@@ -17,8 +18,8 @@ import { AgentFile } from './agent-file.schema';
 import { TenantConfig } from '../settings/tenant-config.schema';
 import { RagService } from './rag.service';
 import { AiService } from '../ai/ai.service';
-import { WooStoreService } from './store/woo-store.service';
-import { LinksService } from '../links/links.service';
+import { StoreCatalogService } from '../store/store-catalog.service';
+import { WooConnectionService } from '../store/woo-connection.service';
 import { CalendarService } from '../calendar/calendar.service';
 import { AgentBooking } from './calendar/agent-booking.schema';
 import { PromptVersionsService } from './insights/prompt-versions.service';
@@ -40,10 +41,15 @@ const mockRag = {
 const mockAi = {
   chatMessages: jest.fn(),
   platformFor: jest.fn(),
+  usesClaude: jest.fn(),
 };
 
-const mockStore = { search: jest.fn() };
-const mockLinks = { createPersonalLinks: jest.fn() };
+const mockStore = {
+  search: jest.fn(),
+  byUrl: jest.fn(),
+  hasExact: jest.fn().mockResolvedValue(false),
+};
+const mockWoo = { covers: jest.fn(), orderFor: jest.fn() };
 const mockCalendar = { busy: jest.fn(), createEvent: jest.fn() };
 
 const dolopak = {
@@ -144,8 +150,8 @@ describe('AiAgentsService', () => {
         { provide: getModelToken(TenantConfig.name), useValue: configModel },
         { provide: RagService, useValue: mockRag },
         { provide: AiService, useValue: mockAi },
-        { provide: WooStoreService, useValue: mockStore },
-        { provide: LinksService, useValue: mockLinks },
+        { provide: StoreCatalogService, useValue: mockStore },
+        { provide: WooConnectionService, useValue: mockWoo },
         { provide: CalendarService, useValue: mockCalendar },
         { provide: getModelToken(AgentBooking.name), useValue: bookingModel },
         { provide: PromptVersionsService, useValue: mockVersions },
@@ -223,6 +229,7 @@ describe('AiAgentsService', () => {
         model: 'gpt-4o-mini',
         temperature: 0.7,
         maxTokens: 512,
+        systemCacheChars: 'Eres el asistente del bar.'.length,
         apiKeys: {
           openai: 'tenant-openai',
           deepseek: undefined,
@@ -237,6 +244,22 @@ describe('AiAgentsService', () => {
     it('does not call RAG when ragEnabled is false', async () => {
       await service.generateAnswer(makeAgent({ ragEnabled: false }), 'hola');
       expect(mockRag.retrieve).not.toHaveBeenCalled();
+    });
+
+    it('lo que cambia entre mensajes va después de la parte que se cachea', async () => {
+      const agent = makeAgent({ ragEnabled: true, handoffEnabled: true });
+      const fixed: string[] = [];
+      for (const text of ['Horario: 9 a 18', 'Cerramos lunes']) {
+        mockRag.retrieve.mockResolvedValueOnce([{ text }]);
+        await service.generateAnswer(agent, text, [], { channel: 'whatsapp' });
+        const [messages, options] = mockAi.chatMessages.mock.calls.at(-1)!;
+        const system = messages[0].content as string;
+        fixed.push(system.slice(0, options.systemCacheChars));
+        expect(system.slice(options.systemCacheChars)).toContain(text);
+      }
+      expect(fixed[0]).toBe(fixed[1]);
+      expect(fixed[0]).toContain('DERIVAR A UNA PERSONA');
+      expect(fixed[0]).not.toContain('Fecha de hoy');
     });
 
     it('injects retrieved chunks into the system prompt when ragEnabled', async () => {
@@ -335,7 +358,7 @@ describe('AiAgentsService', () => {
         mockAi.chatMessages.mockResolvedValue('ok');
         await service.generateAnswer(makeAgent(), 'hola');
         const system = mockAi.chatMessages.mock.calls[0][0][0].content;
-        expect(system).toMatch(/Fecha de hoy: .+ de 20\d\d\./);
+        expect(system).toMatch(/Fecha de hoy: .+ de 20\d\d\. Hora: /);
         expect(
           todayLabel('America/Lima', new Date('2026-12-03T15:00:00Z')),
         ).toBe('jueves, 3 de diciembre de 2026');
@@ -747,6 +770,174 @@ describe('AiAgentsService', () => {
 
     beforeEach(() => mockStore.search.mockResolvedValue([dolopak]));
 
+    describe('HU137: modelo rápido, búsqueda previa y control', () => {
+      const exact = { ...dolopak, coincidencia: 'exacta' };
+      /** Responde según qué se le pide: clasificar, rápido o el elegido. */
+      function models(o: {
+        triage?: string | Error;
+        fast?: string | Error;
+        chosen?: string[];
+      }) {
+        const chosen = [...(o.chosen ?? ['respuesta del elegido'])];
+        const seen: string[] = [];
+        mockAi.usesClaude.mockResolvedValue(true);
+        mockAi.chatMessages.mockImplementation(
+          (_m: unknown, opts: { fast?: boolean; effort?: string }) => {
+            const kind = opts.effort ? 'triage' : opts.fast ? 'fast' : 'chosen';
+            seen.push(kind);
+            const out =
+              kind === 'chosen' ? (chosen.shift() ?? '') : (o[kind] ?? '');
+            return out instanceof Error
+              ? Promise.reject(out)
+              : Promise.resolve(out);
+          },
+        );
+        return seen;
+      }
+      const simple = (...productos: string[]) =>
+        JSON.stringify({ nivel: 'sencillo', productos });
+      const systemOf = (call: number) =>
+        mockAi.chatMessages.mock.calls[call][0][0].content as string;
+
+      beforeEach(() => mockStore.search.mockResolvedValue([exact]));
+      afterEach(() => mockAi.usesClaude.mockReset());
+
+      it('C1: lo sencillo lo responde el modelo rápido, sin costar otro crédito', async () => {
+        const seen = models({ triage: simple(), fast: 'Abrimos a las 9' });
+        const r = await service.generateAnswer(storeAgent(), '¿horario?');
+        expect(r.reply).toBe('Abrimos a las 9');
+        expect(seen).toEqual(['triage', 'fast']);
+        expect(mockAi.chatMessages.mock.calls[0][1].meter.units).toBe(0);
+        expect(mockAi.chatMessages.mock.calls[1][1].meter.units).toBe(
+          undefined,
+        );
+      });
+
+      it('C3: busca todos los productos y los entrega fuera de la caché', async () => {
+        models({ triage: simple('dolopak', 'losartan 50'), fast: 'ok' });
+        await service.generateAnswer(storeAgent(), 'precio de los dos');
+        expect(mockStore.search.mock.calls.map((c) => c[1])).toEqual([
+          'dolopak',
+          'losartan 50',
+        ]);
+        const cut = mockAi.chatMessages.mock.calls[1][1].systemCacheChars;
+        expect(systemOf(1).slice(0, cut)).not.toContain('"id":8667');
+        expect(systemOf(1).slice(cut)).toContain('"id":8667');
+      });
+
+      it.each([
+        ['delicado', '{"nivel":"delicado","productos":[]}', [exact]],
+        ['sin exacta', simple('x'), [{ ...exact, coincidencia: 'parcial' }]],
+        ['sin resultados', simple('tolsama'), []],
+      ])('C2: responde el modelo elegido (%s)', async (_n, triage, found) => {
+        mockStore.search.mockResolvedValue(found);
+        const seen = models({ triage });
+        await service.generateAnswer(storeAgent(), 'hola');
+        expect(seen).toEqual(['triage', 'chosen']);
+      });
+
+      it('C4: si falla el clasificador o el rápido, responde el elegido', async () => {
+        let seen = models({ triage: new Error('timeout') });
+        let r = await service.generateAnswer(storeAgent(), 'hola');
+        expect([seen, r.reply]).toEqual([
+          ['triage', 'chosen'],
+          'respuesta del elegido',
+        ]);
+        seen = models({ triage: simple(), fast: new Error('404 model') });
+        r = await service.generateAnswer(storeAgent(), 'hola');
+        expect([seen, r.reply]).toEqual([
+          ['triage', 'fast', 'chosen'],
+          'respuesta del elegido',
+        ]);
+      });
+
+      it('C4: si el rápido contesta vacío no se cobra otro crédito', async () => {
+        models({ triage: simple(), fast: '' });
+        const r = await service.generateAnswer(storeAgent(), 'hola');
+        expect(r.reply).toBe('respuesta del elegido');
+        expect(mockAi.chatMessages.mock.calls[2][1].meter.units).toBe(0);
+      });
+
+      it('C4: si el rápido derivó y cayó, el elegido lo sabe', async () => {
+        mockAi.usesClaude.mockResolvedValue(true);
+        mockAi.chatMessages.mockImplementation(
+          async (
+            _m: unknown,
+            o: { effort?: string; fast?: boolean } & Record<string, any>,
+          ) => {
+            if (o.effort) return simple();
+            if (!o.fast) return 'Le paso con un asesor.';
+            await o.runTool({
+              name: 'derivar_a_humano',
+              input: { motivo: 'reclamo', resumen: 'x' },
+            });
+            throw new Error('caída');
+          },
+        );
+        const r = await service.generateAnswer(
+          storeAgent({ handoffEnabled: true }),
+          'hola',
+        );
+        expect(systemOf(2)).toContain('"herramienta":"derivar_a_humano"');
+        expect(r.handoff).toEqual({ reason: 'reclamo: x' });
+      });
+
+      it('C10: apagado o con otro proveedor no se clasifica', async () => {
+        const seen = models({ triage: simple() });
+        await service.generateAnswer(
+          storeAgent({ smartRouting: false }),
+          'hola',
+        );
+        expect(seen).toEqual(['chosen']);
+        mockAi.usesClaude.mockResolvedValue(false);
+        mockStore.hasExact.mockResolvedValueOnce(true);
+        await service.generateAnswer(storeAgent(), 'tienen dolopak');
+        expect(seen).toEqual(['chosen', 'chosen']);
+        expect(systemOf(1)).toContain('"id":8667');
+      });
+
+      it('C5: un precio inventado se corrige antes de enviarse', async () => {
+        const seen = models({
+          triage: simple('dolopak'),
+          fast: 'Dolopak S/ 12.00',
+          chosen: ['Dolopak S/ 40.00'],
+        });
+        const r = await service.generateAnswer(storeAgent(), 'dolopak');
+        expect(r.reply).toBe('Dolopak S/ 40.00');
+        expect(seen).toEqual(['triage', 'fast', 'chosen']);
+        const [messages, opts] = mockAi.chatMessages.mock.calls[2];
+        expect(messages.at(-1).content).toContain('S/ 12.00');
+        expect(opts.meter.units).toBe(0);
+      });
+
+      it('C5: si insiste, esa línea no llega al cliente', async () => {
+        models({
+          triage: simple('dolopak'),
+          fast: 'Sí tenemos.\nDolopak S/ 12.00',
+          chosen: ['Sí tenemos.\nDolopak S/ 13.00'],
+        });
+        const r = await service.generateAnswer(storeAgent(), 'dolopak');
+        expect(r.reply).toBe('Sí tenemos.');
+      });
+
+      it('C7: la hora llega resuelta y fuera de la parte cacheada', async () => {
+        await service.generateAnswer(
+          makeAgent({
+            systemPrompt:
+              'Ahora es {{FECHA_HORA_LIMA}}. {{ES_INICIO_CONVERSACION}}',
+          }),
+          'hola',
+        );
+        expect(systemOf(0)).not.toContain('{{');
+        expect(systemOf(0)).toMatch(
+          /Hora: \d\d:\d\d\. Inicio de la conversación: sí\.$/,
+        );
+        expect(
+          timeLabel('America/Lima', new Date('2026-12-24T05:05:00Z')),
+        ).toBe('00:05');
+      });
+    });
+
     it('sin tienda no ofrece herramientas', async () => {
       await service.generateAnswer(makeAgent(), 'hola');
       expect(mockAi.chatMessages.mock.calls[0][1].tools).toBeUndefined();
@@ -867,6 +1058,7 @@ describe('AiAgentsService', () => {
       expect(results[1]).toEqual({
         link: 'https://farmacenter.com.pe/checkout/?add-to-cart=8667&quantity=2&utm_source=agente_ia&utm_medium=whatsapp',
         resumen: [`2 × ${dolopak.nombre} – S/ 80.00`],
+        total: 'S/ 80.00',
       });
     });
 
@@ -937,37 +1129,139 @@ describe('AiAgentsService', () => {
       expect(r.reply).toBe('Le comunico con un asesor.');
     });
 
-    it('acorta los links de la tienda y limpia el Markdown para el chat', async () => {
-      let n = 0;
-      mockLinks.createPersonalLinks.mockImplementation(() =>
-        Promise.resolve([{ shortUrl: `https://api.mayacrm.site/l/c${++n}` }]),
-      );
+    it('HU133 C6: los links de la tienda salen tal cual, sin el Markdown', async () => {
       const pay =
         'https://farmacenter.com.pe/checkout/?add-to-cart=8667&quantity=2&utm_source=agente_ia&utm_medium=whatsapp';
       modelCalls(
-        [],
-        `**Dolopak** listo.\n[Pagar aquí](${pay})\nO mira https://farmacenter.com.pe/producto/dolopak/. Otra web: https://google.com`,
+        [
+          { name: 'buscar_producto', input: { consulta: 'dolopak' } },
+          {
+            name: 'generar_link_pago',
+            input: { items: [{ id: 8667, cantidad: 2 }] },
+          },
+        ],
+        `**Dolopak** listo.\n[Pagar aquí](${pay})`,
       );
       const r = await service.generateAnswer(storeAgent(), 'pagar', [], {
         channel: 'whatsapp',
       });
-      expect(r.reply).toBe(
-        '*Dolopak* listo.\nPagar aquí: https://api.mayacrm.site/l/c1\nO mira https://api.mayacrm.site/l/c2. Otra web: https://google.com',
+      expect(r.reply).toBe(`*Dolopak* listo.\nPagar aquí: ${pay}`);
+    });
+
+    it('HU133 C5: el enlace que pega el cliente llega identificado y sirve para foto y pago', async () => {
+      mockStore.byUrl.mockResolvedValue(dolopak);
+      const results = modelCalls(
+        [
+          { name: 'enviar_foto_producto', input: { producto_id: 8667 } },
+          {
+            name: 'generar_link_pago',
+            input: { items: [{ id: 8667, cantidad: 1 }] },
+          },
+        ],
+        'ok',
       );
-      expect(mockLinks.createPersonalLinks).toHaveBeenCalledTimes(2);
-      expect(mockLinks.createPersonalLinks.mock.calls[0][1]).toMatchObject({
-        destination: pay,
-        channel: 'whatsapp',
+      await service.generateAnswer(
+        storeAgent(),
+        'Hola, tienen www.farmacenter.com.pe/product/dolopak/?',
+      );
+      expect(mockStore.byUrl).toHaveBeenCalledWith(
+        'https://farmacenter.com.pe',
+        'https://www.farmacenter.com.pe/product/dolopak/',
+      );
+      const system = mockAi.chatMessages.mock.calls[0][0][0].content;
+      expect(system).toContain('"id":8667');
+      expect(system).not.toContain(dolopak.foto);
+      expect(results[0].enviado).toBe(true);
+      expect(results[1].link).toContain('add-to-cart=8667');
+    });
+
+    it('HU133 C5: un enlace que no se puede identificar no rompe la respuesta', async () => {
+      mockStore.byUrl.mockRejectedValue(new Error('web_no_responde'));
+      modelCalls([], 'Déjeme revisar');
+      const r = await service.generateAnswer(
+        storeAgent(),
+        'https://farmacenter.com.pe/product/x-y/ y https://otra.com/product/z/',
+      );
+      expect(mockStore.byUrl).toHaveBeenCalledTimes(1);
+      expect(r.reply).toBe('Déjeme revisar');
+    });
+
+    it('HU133 C5: buscar_producto también acepta el enlace', async () => {
+      mockStore.byUrl.mockResolvedValue(dolopak);
+      const results = modelCalls([
+        {
+          name: 'buscar_producto',
+          input: { consulta: 'https://farmacenter.com.pe/product/dolopak/' },
+        },
+      ]);
+      await service.generateAnswer(storeAgent(), 'ese');
+      expect(results[0].productos[0].id).toBe(8667);
+      expect(mockStore.search).not.toHaveBeenCalled();
+    });
+
+    it('HU133: un mensaje enorme sin espacios no bloquea la respuesta', async () => {
+      const t = Date.now();
+      await service.generateAnswer(storeAgent(), 'a.'.repeat(250_000) + '/x');
+      expect(Date.now() - t).toBeLessThan(1000);
+      expect(mockStore.byUrl).not.toHaveBeenCalled();
+    });
+
+    it('HU133: el modelo ve si la coincidencia es aproximada o el precio no se confirmó', async () => {
+      mockStore.search.mockResolvedValue([
+        { ...dolopak, coincidencia: 'aproximada', precio_confirmado: false },
+      ]);
+      const results = modelCalls([
+        { name: 'buscar_producto', input: { consulta: 'dolopax' } },
+      ]);
+      await service.generateAnswer(storeAgent(), 'dolopax');
+      expect(results[0].productos[0]).toMatchObject({
+        coincidencia: 'aproximada',
+        precio_confirmado: false,
       });
     });
 
-    it('si no se puede acortar, deja el link original', async () => {
-      mockLinks.createPersonalLinks.mockRejectedValue(new Error('mongo caído'));
-      modelCalls([], 'Pague aquí: https://farmacenter.com.pe/checkout/?x=1');
-      const r = await service.generateAnswer(storeAgent(), 'pagar');
-      expect(r.reply).toBe(
-        'Pague aquí: https://farmacenter.com.pe/checkout/?x=1',
+    it('HU134 C5: sin tienda conectada no ofrece consultar_pedido', async () => {
+      mockWoo.covers.mockResolvedValue(false);
+      await service.generateAnswer(storeAgent(), 'mi pedido');
+      const tools = mockAi.chatMessages.mock.calls[0][1].tools as {
+        name: string;
+      }[];
+      expect(tools.map((t) => t.name)).not.toContain('consultar_pedido');
+    });
+
+    it('HU134 C5: consulta el pedido con el teléfono del canal y limita los intentos', async () => {
+      mockWoo.covers.mockResolvedValue(true);
+      mockWoo.orderFor.mockResolvedValueOnce({
+        number: '20561',
+        statusLabel: 'En preparación',
+        date: '2026-12-20T10:00:00Z',
+        total: 'S/ 89.00',
+        shipping: 'Delivery',
+        items: [{ name: 'OFF!', quantity: 1 }],
+      });
+      mockWoo.orderFor.mockResolvedValue(null);
+      const call = {
+        name: 'consultar_pedido',
+        input: { numero: '20561', telefono: '999' },
+      };
+      const results = modelCalls([call, call, call, call]);
+      await service.generateAnswer(storeAgent(), 'mi pedido 20561', [], {
+        channel: 'whatsapp',
+        contactPhone: '51999888777',
+      });
+      expect(mockWoo.orderFor).toHaveBeenCalledWith(
+        String(tenantOid),
+        '20561',
+        { phone: '51999888777', email: undefined },
       );
+      expect(results[0]).toMatchObject({
+        encontrado: true,
+        estado: 'En preparación',
+        productos: ['1 × OFF!'],
+      });
+      expect(results[1].encontrado).toBe(false);
+      expect(results[3].error).toContain('Demasiadas');
+      expect(mockWoo.orderFor).toHaveBeenCalledTimes(3);
     });
 
     it('no guarda una tienda que no sea https pública', async () => {

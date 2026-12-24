@@ -37,10 +37,17 @@ Precios por millón de tokens (entrada/salida), referencia de 2026:
 
 | Modelo | Contexto | Precio | Cuándo |
 | --- | --- | --- | --- |
-| `claude-haiku-4-5` | 200K | $1 / $5 | **Recomendado** para chat |
-| `claude-sonnet-5` | 1M | $2 / $10 | Prompts largos o mucha base de conocimiento |
-| `claude-opus-5` | 1M | $5 / $25 | Casos difíciles, no para volumen |
+| `claude-sonnet-5-6` | 1M | $2 / $10 | **Recomendado** para agentes de venta y tiendas |
+| `claude-haiku-5-5` | 1M | $0.10 / $0.50 | El más barato: volumen y preguntas sencillas |
+| `claude-opus-5-6` | 1M | $4 / $20 | Casos difíciles, no para volumen |
+| `claude-haiku-4-5` | 200K | $1 / $5 | Superado por Haiku 5.5 en precio |
 | `claude-opus-4-8` | 1M | $5 / $25 | Solo si ya tenías prompts afinados con él |
+
+**Ahorro inteligente (HU137).** Con Claude, un modelo rápido (`claude-haiku-5-5`)
+clasifica cada mensaje y contesta los sencillos; lo delicado lo responde el modelo
+del agente. Se apaga por agente en Avanzado. En agentes con tienda, los precios
+que no salen de las instrucciones ni de la tienda se corrigen antes de enviar; los
+enlaces se comprueban en todos los agentes.
 
 Los ids de Anthropic **no llevan sufijo de fecha**: `claude-haiku-4-5`, no
 `claude-haiku-4-5-20251001` (era el id que enviaba la plataforma; ya está

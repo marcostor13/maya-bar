@@ -5,6 +5,9 @@ La más reciente arriba. Cada carpeta contiene `hu.md`, `spec.md`, `plan.md`,
 
 | Fecha | Historia | Estado | Verificación |
 |---|---|---|---|
+| 2026-12-24 | [HU137 — Agentes más precisos y baratos](2026-12-24-hu137-agentes-precisos-y-baratos/cierre.md) | Terminada | 6 CUMPLE · 4 PARCIAL (2.ª vuelta) · C11 autoverificado; los parciales se corrigieron después, sin 3.ª vuelta |
+| 2026-12-24 | [HU134 — Conectar WooCommerce desde Configuración](2026-12-24-hu134-conexion-woocommerce/cierre.md) | Terminada con pendiente del usuario | 7 CUMPLE · 2 PARCIAL · 1 [usuario]; C4 y C5 corregidos después, sin segunda vuelta |
+| 2026-12-24 | [HU133 — El agente encuentra los productos de la tienda](2026-12-24-hu133-busqueda-tienda-fiable/cierre.md) | Terminada | 10 CUMPLE |
 | 2026-12-23 | [HU136 — Legales INDECOPI, precios y menos texto](2026-12-23-hu136-legales-indecopi-y-precios/cierre.md) | Terminada con pendientes del usuario | 13 CUMPLE · 2 [usuario] |
 | 2026-12-23 | [HU132 — Programa de referidos y página de partners](2026-12-23-hu132-referidos-y-partners/cierre.md) | Terminada | 14 CUMPLE · 3 CUMPLE (autoverificados) |
 | 2026-12-23 | [HU131 — Sello «Hecho con Maya CRM» y botón de WhatsApp por página](2026-12-23-hu131-sello-y-cta-por-pagina/cierre.md) | Terminada | 6 CUMPLE · 1 CUMPLE (autoverificado) |

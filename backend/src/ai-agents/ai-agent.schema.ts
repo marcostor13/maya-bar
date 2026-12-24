@@ -38,6 +38,13 @@ export class AiAgent extends Document {
   @Prop()
   aiModel?: string;
 
+  /**
+   * Con Claude, los mensajes sencillos los responde el modelo rápido (HU137).
+   * Sin valor (agentes anteriores) cuenta como encendido.
+   */
+  @Prop({ default: true })
+  smartRouting?: boolean;
+
   @Prop({ default: 0.4 })
   temperature: number;
 

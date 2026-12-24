@@ -20,7 +20,7 @@ import { Message, MessageSchema } from '../conversations/message.schema';
 import { ConversationsModule } from '../conversations/conversations.module';
 import { MailModule } from '../mail/mail.module';
 import { EventTicketsModule } from '../event-tickets/event-tickets.module';
-import { WooStoreService } from '../ai-agents/store/woo-store.service';
+import { StoreModule } from '../store/store.module';
 import { Product, ProductSchema } from './product.schema';
 import { Quote, QuoteSchema } from './quote.schema';
 import { QuotesService } from './quotes.service';
@@ -44,8 +44,9 @@ import { QuotesController } from './quotes.controller';
     ConversationsModule,
     MailModule,
     EventTicketsModule,
+    StoreModule,
   ],
   controllers: [QuotesController],
-  providers: [QuotesService, WooStoreService],
+  providers: [QuotesService],
 })
 export class QuotesModule {}
