@@ -24,11 +24,13 @@ import {
   ContentPiece,
   ContentTopic,
   type Channel,
+  type ChannelCheck,
   type ChannelSettings,
   type ContentPost,
   type Derivatives,
   type Pillar,
   type PostMetrics,
+  type PostVerification,
 } from './autopilot.schemas';
 import { ContentWriter } from './content-writer';
 import { AuthError, PUBLISHERS, fetchMetrics, type Secret } from './publishers';
@@ -42,6 +44,12 @@ import {
   similarity,
 } from './quality';
 import { pngToJpeg, slidePng, storyVideo } from './render';
+import {
+  checkConnection,
+  verifyBlog,
+  verifyPost,
+  type VerifyResult,
+} from './verify';
 
 const MAX_ATTEMPTS = 3;
 const RETRY_BASE_MS = 15 * 60_000;
@@ -83,6 +91,14 @@ export function engagement(m?: PostMetrics): number {
     50 * (m.signups ?? 0)
   );
 }
+
+/** Estado inicial de lo que la red aceptó: falta saber si salió. */
+const TO_CONFIRM: PostVerification = {
+  state: 'processing',
+  detail: 'Por confirmar',
+};
+/** Pasado este tiempo se deja de consultar (la moderación tarda horas). */
+const VERIFY_FOR_MS = 24 * 60 * 60 * 1000;
 
 const errMsg = (e: unknown) =>
   (e instanceof Error ? e.message : String(e)).slice(0, 400);
@@ -167,6 +183,7 @@ export class AutopilotService {
       privacy: c?.privacy,
       reel: c?.reel ?? false,
       authError: c?.authError,
+      check: c?.check,
     };
   }
 
@@ -261,6 +278,7 @@ export class AutopilotService {
         next.secret = this.box.encrypt(JSON.stringify(parsed));
       }
       next.authError = undefined;
+      next.check = undefined;
     }
     await this.configs
       .updateOne({ key: 'main' }, { $set: { [`channels.${ch}`]: next } })
@@ -326,11 +344,88 @@ export class AutopilotService {
       accountName: i.accountName,
       secret: this.box.encrypt(JSON.stringify(i.secret)),
       authError: undefined,
+      check: undefined,
       ...(i.tiktokMode ? { tiktokMode: i.tiktokMode } : {}),
     };
     await this.configs
       .updateOne({ key: 'main' }, { $set: { [`channels.${ch}`]: next } })
       .exec();
+  }
+
+  private saveSecret(ch: Channel) {
+    return async (s: Secret) => {
+      await this.configs
+        .updateOne(
+          { key: 'main' },
+          {
+            $set: {
+              [`channels.${ch}.secret`]: this.box.encrypt(JSON.stringify(s)),
+            },
+          },
+        )
+        .exec();
+    };
+  }
+
+  /** «Comprobar conexión» (HU138): solo lecturas, no publica nada. */
+  async checkChannel(ch: Channel) {
+    if (ch === 'blog' || !CHANNELS.includes(ch))
+      throw new NotFoundException('Red desconocida');
+    const cfg = await this.getConfig();
+    const acc = this.channel(cfg, ch);
+    if (!acc.secret) throw new BadRequestException('Conecta la red primero');
+    const app = cfg.apps?.linkedin;
+    const id = this.config.get<string>('FACEBOOK_APP_ID');
+    const secret = this.config.get<string>('FACEBOOK_APP_SECRET');
+    let check: ChannelCheck;
+    try {
+      const r = await checkConnection(
+        ch,
+        acc,
+        this.secretOf(acc),
+        {
+          meta: id && secret ? { id, secret } : undefined,
+          linkedin:
+            app?.clientId && app.clientSecret
+              ? {
+                  id: app.clientId,
+                  secret: this.box.decrypt(app.clientSecret),
+                }
+              : undefined,
+        },
+        this.saveSecret(ch),
+      );
+      check = {
+        ...r,
+        state: r.missing.length ? 'missing' : 'ok',
+        at: new Date(),
+      };
+    } catch (e) {
+      check = {
+        state: e instanceof AuthError ? 'missing' : 'error',
+        missing: e instanceof AuthError ? [errMsg(e)] : [],
+        notes: e instanceof AuthError ? [] : [errMsg(e)],
+        at: new Date(),
+      };
+    }
+    const path = `channels.${ch}`;
+    await this.configs
+      .updateOne(
+        { key: 'main' },
+        {
+          $set: { [`${path}.check`]: check },
+          ...(check.state === 'ok'
+            ? { $unset: { [`${path}.authError`]: 1 } }
+            : {}),
+        },
+      )
+      .exec();
+    return this.view();
+  }
+
+  /** Clave y modelo de Claude, sin generar contenido (HU138). */
+  checkAi() {
+    return this.writer.check();
   }
 
   private secretOf(s: ChannelSettings): Secret {
@@ -398,9 +493,15 @@ export class AutopilotService {
   /** Cada 15 minutos: publica lo que ya está en hora. */
   @Cron('*/15 * * * *')
   async tickCron() {
-    if (!this.cronEnabled() || !(await this.getConfig()).enabled) return;
-    await this.publishDue().catch((e) =>
-      this.logger.error(`[contenido] publicar: ${errMsg(e)}`),
+    if (!this.cronEnabled()) return;
+    if ((await this.getConfig()).enabled)
+      await this.publishDue().catch((e) =>
+        this.logger.error(`[contenido] publicar: ${errMsg(e)}`),
+      );
+    // Aunque el piloto esté apagado: confirmar solo lee y también hay
+    // publicaciones lanzadas a mano.
+    await this.verifyDue().catch((e) =>
+      this.logger.error(`[contenido] confirmar: ${errMsg(e)}`),
     );
   }
 
@@ -868,6 +969,12 @@ export class AutopilotService {
   /** Adelanta una red (o todas las pendientes) a ahora; reintenta las fallidas. */
   async publishNow(id: string, channel?: Channel) {
     const p = await this.find(id);
+    // Una pieza se cierra aunque una red falle: esa red se puede reintentar.
+    const retry =
+      !!channel &&
+      p.status === 'done' &&
+      p.posts.some((x) => x.channel === channel && x.status === 'failed');
+    if (retry) p.status = 'approved';
     if (p.status !== 'approved')
       throw new BadRequestException('Aprueba la pieza antes de publicarla');
     if (p.problems.length)
@@ -882,22 +989,27 @@ export class AutopilotService {
           status: 'pending',
           attempts: 0,
           error: undefined,
+          verification: undefined,
+          warning: undefined,
           scheduledFor: now,
         };
       return x;
     });
     p.markModified('posts');
     await p.save();
-    await this.publishDue();
+    await this.publishDue({ id, channel });
+    await this.verifyPiece(id, true);
     return (await this.find(id)).toObject();
   }
 
   // ------------------------------------------------------------ publicación
 
-  async publishDue() {
+  /** Sin `only`, todo lo que está en hora (el cron); con `only`, esa pieza y red. */
+  async publishDue(only?: { id: string; channel?: Channel }) {
     const now = new Date();
     const due = await this.pieces
       .find({
+        ...(only ? { _id: new Types.ObjectId(only.id) } : {}),
         status: 'approved',
         posts: {
           $elemMatch: { status: 'pending', scheduledFor: { $lte: now } },
@@ -908,7 +1020,10 @@ export class AutopilotService {
       if (piece.problems.length) continue;
       const order = [...piece.posts]
         .filter(
-          (x) => x.status === 'pending' && new Date(x.scheduledFor) <= now,
+          (x) =>
+            x.status === 'pending' &&
+            new Date(x.scheduledFor) <= now &&
+            (!only?.channel || x.channel === only.channel),
         )
         .sort((a, b) =>
           a.channel === 'blog' ? -1 : b.channel === 'blog' ? 1 : 0,
@@ -946,6 +1061,38 @@ export class AutopilotService {
       .exec();
   }
 
+  /**
+   * Guarda el resultado solo si la publicación sigue como se leyó: el cron y el
+   * botón pueden coincidir, o haberse reintentado mientras la red respondía.
+   */
+  private async setVerified(
+    pieceId: unknown,
+    post: ContentPost,
+    patch: Partial<ContentPost>,
+  ): Promise<boolean> {
+    const r = await this.pieces
+      .updateOne(
+        {
+          _id: pieceId as Types.ObjectId,
+          posts: {
+            $elemMatch: {
+              channel: post.channel,
+              status: 'published',
+              externalId: post.externalId ?? null,
+              'verification.state': post.verification?.state ?? null,
+            },
+          },
+        },
+        {
+          $set: Object.fromEntries(
+            Object.entries(patch).map(([k, v]) => [`posts.$.${k}`, v]),
+          ),
+        },
+      )
+      .exec();
+    return r.modifiedCount > 0;
+  }
+
   private async publishOne(piece: ContentPiece, ch: Channel) {
     // Reclamo atómico: si otro proceso ya la tomó, no se publica dos veces.
     const claim = await this.pieces
@@ -968,6 +1115,7 @@ export class AutopilotService {
         await this.drafts.publish(String(current.draftId));
         await this.setPost(piece._id, ch, {
           status: 'published',
+          verification: TO_CONFIRM,
           url: blogUrl,
           externalId: current.slug,
           publishedAt: new Date(),
@@ -1005,22 +1153,12 @@ export class AutopilotService {
         },
         acc,
         secret,
+        this.saveSecret(ch),
       );
-      if (res.secret)
-        await this.configs
-          .updateOne(
-            { key: 'main' },
-            {
-              $set: {
-                [`channels.${ch}.secret`]: this.box.encrypt(
-                  JSON.stringify(res.secret),
-                ),
-              },
-            },
-          )
-          .exec();
       await this.setPost(piece._id, ch, {
         status: 'published',
+        verification: TO_CONFIRM,
+        warning: res.warning,
         url: res.url,
         externalId: res.externalId,
         publishedAt: new Date(),
@@ -1058,6 +1196,121 @@ export class AutopilotService {
       }
       this.logger.warn(`[contenido] ${ch} ${current.day}: ${msg}`);
     }
+  }
+
+  // ------------------------------------------------------------ confirmación
+
+  /** Lo que el proceso vuelve a consultar solo. */
+  private toConfirm(post: ContentPost): boolean {
+    const state = post.verification?.state;
+    // «Falta un paso» (el borrador de TikTok) puede completarse ese mismo día.
+    const recent =
+      Date.now() - new Date(post.publishedAt ?? 0).getTime() < VERIFY_FOR_MS;
+    return state === 'processing' || (state === 'limited' && recent);
+  }
+
+  /** Confirma lo que las redes aceptaron y todavía no se sabe si salió. */
+  async verifyDue() {
+    const due = await this.pieces
+      .find({
+        posts: {
+          $elemMatch: {
+            status: 'published',
+            $or: [
+              { 'verification.state': 'processing' },
+              {
+                'verification.state': 'limited',
+                publishedAt: { $gt: new Date(Date.now() - VERIFY_FOR_MS) },
+              },
+            ],
+          },
+        },
+      })
+      .select('_id')
+      .lean()
+      .exec();
+    for (const p of due) await this.verifyPiece(String(p._id), true);
+  }
+
+  /** `onlyPending`: solo lo que sigue por confirmar (el cron). */
+  async verifyPiece(id: string, onlyPending = false) {
+    const p = (await this.find(id)).toObject();
+    const cfg = await this.getConfig();
+    for (const post of p.posts) {
+      if (post.status !== 'published') continue;
+      if (onlyPending && !this.toConfirm(post)) continue;
+      await this.verifyOne(p, post, cfg);
+    }
+    return (await this.find(id)).toObject();
+  }
+
+  private async verifyOne(
+    piece: ContentPiece,
+    post: ContentPost,
+    cfg: ContentConfig,
+  ) {
+    const ch = post.channel;
+    const before = post.verification?.state;
+    const checkedAt = new Date();
+    let r: VerifyResult;
+    try {
+      if (ch === 'blog') r = await verifyBlog(post.url ?? '', piece.title);
+      else if (!post.externalId)
+        r = { state: 'unverifiable', detail: 'La red no devolvió el id' };
+      else {
+        const acc = this.channel(cfg, ch);
+        r = await verifyPost(
+          ch,
+          post.externalId,
+          acc,
+          this.secretOf(acc),
+          this.saveSecret(ch),
+        );
+      }
+    } catch (e) {
+      // Una caída de la red no borra lo que ya se sabía.
+      if (!(e instanceof AuthError) && before && before !== 'processing')
+        return;
+      r = {
+        state: e instanceof AuthError ? 'unverifiable' : 'processing',
+        detail: errMsg(e),
+      };
+    }
+    // No poder comprobar ahora (caída, token vencido) no desmiente lo confirmado.
+    if (
+      before === 'verified' &&
+      (r.state === 'processing' || r.state === 'unverifiable')
+    )
+      return;
+    if (r.state === 'rejected') {
+      const saved = await this.setVerified(piece._id, post, {
+        status: 'failed',
+        error: r.detail,
+        verification: undefined,
+      });
+      if (!saved) return;
+      await this.notify(
+        `${ch} rechazó la publicación (${piece.day})`,
+        `<p>${esc(r.detail)}</p><p>Corrige la causa y pulsa «Reintentar» en <a href="${this.seo.siteUrl}/admin/contenido">el panel</a>.</p>`,
+      );
+      return;
+    }
+    const since = new Date(post.publishedAt ?? 0).getTime();
+    const expired =
+      r.state === 'processing' && checkedAt.getTime() - since > VERIFY_FOR_MS;
+    const saved = await this.setVerified(piece._id, post, {
+      ...(r.url ? { url: r.url } : {}),
+      verification: {
+        state: expired ? 'unverifiable' : r.state,
+        detail: expired ? `Sin confirmar tras 24 horas: ${r.detail}` : r.detail,
+        checkedAt,
+      },
+    });
+    if (saved && expired && before === 'processing')
+      await this.notify(
+        `No se pudo confirmar la publicación en ${ch} (${piece.day})`,
+        `<p>${esc(r.detail)}</p><p>Ábrela y revisa si salió: <a href="${this.seo.siteUrl}/admin/contenido">panel</a>.</p>`,
+      );
   }
 
   // ------------------------------------------------------------ métricas

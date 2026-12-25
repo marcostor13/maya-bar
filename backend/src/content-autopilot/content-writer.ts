@@ -103,6 +103,37 @@ export class ContentWriter {
     return !!this.config.get<string>('CLAUDE_API_KEY');
   }
 
+  /** Comprueba la clave y el modelo leyendo su ficha: no gasta tokens (HU138). */
+  async check(): Promise<{ ok: boolean; detail: string }> {
+    const apiKey = this.config.get<string>('CLAUDE_API_KEY');
+    if (!apiKey)
+      return { ok: false, detail: 'Falta CLAUDE_API_KEY en el servidor' };
+    try {
+      await new Anthropic({
+        apiKey,
+        timeout: 20_000,
+        maxRetries: 1,
+      }).models.retrieve(MODEL);
+      return { ok: true, detail: `La clave funciona con ${MODEL}` };
+    } catch (e) {
+      const status =
+        e instanceof Anthropic.APIError
+          ? (e.status as number | undefined)
+          : undefined;
+      if (status === 401)
+        return {
+          ok: false,
+          detail: 'Claude rechazó la clave: genera otra y cámbiala en Coolify',
+        };
+      if (status === 403 || status === 404)
+        return { ok: false, detail: `La clave no tiene acceso a ${MODEL}` };
+      return {
+        ok: false,
+        detail: `No se pudo comprobar${status ? ` (HTTP ${status})` : ''}: inténtalo de nuevo`,
+      };
+    }
+  }
+
   private async call<T>(
     system: string,
     user: string,

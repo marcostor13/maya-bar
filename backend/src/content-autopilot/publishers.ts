@@ -28,28 +28,30 @@ export interface PublishInput {
 export interface PublishResult {
   externalId: string;
   url?: string;
-  /** Secretos renovados (TikTok rota el refresh token). */
-  secret?: Record<string, string>;
+  /** Falló un extra, pero la publicación salió. */
+  warning?: string;
 }
 
 export type Secret = Record<string, string>;
+/** Guarda los secretos renovados (TikTok rota el refresh token). */
+export type SaveSecret = (s: Secret) => Promise<void>;
 
-const GRAPH = 'https://graph.facebook.com/v23.0';
+export const GRAPH = 'https://graph.facebook.com/v23.0';
 const IG_GRAPH = 'https://graph.instagram.com/v23.0';
 const TIMEOUT = 60_000;
 
-type Json = Record<string, unknown>;
+export type Json = Record<string, unknown>;
 
 /** Texto de un valor de la API (nunca `[object Object]`). */
-const txt = (v: unknown): string =>
+export const txt = (v: unknown): string =>
   typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean'
     ? String(v)
     : '';
 
-async function call(
+export async function call(
   url: string,
   init: RequestInit & { timeout?: number } = {},
-): Promise<{ status: number; body: Json; headers: Headers }> {
+): Promise<{ status: number; body: Json; headers: Headers; text: string }> {
   const res = await fetch(url, {
     ...init,
     signal: AbortSignal.timeout(init.timeout ?? TIMEOUT),
@@ -61,18 +63,27 @@ async function call(
   } catch {
     body = { raw: text.slice(0, 300) };
   }
-  return { status: res.status, body, headers: res.headers };
+  return { status: res.status, body, headers: res.headers, text };
 }
 
-const errText = (b: Json) => {
+export const errText = (b: Json) => {
   const e = (b.error ?? b) as Json;
   const msg =
     (e.message as string) ||
     (e.error_description as string) ||
     (b.message as string) ||
     JSON.stringify(b).slice(0, 300);
-  return String(msg).slice(0, 300);
+  // Meta repite el token en algunos errores: nunca llega al panel ni al correo.
+  return String(msg)
+    .replace(/[\w.-]{40,}/g, '[oculto]')
+    .slice(0, 300);
 };
+
+/** Un 5xx o un 429 es una caída pasajera, no un problema de la conexión. */
+export function failIfDown(what: string, r: { status: number }) {
+  if (r.status >= 500 || r.status === 429)
+    throw new Error(`${what}: no respondió (HTTP ${r.status})`);
+}
 
 /** Graph API de Meta: 190 = token inválido; 10/200 = falta un permiso. */
 function graphFail(what: string, status: number, b: Json): never {
@@ -87,7 +98,7 @@ function graphFail(what: string, status: number, b: Json): never {
     code === 200
   )
     throw new AuthError(msg);
-  throw new Error(`${msg} (HTTP ${status})`);
+  throw Object.assign(new Error(`${msg} (HTTP ${status})`), { code });
 }
 
 async function graphPost(
@@ -105,7 +116,7 @@ async function graphPost(
   return r.body;
 }
 
-async function graphGet(
+export async function graphGet(
   base: string,
   path: string,
   token: string,
@@ -119,7 +130,7 @@ async function graphGet(
   return r.body;
 }
 
-const need = (s: Secret, k: string, ch: string) => {
+export const need = (s: Secret, k: string, ch: string) => {
   if (!s[k]) throw new AuthError(`${ch}: falta ${k} en la conexión`);
   return s[k];
 };
@@ -165,7 +176,8 @@ export async function publishFacebook(
 
 // ---------------------------------------------------------------- Instagram
 
-const igBase = (token: string) => (token.startsWith('IG') ? IG_GRAPH : GRAPH);
+export const igBase = (token: string) =>
+  token.startsWith('IG') ? IG_GRAPH : GRAPH;
 
 async function igWaitReady(
   base: string,
@@ -275,8 +287,11 @@ export async function publishInstagram(
     );
     await igWaitReady(base, txt(reel.id), token, 300_000);
     await igPublish(base, ig, txt(reel.id), token);
-  } catch {
-    /* se registra solo el carrusel */
+  } catch (e) {
+    return {
+      ...carousel,
+      warning: `El carrusel salió, pero el reel no: ${(e as Error).message}`,
+    };
   }
   return carousel;
 }
@@ -343,9 +358,16 @@ async function download(url: string): Promise<Buffer> {
 
 // ---------------------------------------------------------------- TikTok
 
-const TIKTOK = 'https://open.tiktokapis.com/v2';
+export const TIKTOK = 'https://open.tiktokapis.com/v2';
 
-async function tiktokToken(s: Secret): Promise<Secret> {
+/**
+ * Renueva el token y guarda el refresh token nuevo antes de seguir: si lo que
+ * viene después falla, la conexión no se pierde.
+ */
+export async function tiktokToken(
+  s: Secret,
+  save: SaveSecret,
+): Promise<{ accessToken: string; scopes: string[] }> {
   const r = await call(`${TIKTOK}/oauth/token/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -356,12 +378,17 @@ async function tiktokToken(s: Secret): Promise<Secret> {
       refresh_token: need(s, 'refreshToken', 'TikTok'),
     }).toString(),
   });
+  failIfDown('TikTok', r);
   if (r.status >= 400 || !r.body.access_token)
     throw new AuthError(`TikTok (token): ${errText(r.body)}`);
+  const refreshToken = txt(r.body.refresh_token);
+  if (refreshToken && refreshToken !== s.refreshToken)
+    await save({ ...s, refreshToken });
   return {
-    ...s,
-    refreshToken: txt(r.body.refresh_token || s.refreshToken),
     accessToken: txt(r.body.access_token),
+    scopes: txt(r.body.scope)
+      .split(/[\s,]+/)
+      .filter(Boolean),
   };
 }
 
@@ -369,9 +396,10 @@ export async function publishTiktok(
   p: PublishInput,
   acc: ChannelSettings,
   s: Secret,
+  save: SaveSecret,
 ): Promise<PublishResult> {
   if (!p.video) throw new Error('TikTok: la pieza no tiene video');
-  const fresh = await tiktokToken(s);
+  const fresh = await tiktokToken(s, save);
   const video = await download(p.video);
   const inbox = acc.tiktokMode === 'inbox';
   const r = await call(
@@ -422,19 +450,14 @@ export async function publishTiktok(
     signal: AbortSignal.timeout(300_000),
   });
   if (!up.ok) throw new Error(`TikTok (subir video): HTTP ${up.status}`);
-  return {
-    externalId: txt(data.publish_id),
-    secret: {
-      clientKey: fresh.clientKey,
-      clientSecret: fresh.clientSecret,
-      refreshToken: fresh.refreshToken,
-    },
-  };
+  return { externalId: txt(data.publish_id) };
 }
 
 // ---------------------------------------------------------------- YouTube
 
-async function googleToken(s: Secret): Promise<string> {
+export async function googleToken(
+  s: Secret,
+): Promise<{ token: string; scopes: string[] }> {
   const r = await call('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -445,9 +468,13 @@ async function googleToken(s: Secret): Promise<string> {
       grant_type: 'refresh_token',
     }).toString(),
   });
+  failIfDown('YouTube', r);
   if (r.status >= 400 || !r.body.access_token)
     throw new AuthError(`YouTube (token): ${errText(r.body)}`);
-  return txt(r.body.access_token);
+  return {
+    token: txt(r.body.access_token),
+    scopes: txt(r.body.scope).split(' ').filter(Boolean),
+  };
 }
 
 export async function publishYoutube(
@@ -457,7 +484,7 @@ export async function publishYoutube(
 ): Promise<PublishResult> {
   if (!p.video) throw new Error('YouTube: la pieza no tiene video');
   if (!acc.accountId) throw new AuthError('YouTube: falta el id del canal');
-  const token = await googleToken(s);
+  const { token } = await googleToken(s);
   const auth = { Authorization: `Bearer ${token}` };
   // Nunca subir a otro canal de la misma cuenta de Google (p. ej. el personal).
   const ch = await call(
@@ -572,7 +599,7 @@ export async function fetchMetrics(
       };
     }
     case 'youtube': {
-      const token = await googleToken(s);
+      const { token } = await googleToken(s);
       const r = await call(
         `https://www.googleapis.com/youtube/v3/videos?part=statistics&id=${encodeURIComponent(externalId)}`,
         { headers: { Authorization: `Bearer ${token}` } },
@@ -594,7 +621,12 @@ export async function fetchMetrics(
 
 export const PUBLISHERS: Record<
   SocialChannel,
-  (p: PublishInput, acc: ChannelSettings, s: Secret) => Promise<PublishResult>
+  (
+    p: PublishInput,
+    acc: ChannelSettings,
+    s: Secret,
+    save: SaveSecret,
+  ) => Promise<PublishResult>
 > = {
   facebook: publishFacebook,
   instagram: publishInstagram,

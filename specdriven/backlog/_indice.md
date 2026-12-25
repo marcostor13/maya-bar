@@ -76,6 +76,19 @@ Orden: primero la seguridad (D1), luego la conexión y la Bandeja (D2), después
 | ~~HU126~~ | Conexión oficial con Meta en la web — **terminada 2026-12-22** | — | — |
 | ~~HU130~~ | Contenido automático diario en el blog y las redes — **terminada 2026-12-22** | — | HU104 |
 
+## Bloque E — Fábrica de contenido con Claude (2026-12-25)
+
+Plan: `docs/plan-fabrica-contenido.md`. En orden de implementación.
+
+| HU | Título | Depende de |
+|---|---|---|
+| HU138 | Publicación real verificada | HU130 |
+| HU139 | Radar de ideas | HU138 |
+| HU140 | Matriz de creadores y guiones | HU139 |
+| HU141 | Edición automática del video grabado | HU140 |
+| HU143 | Métricas completas y aprendizaje | HU138 |
+| HU142 | Estilos de edición | HU141 |
+
 Fuera del backlog por ahora (no es para esta etapa): marketplace de apps,
 objetos a medida, certificación SOC 2.
 

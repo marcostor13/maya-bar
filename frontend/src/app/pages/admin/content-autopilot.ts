@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
-  CalendarDays, Check, Copy, ExternalLink, Link2, LucideAngularModule, Megaphone, Play, RefreshCw, Save, Send, Sparkles, X,
+  CalendarDays, Check, Copy, ExternalLink, Link2, LucideAngularModule, Megaphone, Play, RefreshCw, Save, Send, ShieldCheck, Sparkles, X,
 } from 'lucide-angular';
 import { ToastService } from '../../shared/toast';
 import { ConfirmService } from '../../shared/confirm';
@@ -21,6 +21,15 @@ export const SECRET_HINT: Record<Exclude<Channel, 'blog'>, { account: string; se
   linkedin: { account: 'urn:li:organization:… (o urn:li:person:…)', secret: '{"token": "access token de LinkedIn"}' },
   tiktok: { account: 'Opcional (solo de referencia)', secret: '{"clientKey": "…", "clientSecret": "…", "refreshToken": "…"}' },
   youtube: { account: 'Id del canal (UC…)', secret: '{"clientId": "…", "clientSecret": "…", "refreshToken": "…"}' },
+};
+
+/** Qué exige cada red para publicar; se ve mientras no está conectada (HU138). */
+export const REQUIREMENTS: Record<Exclude<Channel, 'blog'>, string[]> = {
+  facebook: ['Ser administrador de la Página', 'Permisos pages_manage_posts y pages_read_engagement en la app de Meta (acceso estándar, sin revisión para la Página propia)'],
+  instagram: ['Cuenta profesional enlazada a la Página', 'Permisos instagram_basic e instagram_content_publish en la app de Meta (acceso estándar, sin revisión para la cuenta propia)'],
+  linkedin: ['Página de empresa: aprobación de Community Management API', 'Perfil personal: producto «Share on LinkedIn», sin revisión'],
+  tiktok: ['App con Content Posting API; en modo borrador no hace falta auditoría', 'Para publicar directo y en público: auditoría de TikTok'],
+  youtube: ['App de Google con YouTube Data API', 'Para que los videos queden públicos: auditoría de la app', 'Canal verificado por teléfono'],
 };
 
 /** «Conectar»: qué OAuth usa cada red (Facebook e Instagram salen del mismo login de Meta). */
@@ -41,9 +50,13 @@ export interface Derivatives {
   linkedin: string; facebook: string; instagram: string; hashtags: string[]; slides: Slide[]; videoTitle: string; videoDescription: string;
 }
 export interface PostMetrics { likes?: number; comments?: number; shares?: number; views?: number; signups?: number }
+/** Si lo que la red aceptó de verdad salió (HU138). */
+export interface PostVerification { state: 'processing' | 'verified' | 'limited' | 'unverifiable'; detail: string; checkedAt?: string }
+export interface ChannelCheck { state: 'ok' | 'missing' | 'error'; missing: string[]; notes: string[]; at: string }
 export interface ContentPost {
   channel: Channel; status: 'pending' | 'publishing' | 'published' | 'failed' | 'skipped';
   scheduledFor: string; attempts: number; url?: string; error?: string; metrics?: PostMetrics;
+  verification?: PostVerification | null; warning?: string | null;
 }
 export interface ContentPiece {
   _id: string; day: string;
@@ -54,7 +67,7 @@ export interface ContentPiece {
 }
 export interface ChannelView {
   enabled: boolean; time: string; accountId?: string; accountName?: string; connected: boolean;
-  tiktokMode?: 'direct' | 'inbox'; privacy?: string; reel?: boolean; authError?: string;
+  tiktokMode?: 'direct' | 'inbox'; privacy?: string; reel?: boolean; authError?: string; check?: ChannelCheck | null;
 }
 export interface AutopilotConfig {
   enabled: boolean; mode: 'review' | 'auto'; days: number[]; saturdayChannels: Channel[]; pillars: string[];
@@ -71,6 +84,12 @@ const STATUS_LABEL: Record<ContentPiece['status'], string> = {
 };
 const POST_LABEL: Record<ContentPost['status'], string> = {
   pending: 'Programada', publishing: 'Publicando', published: 'Publicada', failed: 'Falló', skipped: 'No se publica',
+};
+const VERIFY_LABEL: Record<PostVerification['state'], string> = {
+  processing: 'Por confirmar', verified: 'Confirmada', limited: 'Falta un paso', unverifiable: 'Sin confirmar',
+};
+const CHECK_LABEL: Record<ChannelCheck['state'], string> = {
+  ok: 'Lista para publicar', missing: 'Falta para publicar:', error: 'No se pudo comprobar',
 };
 const DAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
@@ -149,8 +168,13 @@ const DAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
                         <span class="muted small">{{ time(post.scheduledFor) }}</span>
                         @if (post.url) { <a [href]="post.url" target="_blank" rel="noopener" class="small">Ver <lucide-icon [img]="ExternalLink" [size]="12" /></a> }
                         @if (post.error) { <span class="small" [class.error]="post.status === 'failed'">{{ post.error }}</span> }
-                        @if (post.status === 'failed' && p.status === 'approved') {
-                          <button type="button" class="btn btn-ghost btn-sm" (click)="publish(p, post.channel)">Reintentar</button>
+                        @if (post.status === 'published' && post.verification; as v) {
+                          <span class="badge" [class]="'badge ' + verifyClass(v.state)" [attr.data-test]="'verify-' + post.channel">{{ verifyLabel(v.state) }}</span>
+                          @if (v.state !== 'verified') { <span class="muted small">{{ v.detail }}</span> }
+                        }
+                        @if (post.warning) { <span class="badge badge-warning">{{ post.warning }}</span> }
+                        @if (post.status === 'failed' && (p.status === 'approved' || p.status === 'done')) {
+                          <button type="button" class="btn btn-ghost btn-sm" (click)="retry(p, post.channel)" [disabled]="busy()" [attr.data-test]="'retry-' + post.channel">Reintentar</button>
                         }
                       </div>
                     }
@@ -205,6 +229,11 @@ const DAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
                     @if (p.status === 'approved') {
                       <button type="button" class="btn btn-primary btn-sm" (click)="publish(p)" [disabled]="busy()" data-test="publish">
                         <lucide-icon [img]="Send" [size]="14" /> Publicar ahora lo pendiente
+                      </button>
+                    }
+                    @if (hasPublished(p)) {
+                      <button type="button" class="btn btn-secondary btn-sm" (click)="verify(p)" [disabled]="busy()" data-test="verify">
+                        <lucide-icon [img]="ShieldCheck" [size]="14" /> Confirmar publicación
                       </button>
                     }
                     @if (canRegenerate(p)) {
@@ -319,7 +348,29 @@ const DAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
                         <lucide-icon [img]="Link2" [size]="14" />
                         {{ c.channels[ch].connected ? 'Reconectar' : 'Conectar' }}{{ ch === 'facebook' || ch === 'instagram' ? ' con Meta' : '' }}
                       </button>
+                      @if (c.channels[ch].connected) {
+                        <button type="button" class="btn btn-secondary btn-sm" (click)="check(ch)" [disabled]="busy()" [attr.data-test]="'check-' + ch">
+                          <lucide-icon [img]="ShieldCheck" [size]="14" /> Comprobar conexión
+                        </button>
+                      }
                     </div>
+                    @if (!c.channels[ch].connected) {
+                      <div class="problems" [attr.data-test]="'requirements-' + ch">
+                        <strong>Necesita para publicar:</strong>
+                        <ul>@for (x of requirements(ch); track $index) { <li>{{ x }}</li> }</ul>
+                      </div>
+                    }
+                    @if (c.channels[ch].connected && c.channels[ch].check; as k) {
+                      <div class="problems" [attr.data-test]="'check-result-' + ch">
+                        <strong>{{ checkLabel(k.state) }}</strong> <span class="muted small">{{ time(k.at) }}</span>
+                        @if (k.missing.length || k.notes.length) {
+                          <ul>
+                            @for (x of k.missing; track $index) { <li class="error">{{ x }}</li> }
+                            @for (x of k.notes; track $index) { <li class="muted">{{ x }}</li> }
+                          </ul>
+                        }
+                      </div>
+                    }
                     <label class="check"><input type="checkbox" [(ngModel)]="f.enabled" [name]="ch + 'en'" /> Publicar en esta red</label>
                     <label class="field"><span class="label">Hora (Lima)</span><input class="input" type="time" [(ngModel)]="f.time" [name]="ch + 'tm'" /></label>
                     <details class="manual">
@@ -449,11 +500,15 @@ const DAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
                 <input class="input" type="number" min="3" max="50" [(ngModel)]="form.maxAiCallsPerDay" name="maxAi" />
                 <span class="hint">Una pieza usa entre 3 y 5 (guía, versiones y evaluación).</span>
               </label>
-              <div>
+              <div class="actions">
                 <button type="button" class="btn btn-primary" (click)="saveConfig()" [disabled]="busy()" data-test="save-config">
                   <lucide-icon [img]="Save" [size]="16" /> Guardar
                 </button>
+                <button type="button" class="btn btn-secondary" (click)="checkAi()" [disabled]="busy()" data-test="check-ai">
+                  <lucide-icon [img]="ShieldCheck" [size]="16" /> Comprobar clave de Claude
+                </button>
               </div>
+              @if (ai(); as a) { <p class="small" [class.error]="!a.ok" data-test="ai-result">{{ a.detail }}</p> }
             </div>
           }
         }
@@ -466,18 +521,18 @@ const DAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
     .page-header h1 { margin-bottom: 4px; font-size: 26px; font-family: var(--font-heading); }
     .subtitle { color: var(--color-text-muted); margin: 0; max-width: 760px; }
     .notice { padding: 14px 20px; margin-bottom: 16px; color: var(--color-text-muted); }
-    .notice.warn { color: var(--color-warning); }
+    .notice.warn { color: var(--color-text-main); border: 1px solid var(--color-warning); }
     .tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
-    .tab { border: 1px solid var(--color-border); background: var(--color-surface); border-radius: 9999px; padding: 8px 18px; cursor: pointer; font: inherit; color: var(--color-text); }
-    .tab.active { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary, #fff); }
+    .tab { border: 1px solid var(--color-border); background: var(--color-bg-light); border-radius: 9999px; padding: 8px 18px; cursor: pointer; font: inherit; color: var(--color-text-main); }
+    .tab.active { background: var(--color-brand); border-color: var(--color-brand); color: #fff; }
     .box { padding: 24px; display: grid; gap: 14px; margin-bottom: 20px; }
     .box h2 { font-size: 17px; margin: 0; font-family: var(--font-heading); }
     .empty { justify-items: center; text-align: center; color: var(--color-text-muted); }
     .list { display: grid; gap: 0; }
-    .piece-head { display: flex; align-items: center; gap: 12px; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: var(--color-text); text-align: left; flex-wrap: wrap; }
+    .piece-head { display: flex; align-items: center; gap: 12px; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: var(--color-text-main); text-align: left; flex-wrap: wrap; }
     .piece-head .day { font-weight: 600; min-width: 96px; }
     .piece-head .title { flex: 1; min-width: 200px; font-family: var(--font-heading); }
-    .problems { background: var(--color-surface-muted, var(--color-bg)); border-radius: var(--radius-md, 12px); padding: 12px 16px; font-size: 14px; }
+    .problems { background: var(--color-bg-app); border-radius: var(--radius-md, 12px); padding: 12px 16px; font-size: 14px; }
     .problems ul { margin: 6px 0 0; padding-left: 20px; }
     .posts { display: grid; gap: 8px; }
     .post { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; }
@@ -488,7 +543,7 @@ const DAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
     .slide-row { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
     .actions { display: flex; gap: 8px; flex-wrap: wrap; }
     .row-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-    .channels { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .channels { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
     .app-creds, .manual { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
     .app-creds summary, .manual summary { cursor: pointer; color: var(--color-text-muted); }
     .row-copy { display: flex; align-items: center; gap: 6px; }
@@ -506,8 +561,8 @@ const DAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
     th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--color-border); vertical-align: top; font-size: 14px; }
     .muted { color: var(--color-text-muted); }
     .small { font-size: 12px; }
-    .error { color: var(--color-danger); margin: 0; }
-    .link { background: none; border: 0; padding: 0; color: var(--color-primary); cursor: pointer; font: inherit; }
+    .error { color: var(--color-error); margin: 0; }
+    .link { background: none; border: 0; padding: 0; color: var(--color-brand); cursor: pointer; font: inherit; }
     @media (max-width: 640px) { .page { padding: 20px 16px; } .page-header { flex-direction: column; } .new-topic, .slide-row { grid-template-columns: 1fr; } }
   `],
 })
@@ -520,7 +575,7 @@ export class AdminContentComponent implements OnInit {
 
   readonly Sparkles = Sparkles; readonly Megaphone = Megaphone; readonly ExternalLink = ExternalLink; readonly Copy = Copy;
   readonly Save = Save; readonly Check = Check; readonly Send = Send; readonly RefreshCw = RefreshCw; readonly X = X;
-  readonly CalendarDays = CalendarDays; readonly Play = Play; readonly Link2 = Link2;
+  readonly CalendarDays = CalendarDays; readonly Play = Play; readonly Link2 = Link2; readonly ShieldCheck = ShieldCheck;
 
   readonly tabs = [
     { id: 'piezas', label: 'Piezas' }, { id: 'calendario', label: 'Calendario' }, { id: 'redes', label: 'Redes' },
@@ -540,6 +595,7 @@ export class AdminContentComponent implements OnInit {
   readonly topics = signal<Topic[]>([]);
   readonly ranking = signal<RankRow[]>([]);
   readonly busy = signal(false);
+  readonly ai = signal<{ ok: boolean; detail: string } | null>(null);
   readonly openId = signal<string | null>(null);
   readonly edit = signal<(Omit<Derivatives, 'hashtags'> & { tags: string }) | null>(null);
 
@@ -644,6 +700,46 @@ export class AdminContentComponent implements OnInit {
 
   publish(p: ContentPiece, channel?: Channel) {
     this.run(this.http.post<ContentPiece>(`${this.api}/pieces/${p._id}/publish`, channel ? { channel } : {}), 'Publicación lanzada', (x) => this.replace(x));
+  }
+
+  /** Un corte puede ocultar una publicación que sí salió: se confirma antes de repetirla. */
+  async retry(p: ContentPiece, channel: Channel) {
+    const ok = await this.confirm.confirm({
+      title: `Reintentar en ${CHANNEL_LABEL[channel]}`,
+      message: 'Revisa antes en la red que la publicación no haya salido: si salió, quedará duplicada.',
+      confirmText: 'Publicar de nuevo',
+    });
+    if (ok) this.publish(p, channel);
+  }
+
+  hasPublished(p: ContentPiece) { return p.posts.some((x) => x.status === 'published'); }
+
+  /** Pregunta a cada red si la publicación salió; no publica nada. */
+  verify(p: ContentPiece) {
+    this.run(this.http.post<ContentPiece>(`${this.api}/pieces/${p._id}/verify`, {}), 'Publicación revisada', (x) => this.replace(x), 'No se pudo confirmar');
+  }
+
+  /** Actualiza solo el estado de la red: no pisa lo que se esté editando en los formularios. */
+  check(ch: Exclude<Channel, 'blog'>) {
+    this.busy.set(true);
+    this.http.post<AutopilotConfig>(`${this.api}/channels/${ch}/check`, {}).subscribe({
+      next: (c) => {
+        this.busy.set(false);
+        this.cfg.set(c);
+        const state = c.channels[ch].check?.state;
+        if (state === 'ok') this.toast.success(`${CHANNEL_LABEL[ch]}: lista para publicar`);
+        else this.toast.error(`${CHANNEL_LABEL[ch]}: ${state === 'missing' ? 'todavía no puede publicar' : 'no se pudo comprobar'}`);
+      },
+      error: (err) => { this.busy.set(false); this.toast.error(err.error?.message || 'No se pudo comprobar'); },
+    });
+  }
+
+  checkAi() {
+    this.busy.set(true);
+    this.http.post<{ ok: boolean; detail: string }>(`${this.api}/ai-check`, {}).subscribe({
+      next: (r) => { this.busy.set(false); this.ai.set(r); if (r.ok) this.toast.success(r.detail); else this.toast.error(r.detail); },
+      error: (err) => { this.busy.set(false); this.toast.error(err.error?.message || 'No se pudo comprobar'); },
+    });
   }
 
   async regenerate(p: ContentPiece) {
@@ -753,6 +849,7 @@ export class AdminContentComponent implements OnInit {
     navigator.clipboard?.writeText(text).then(() => this.toast.success('Copiado'), () => this.toast.error('No se pudo copiar'));
   }
 
+  requirements(ch: Exclude<Channel, 'blog'>) { return REQUIREMENTS[ch]; }
   hint(ch: Exclude<Channel, 'blog'>) { return SECRET_HINT[ch]; }
   channelLabel(ch: Channel) { return CHANNEL_LABEL[ch]; }
   statusLabel(s: ContentPiece['status']) { return STATUS_LABEL[s]; }
@@ -763,6 +860,9 @@ export class AdminContentComponent implements OnInit {
   postClass(s: ContentPost['status']) {
     return s === 'published' ? 'badge-success' : s === 'failed' ? 'badge-danger' : s === 'pending' ? 'badge-info' : 'badge-neutral';
   }
+  verifyLabel(s: PostVerification['state']) { return VERIFY_LABEL[s]; }
+  verifyClass(s: PostVerification['state']) { return s === 'verified' ? 'badge-success' : s === 'processing' ? 'badge-info' : 'badge-warning'; }
+  checkLabel(s: ChannelCheck['state']) { return CHECK_LABEL[s]; }
   dayName(day: string) { return DAYS[new Date(`${day}T12:00:00-05:00`).getUTCDay()]; }
   time(d: string) {
     return new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(d));

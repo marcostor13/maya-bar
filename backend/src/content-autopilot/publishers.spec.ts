@@ -157,7 +157,7 @@ describe('publicadores (HU132–HU134)', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('TikTok: renueva el token, sube el video y devuelve el refresh token nuevo', async () => {
+  it('TikTok: renueva el token, guarda el refresh token nuevo y sube el video', async () => {
     replies.push((c) => {
       if (c.url.includes('/oauth/token/'))
         return json({ access_token: 'A', refresh_token: 'R2' });
@@ -171,13 +171,15 @@ describe('publicadores (HU132–HU134)', () => {
       if (c.url === 'https://up/1') return new Response(null, { status: 201 });
       return undefined;
     });
-    const r = await publishTiktok(input, acc({ tiktokMode: 'inbox' }), {
-      clientKey: 'k',
-      clientSecret: 's',
-      refreshToken: 'R1',
-    });
+    const save = jest.fn(() => Promise.resolve());
+    const r = await publishTiktok(
+      input,
+      acc({ tiktokMode: 'inbox' }),
+      { clientKey: 'k', clientSecret: 's', refreshToken: 'R1' },
+      save,
+    );
     expect(r.externalId).toBe('pub1');
-    expect(r.secret).toEqual({
+    expect(save).toHaveBeenCalledWith({
       clientKey: 'k',
       clientSecret: 's',
       refreshToken: 'R2',
@@ -186,6 +188,47 @@ describe('publicadores (HU132–HU134)', () => {
     expect((put.init?.headers as Record<string, string>)['Content-Range']).toBe(
       'bytes 0-2/3',
     );
+  });
+
+  it('TikTok: si la subida falla, el refresh token nuevo ya quedó guardado', async () => {
+    replies.push((c) => {
+      if (c.url.includes('/oauth/token/'))
+        return json({ access_token: 'A', refresh_token: 'R2' });
+      if (c.url === 'https://s3/v.mp4')
+        return new Response(new Uint8Array([1]));
+      return undefined;
+    });
+    const save = jest.fn(() => Promise.resolve());
+    await expect(
+      publishTiktok(
+        input,
+        acc({ tiktokMode: 'inbox' }),
+        { clientKey: 'k', clientSecret: 's', refreshToken: 'R1' },
+        save,
+      ),
+    ).rejects.toThrow('TikTok');
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({ refreshToken: 'R2' }),
+    );
+  });
+
+  it('Instagram: si el reel falla, el carrusel sale y se avisa', async () => {
+    replies.push((c) => {
+      if (c.url.includes('fields=permalink'))
+        return json({ permalink: 'https://instagram.com/p/x' });
+      if (c.url.includes('status_code'))
+        return json({ status_code: 'FINISHED' });
+      if (c.init?.method === 'POST' && body(c).media_type === 'REELS')
+        return json({ error: { code: 1, message: 'video no admitido' } }, 400);
+      return json({ id: 'M1' });
+    });
+    const r = await publishInstagram(
+      input,
+      acc({ accountId: '17', reel: true }),
+      { token: 'EAA' },
+    );
+    expect(r.externalId).toBe('M1');
+    expect(r.warning).toContain('video no admitido');
   });
 
   it('YouTube: nunca sube a un canal distinto del configurado', async () => {

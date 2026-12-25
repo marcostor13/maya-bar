@@ -25,6 +25,28 @@ export const PILLARS = {
 } as const;
 export type Pillar = keyof typeof PILLARS;
 
+/** Resultado de «Comprobar conexión» (HU138): solo lecturas, nunca publica. */
+export interface ChannelCheck {
+  /** `error`: la red no respondió; no dice nada de la conexión. */
+  state: 'ok' | 'missing' | 'error';
+  /** Permisos, cuenta o aprobaciones que faltan para publicar. */
+  missing: string[];
+  /** Avisos que no impiden publicar (vencimiento, privacidad…). */
+  notes: string[];
+  at: Date;
+}
+
+/** Si la publicación aceptada por la red de verdad salió (HU138). */
+export interface PostVerification {
+  /**
+   * `processing` se vuelve a consultar; `limited` existe pero falta un paso o no
+   * es pública; `unverifiable` no se pudo confirmar.
+   */
+  state: 'processing' | 'verified' | 'limited' | 'unverifiable';
+  detail: string;
+  checkedAt?: Date;
+}
+
 /** Credenciales de una red, cifradas con SecretBox (nunca en claro). */
 export interface ChannelSettings {
   enabled: boolean;
@@ -44,6 +66,7 @@ export interface ChannelSettings {
   reel?: boolean;
   /** Último error de credenciales (token vencido, permiso faltante). */
   authError?: string;
+  check?: ChannelCheck;
 }
 
 export type ChannelMap = Record<Channel, ChannelSettings>;
@@ -173,6 +196,9 @@ export interface ContentPost {
   externalId?: string;
   error?: string;
   publishedAt?: Date;
+  verification?: PostVerification;
+  /** Falló un extra que no impide la publicación (el reel de Instagram). */
+  warning?: string;
   metrics?: PostMetrics;
   metricsAt?: Date;
 }

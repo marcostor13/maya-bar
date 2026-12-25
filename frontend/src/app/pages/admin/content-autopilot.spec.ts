@@ -177,4 +177,69 @@ describe('AdminContentComponent (HU130–HU135)', () => {
     r.flush(CFG);
     expect(toast.success).toHaveBeenCalledWith('App guardada');
   });
+
+  it('confirmación: muestra el estado de cada red, advierte y reintenta aunque la pieza esté cerrada (HU138)', async () => {
+    const base = { scheduledFor: '2026-12-22T17:00:00Z', attempts: 0 };
+    const done: ContentPiece = {
+      ...PIECE, status: 'done', problems: [],
+      posts: [
+        { ...base, channel: 'instagram', status: 'published', warning: 'El reel no salió', verification: { state: 'verified', detail: 'ok' } },
+        { ...base, channel: 'youtube', status: 'published', verification: { state: 'limited', detail: 'El video quedó privado' } },
+        { ...base, channel: 'tiktok', status: 'failed', error: 'TikTok rechazó el video' },
+      ],
+    };
+    const { f, c, el } = await render([done]);
+    c.toggle(done);
+    f.detectChanges();
+    expect(q(el, 'verify-instagram').textContent).toContain('Confirmada');
+    expect(q(el, 'post-instagram').textContent).toContain('El reel no salió');
+    expect(q(el, 'post-youtube').textContent).toContain('El video quedó privado');
+    expect(q(el, 'retry-instagram')).toBeNull();
+
+    q(el, 'retry-tiktok').click();
+    await Promise.resolve();
+    expect(confirm.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('duplicada') }));
+    const r = http.expectOne(`${API}/pieces/p1/publish`);
+    expect(r.request.body).toEqual({ channel: 'tiktok' });
+    r.flush(done);
+    f.detectChanges();
+
+    q(el, 'verify').click();
+    http.expectOne(`${API}/pieces/p1/verify`).flush({
+      ...done, posts: [{ ...done.posts[1], verification: { state: 'verified', detail: 'ok' } }],
+    });
+    f.detectChanges();
+    expect(q(el, 'verify-youtube').textContent).toContain('Confirmada');
+  });
+
+  it('comprobar conexión: dice qué falta sin borrar lo que se está editando (HU138)', async () => {
+    const { f, c, el } = await render();
+    c.tab.set('redes');
+    f.detectChanges();
+    expect(q(el, 'check-linkedin')).toBeNull();
+    // Una red sin conectar dice qué aprobación necesita.
+    expect(q(el, 'requirements-linkedin').textContent).toContain('Community Management API');
+    expect(q(el, 'requirements-facebook')).toBeNull();
+    c.chForm.facebook!.accountId = 'editando';
+    q(el, 'check-facebook').click();
+    http.expectOne(`${API}/channels/facebook/check`).flush({
+      ...CFG,
+      channels: { ...CFG.channels, facebook: ch(true, { check: { state: 'missing', missing: ['Permiso de Meta pages_manage_posts'], notes: [], at: '2026-12-25T18:00:00Z' } }) },
+    });
+    f.detectChanges();
+    expect(q(el, 'check-result-facebook').textContent).toContain('pages_manage_posts');
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('todavía no puede publicar'));
+    expect(c.chForm.facebook!.accountId).toBe('editando');
+  });
+
+  it('comprobar la clave de Claude muestra el motivo si falla (HU138)', async () => {
+    const { f, c, el } = await render();
+    c.tab.set('config');
+    f.detectChanges();
+    q(el, 'check-ai').click();
+    http.expectOne(`${API}/ai-check`).flush({ ok: false, detail: 'Claude rechazó la clave' });
+    f.detectChanges();
+    expect(q(el, 'ai-result').textContent).toContain('rechazó la clave');
+    expect(toast.error).toHaveBeenCalledWith('Claude rechazó la clave');
+  });
 });

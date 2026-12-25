@@ -35,6 +35,26 @@ En **Redes**, cada tarjeta tiene **Conectar**: abre el inicio de sesión oficial
 
 Lo de abajo es el camino manual («Avanzado: id y secretos a mano»), por si una red falla.
 
+## Comprobar que todo publica de verdad (HU138)
+
+Ninguna de estas comprobaciones publica nada.
+
+1. **Configuración → «Comprobar clave de Claude».** Si la rechaza, genera otra y cámbiala en Coolify (`CLAUDE_API_KEY`).
+2. **Redes → «Comprobar conexión»** en cada red conectada. Dice «Lista para publicar» o qué permiso, cuenta o aprobación falta. Las redes sin conectar muestran lo que necesitan.
+3. **La primera pieza real:** genera una, revísala, apruébala y pulsa «Publicar ahora lo pendiente».
+   Esto sí publica en todas las redes encendidas: apaga antes, en **Redes**, las que no quieras probar.
+4. Junto a cada red aparece si la publicación salió:
+
+| Estado | Qué significa | Qué hacer |
+|---|---|---|
+| Confirmada | La red dice que está publicada | Nada |
+| Por confirmar | La red todavía la procesa; se revisa cada 15 minutos | Esperar |
+| Falta un paso | Existe, pero no es pública (borrador de TikTok, YouTube privado) | Lo dice al lado. Se vuelve a revisar solo durante 24 horas; después, con «Confirmar publicación» |
+| Sin confirmar | La red no deja leerla, o pasaron 24 horas | Abrir el enlace y mirar |
+| Falló | La red la rechazó o no respondió en 3 intentos; llega un correo con el motivo | Mirar en la red que no haya salido, corregir y pulsar «Reintentar» |
+
+«Reintentar» publica solo en esa red. LinkedIn como perfil personal siempre queda «Sin confirmar»: ese permiso no deja leer publicaciones.
+
 ## Facebook (Página Maya CRM)
 
 1. En la app de Meta **Maya IA** (`985986576689480`) agrega los permisos `pages_manage_posts` y `pages_read_engagement`.
@@ -51,7 +71,7 @@ Lo de abajo es el camino manual («Avanzado: id y secretos a mano»), por si una
 
 ## Instagram (`@mayacrmperu`)
 
-1. Agrega `instagram_business_content_publish` a la app. También alcanza el acceso estándar para la cuenta propia.
+1. Agrega `instagram_basic` e `instagram_content_publish` a la app. También alcanza el acceso estándar para la cuenta propia.
 2. Con el token de Página del paso anterior, `GET /<id-de-la-página>?fields=instagram_business_account` da el id de la cuenta de Instagram.
 3. En el panel:
    - **Id:** ese id.
