@@ -1,6 +1,6 @@
 # HU138 — Publicación real verificada · Especificación
 
-Historia: `backlog/hu138-publicacion-real-verificada.md` · Fecha: 2026-12-25 · Estado: aprobada
+Historia: `hu.md` · Fecha: 2026-12-25 · Estado: aprobada
 
 ## Objetivo
 

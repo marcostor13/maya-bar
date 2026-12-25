@@ -82,7 +82,7 @@ Plan: `docs/plan-fabrica-contenido.md`. En orden de implementación.
 
 | HU | Título | Depende de |
 |---|---|---|
-| HU138 | Publicación real verificada | HU130 |
+| ~~HU138~~ | Publicación real verificada — **terminada 2026-12-25** | HU130 |
 | HU139 | Radar de ideas | HU138 |
 | HU140 | Matriz de creadores y guiones | HU139 |
 | HU141 | Edición automática del video grabado | HU140 |
