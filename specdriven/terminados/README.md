@@ -5,7 +5,6 @@ La más reciente arriba. Cada carpeta contiene `hu.md`, `spec.md`, `plan.md`,
 
 | Fecha | Historia | Estado | Verificación |
 |---|---|---|---|
-| 2026-12-25 | [HU138 — Publicación real verificada](2026-12-25-hu138-publicacion-real-verificada/cierre.md) | Terminada con pendientes del usuario | 11 CUMPLE · 2 [usuario] (2.ª vuelta); tres hallazgos menores corregidos después, sin 3.ª vuelta |
 | 2026-12-24 | [HU137 — Agentes más precisos y baratos](2026-12-24-hu137-agentes-precisos-y-baratos/cierre.md) | Terminada | 6 CUMPLE · 4 PARCIAL (2.ª vuelta) · C11 autoverificado; los parciales se corrigieron después, sin 3.ª vuelta |
 | 2026-12-24 | [HU134 — Conectar WooCommerce desde Configuración](2026-12-24-hu134-conexion-woocommerce/cierre.md) | Terminada con pendiente del usuario | 7 CUMPLE · 2 PARCIAL · 1 [usuario]; C4 y C5 corregidos después, sin segunda vuelta |
 | 2026-12-24 | [HU133 — El agente encuentra los productos de la tienda](2026-12-24-hu133-busqueda-tienda-fiable/cierre.md) | Terminada | 10 CUMPLE |

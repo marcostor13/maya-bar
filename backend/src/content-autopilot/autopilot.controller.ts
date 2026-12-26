@@ -162,19 +162,6 @@ export class AutopilotController {
     return this.svc.updateChannel(ch, dto);
   }
 
-  /** Qué le falta a la red para publicar; solo lee (HU138). */
-  @Post('channels/:channel/check')
-  checkChannel(@Request() req: AuthReq, @Param('channel') ch: Channel) {
-    this.only(req);
-    return this.svc.checkChannel(ch);
-  }
-
-  @Post('ai-check')
-  checkAi(@Request() req: AuthReq) {
-    this.only(req);
-    return this.svc.checkAi();
-  }
-
   @Put('apps/:provider')
   setApp(
     @Request() req: AuthReq,
@@ -279,13 +266,6 @@ export class AutopilotController {
   ) {
     this.only(req);
     return this.svc.publishNow(id, dto.channel);
-  }
-
-  /** Pregunta a cada red si la publicación salió de verdad (HU138). */
-  @Post('pieces/:id/verify')
-  verify(@Request() req: AuthReq, @Param('id') id: string) {
-    this.only(req);
-    return this.svc.verifyPiece(id);
   }
 
   @Post('metrics')
