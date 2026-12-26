@@ -81,7 +81,7 @@ const errMsg = (e: unknown) =>
 
 /**
  * Monitoreo diario de SEO y GEO (HU103): chequeo técnico del sitio, IndexNow,
- * panel GEO en ChatGPT y Claude, y Search Console. Una corrida por día; avisa
+ * panel GEO en Claude, y Search Console. Una corrida por día; avisa
  * por correo cuando algo cambia.
  */
 @Injectable()

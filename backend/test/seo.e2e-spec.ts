@@ -5,7 +5,7 @@ import { getModelToken } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
 import { ADMIN, bearer, createApp, login, registerTenant } from './support/app';
 import { MailService } from '../src/mail/mail.service';
-import { GeoClient, type GeoProvider } from '../src/seo/geo.client';
+import { GeoClient } from '../src/seo/geo.client';
 import { SeoService, limaDay } from '../src/seo/seo.service';
 import { SeoConfig, SeoRun, type SeoDraft } from '../src/seo/seo.schemas';
 import { GuideWriter } from '../src/seo/guide-writer';
@@ -43,23 +43,13 @@ describe('Monitoreo SEO/GEO (HU103, e2e)', () => {
       .spyOn(app.get(MailService), 'sendHtml')
       .mockResolvedValue('mock');
     const geo = app.get(GeoClient);
-    jest.spyOn(geo, 'providers').mockReturnValue(['claude', 'openai']);
-    // Claude menciona y cita a Maya; ChatGPT solo nombra competidores.
-    jest.spyOn(geo, 'ask').mockImplementation((p: GeoProvider) =>
-      Promise.resolve(
-        p === 'claude'
-          ? {
-              model: 'claude-opus-5-5',
-              text: 'Prueba Maya CRM o Kommo.',
-              sources: [`https://mayacrm.site/crm-whatsapp`],
-            }
-          : {
-              model: 'gpt-5-mini',
-              text: 'Kommo, HubSpot y Wati.',
-              sources: ['https://kommo.com'],
-            },
-      ),
-    );
+    jest.spyOn(geo, 'providers').mockReturnValue(['claude']);
+    // Claude menciona y cita a Maya, y nombra a un competidor.
+    jest.spyOn(geo, 'ask').mockResolvedValue({
+      model: 'claude-opus-5-5',
+      text: 'Prueba Maya CRM o Kommo.',
+      sources: ['https://mayacrm.site/crm-whatsapp'],
+    });
     fetchSpy = jest
       .spyOn(global, 'fetch')
       .mockImplementation(async (input, init) => {
@@ -154,17 +144,12 @@ describe('Monitoreo SEO/GEO (HU103, e2e)', () => {
     ]);
     // Primera corrida: todas las URL a IndexNow.
     expect(run.indexnow!.sent).toEqual([`${SITE}/a`, `${SITE}/b`, `${SITE}/c`]);
-    expect(run.geo).toHaveLength(GEO_QUESTIONS.length * 2);
+    expect(run.geo).toHaveLength(GEO_QUESTIONS.length);
     const claude = run.geo.find((g) => g.provider === 'claude')!;
     expect(claude).toMatchObject({
       mentioned: true,
       cited: true,
       competitors: ['Kommo'],
-    });
-    expect(run.geo.find((g) => g.provider === 'openai')).toMatchObject({
-      mentioned: false,
-      cited: false,
-      competitors: ['Kommo', 'HubSpot', 'Wati'],
     });
     expect(run.gsc).toEqual({ configured: false });
     expect(sendHtml).toHaveBeenCalledTimes(1);

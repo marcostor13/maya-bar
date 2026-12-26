@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Anthropic from '@anthropic-ai/sdk';
-import OpenAI from 'openai';
 
-export type GeoProvider = 'claude' | 'openai';
+/** Solo Claude; las corridas antiguas guardadas también traen `openai`. */
+export type GeoProvider = 'claude';
 
 export interface GeoReply {
   model: string;
@@ -13,12 +13,15 @@ export interface GeoReply {
 }
 
 const CLAUDE_MODEL = 'claude-opus-5-5';
-/** Tiempo máximo por pregunta y proveedor (R8). */
+/** Sin esto Claude responde de memoria y el panel no mide la web. */
+const SYSTEM =
+  'Antes de responder, busca siempre en la web información actual y basa tu respuesta en lo que encuentres.';
+/** Tiempo máximo por pregunta (R8). */
 const TIMEOUT_MS = 120_000;
 
 /**
- * Preguntas del panel GEO a los asistentes, con búsqueda web, como las haría
- * un comprador (HU103). Claude con el SDK oficial; ChatGPT con la Responses API.
+ * Preguntas del panel GEO a Claude, con búsqueda web, como las haría un
+ * comprador (HU103).
  */
 @Injectable()
 export class GeoClient {
@@ -26,16 +29,11 @@ export class GeoClient {
 
   /** Proveedores con clave configurada. */
   providers(): GeoProvider[] {
-    const out: GeoProvider[] = [];
-    if (this.config.get<string>('CLAUDE_API_KEY')) out.push('claude');
-    if (this.config.get<string>('OPENAI_API_KEY')) out.push('openai');
-    return out;
+    return this.config.get<string>('CLAUDE_API_KEY') ? ['claude'] : [];
   }
 
-  ask(provider: GeoProvider, question: string): Promise<GeoReply> {
-    return provider === 'claude'
-      ? this.askClaude(question)
-      : this.askOpenAi(question);
+  ask(_provider: GeoProvider, question: string): Promise<GeoReply> {
+    return this.askClaude(question);
   }
 
   private async askClaude(question: string): Promise<GeoReply> {
@@ -56,6 +54,7 @@ export class GeoClient {
       const res = await client.beta.messages.create({
         model: CLAUDE_MODEL,
         max_tokens: 4000,
+        system: SYSTEM,
         betas: ['server-side-fallback-2026-07-01'],
         fallbacks: 'default',
         output_config: { effort: 'low' },
@@ -95,33 +94,5 @@ export class GeoClient {
       messages.push({ role: 'assistant', content: res.content });
     }
     return { model, text: text.join(''), sources: [...sources] };
-  }
-
-  private async askOpenAi(question: string): Promise<GeoReply> {
-    const client = new OpenAI({
-      apiKey: this.config.get<string>('OPENAI_API_KEY'),
-      timeout: TIMEOUT_MS,
-      maxRetries: 1,
-    });
-    const model =
-      this.config.get<string>('SEO_GEO_OPENAI_MODEL') || 'gpt-5.4-mini';
-    const res = await client.responses.create({
-      model,
-      input: question,
-      tools: [
-        {
-          type: 'web_search',
-          user_location: { type: 'approximate', country: 'PE' },
-        },
-      ],
-    });
-    const sources = new Set<string>();
-    for (const item of res.output)
-      if (item.type === 'message')
-        for (const part of item.content)
-          if (part.type === 'output_text')
-            for (const a of part.annotations)
-              if (a.type === 'url_citation') sources.add(a.url);
-    return { model: res.model, text: res.output_text, sources: [...sources] };
   }
 }

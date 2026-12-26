@@ -63,7 +63,7 @@ export const isGsc = (g: SeoRun['gsc']): g is GscSummary => !!g && 'impressions'
         <div>
           <h1>SEO y GEO</h1>
           <p class="subtitle">
-            Cada día a las 7:00 se revisa el sitio, se avisa a IndexNow, se pregunta a ChatGPT y a Claude
+            Cada día a las 7:00 se revisa el sitio, se avisa a IndexNow, se pregunta a Claude
             y se traen los datos de Search Console. Si algo cambia, te llega un correo.
           </p>
         </div>
