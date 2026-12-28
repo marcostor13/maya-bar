@@ -61,6 +61,7 @@ import {
   WaTemplate,
   WaTemplateSchema,
 } from '../whatsapp-templates/wa-template.schema';
+import { WhatsAppTemplatesModule } from '../whatsapp-templates/whatsapp-templates.module';
 import { Lead, LeadSchema } from '../leads/lead.schema';
 import {
   ContactActivity,
@@ -91,6 +92,7 @@ import {
     ]),
     WhatsAppModule,
     WhatsAppAccountsModule,
+    WhatsAppTemplatesModule,
     InstagramModule,
     InstagramAccountsModule,
     MessengerModule,

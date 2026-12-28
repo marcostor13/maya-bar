@@ -32,6 +32,7 @@ describe('ConversationTemplatesService (HU27)', () => {
   let service: ConversationTemplatesService;
   let templateModel: any;
   let conversations: any;
+  let waTemplates: any;
   let applies: boolean;
 
   beforeEach(() => {
@@ -51,10 +52,15 @@ describe('ConversationTemplatesService (HU27)', () => {
       ),
       sendTemplateMessage: jest.fn().mockResolvedValue({ _id: 'm1' }),
     };
-    service = new ConversationTemplatesService(templateModel, conversations);
+    waTemplates = { sync: jest.fn().mockResolvedValue([]) };
+    service = new ConversationTemplatesService(
+      templateModel,
+      conversations,
+      waTemplates,
+    );
   });
 
-  it('lista solo aprobadas de la cuenta del chat, sin autenticación ni multimedia sin archivo', async () => {
+  it('lista solo aprobadas de la cuenta del chat, y pide el archivo que falte', async () => {
     templateModel.find.mockReturnValue(
       query([
         approved,
@@ -77,17 +83,66 @@ describe('ConversationTemplatesService (HU27)', () => {
     expect(templateModel.find).toHaveBeenCalledWith({
       tenantId: new Types.ObjectId(tenantId),
       accountId,
-      status: 'APPROVED',
-      category: { $ne: 'AUTHENTICATION' },
     });
-    expect(list.map((t) => t.name)).toEqual(['seguimiento', 'con_foto', 'cab']);
+    expect(list.map((t) => [t.name, t.needsMedia])).toEqual([
+      ['seguimiento', false],
+      ['promo', true],
+      ['con_foto', false],
+      ['cab', false],
+    ]);
     expect(list[0]).toMatchObject({ variables: 2, headerVariable: false });
-    expect(list[2].headerVariable).toBe(true);
+    expect(list[3].headerVariable).toBe(true);
+  });
+
+  it('actualizar lee de Meta la cuenta del chat y dice por qué faltan las demás', async () => {
+    templateModel.find.mockReturnValue(
+      query([
+        approved,
+        { ...approved, name: 'nueva', status: 'PENDING' },
+        { ...approved, name: 'mala', status: 'REJECTED' },
+        { ...approved, name: 'codigo', category: 'AUTHENTICATION' },
+        { ...approved, name: 'mapa', headerType: 'LOCATION' },
+      ]),
+    );
+    const res = await service.refresh(convId, tenantId);
+    expect(waTemplates.sync).toHaveBeenCalledWith(tenantId, String(accountId));
+    expect(waTemplates.sync.mock.invocationCallOrder[0]).toBeLessThan(
+      templateModel.find.mock.invocationCallOrder[0],
+    );
+    expect(res.templates.map((t) => t.name)).toEqual(['seguimiento']);
+    expect(res.hidden.map((t) => [t.name, t.reason])).toEqual([
+      ['nueva', 'en revisión de Meta'],
+      ['mala', 'rechazada por Meta'],
+      ['codigo', 'es de autenticación y no se envía desde el chat'],
+      ['mapa', 'su cabecera no se puede enviar desde el chat'],
+    ]);
+  });
+
+  it('con imagen sin archivo guardado: envía el adjunto y sin él, 422', async () => {
+    templateModel.findOne.mockReturnValue(
+      query({ ...approved, body: 'Hola', headerType: 'IMAGE' }),
+    );
+    await expect(
+      service.send(convId, tenantId, userId, { templateId: tplId }),
+    ).rejects.toThrow(/archivo de la cabecera/);
+    expect(conversations.sendTemplateMessage).not.toHaveBeenCalled();
+    await service.send(convId, tenantId, userId, {
+      templateId: tplId,
+      headerMediaUrl: 'https://s3/x.jpg',
+    });
+    expect(
+      conversations.sendTemplateMessage.mock.calls[0][3].send.header,
+    ).toEqual({ format: 'IMAGE', mediaUrl: 'https://s3/x.jpg' });
   });
 
   it('sin ventana (QR, otros canales) no hay plantillas', async () => {
     applies = false;
     expect(await service.list(convId, tenantId)).toEqual([]);
+    expect(await service.refresh(convId, tenantId)).toEqual({
+      templates: [],
+      hidden: [],
+    });
+    expect(waTemplates.sync).not.toHaveBeenCalled();
     expect(templateModel.find).not.toHaveBeenCalled();
     await expect(
       service.send(convId, tenantId, userId, { templateId: tplId }),

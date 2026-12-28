@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  HttpCode,
   Post,
   Patch,
   Delete,
@@ -366,6 +367,14 @@ export class ConversationsController {
   chatTemplates(@Param('id') id: string, @Request() req: AuthReq) {
     assertRole(req.user.role, CRM_ROLES);
     return this.templates.list(id, req.user.tenantId);
+  }
+
+  /** Vuelve a leer de Meta las plantillas de la cuenta del chat. */
+  @Post(':id/templates/sync')
+  @HttpCode(200)
+  syncChatTemplates(@Param('id') id: string, @Request() req: AuthReq) {
+    assertRole(req.user.role, CRM_ROLES);
+    return this.templates.refresh(id, req.user.tenantId);
   }
 
   /** Envía una plantilla aprobada: reabre la ventana de 24 h (HU27). */
