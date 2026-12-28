@@ -24,7 +24,10 @@ test.describe('CRM', () => {
     const routes: string[] = [];
     for (let g = 0; g < 7; g++) {
       const toggle = nav.locator('.nav-row').nth(g).locator('.nav-toggle');
-      if ((await toggle.count()) && (await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+      if ((await toggle.count()) && (await toggle.getAttribute('aria-expanded')) === 'false') {
+        await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      }
       const own = [groups.nth(g), ...(await nav.locator('.nav-sub a').all())];
       for (const a of own) routes.push((await a.getAttribute('href'))!);
       // Con cualquier grupo abierto caben todos sin desplazar el menú.

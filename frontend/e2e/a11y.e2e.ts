@@ -267,10 +267,13 @@ test('lo importante se ve al entrar (HU141 C2, HU143 C3, HU144 C4) y el buscador
   // HU139 C4: el buscador abre la ficha de un cliente con el teclado y devuelve el foco al cerrarse.
   const chip = leads.locator('main button').first();
   await chip.focus();
+  const box = leads.getByRole('combobox', { name: 'Buscar una página o un cliente' });
   await leads.keyboard.press('Control+k');
+  await expect(box).toBeFocused();
   await leads.keyboard.press('Escape');
   await expect(chip).toBeFocused();
   await leads.keyboard.press('Control+k');
+  await expect(box).toBeFocused();
   await leads.keyboard.type('carla');
   await expect(leads.getByRole('listbox').getByRole('option', { name: /Carla Mendoza/ })).toHaveAttribute('aria-selected', 'true');
   await leads.keyboard.press('Enter');
