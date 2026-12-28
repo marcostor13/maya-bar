@@ -2,6 +2,7 @@ import { Component, EventEmitter, HostListener, Input, OnInit, Output, inject, s
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, Send, X } from 'lucide-angular';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 import { ToastService } from '../../shared/toast';
 import { environment } from '../../../environments/environment';
 
@@ -20,9 +21,9 @@ export interface ComposeAccount {
 @Component({
   selector: 'app-email-compose',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule],
+  imports: [FormsModule, LucideAngularModule, DialogFocusDirective],
   template: `
-    <div class="overlay" (click)="closed.emit()" role="dialog" aria-modal="true" aria-label="Correo nuevo">
+    <div class="overlay" (click)="closed.emit()" role="dialog" aria-modal="true" appDialogFocus (dialogEscape)="onEsc()" aria-label="Correo nuevo">
       <div class="modal-card" (click)="$event.stopPropagation()">
         <div class="head">
           <h2>Correo nuevo</h2>

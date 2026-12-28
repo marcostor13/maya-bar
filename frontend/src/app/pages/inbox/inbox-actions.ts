@@ -5,13 +5,14 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import {
-  LucideAngularModule, CalendarPlus, PhoneCall, CalendarClock, ListTodo, ListChecks,
+  LucideAngularModule, ListChecks,
   X, Video, Clock, Check, Trash2, AlertCircle,
 } from 'lucide-angular';
 import { ToastService } from '../../shared/toast';
 import { ConfirmService } from '../../shared/confirm';
 import { ConversationsRealtimeService } from '../../shared/conversations-realtime';
 import { silentRequest } from '../../shared/loader';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 import { environment } from '../../../environments/environment';
 
 const API = environment.apiUrl;
@@ -74,35 +75,21 @@ function at(daysFromToday: number, hour: number, minute = 0): Date {
 @Component({
   selector: 'app-inbox-actions',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule, RouterLink],
+  imports: [FormsModule, LucideAngularModule, RouterLink, DialogFocusDirective],
   template: `
-    <div class="qa-bar" role="toolbar" aria-label="Accesos directos">
-      <button type="button" class="qa-chip" (click)="open('call')" title="Agendar llamada o videollamada">
-        <lucide-icon [img]="CalendarPlus" [size]="15" [strokeWidth]="2.3"></lucide-icon> Agendar llamada
+    @if (pendingCount() > 0) {
+      <button type="button" class="qa-chip pending" [class.overdue]="overdueCount() > 0" (click)="open('pending')">
+        <lucide-icon [img]="ListChecks" [size]="15" [strokeWidth]="2.3"></lucide-icon>
+        {{ overdueCount() > 0 ? 'Hay pendientes vencidos' : 'Pendientes de este chat' }} <span class="qa-count">{{ pendingCount() }}</span>
       </button>
-      <button type="button" class="qa-chip" (click)="open('callback')" title="Recordatorio para volver a llamar">
-        <lucide-icon [img]="PhoneCall" [size]="15" [strokeWidth]="2.3"></lucide-icon> Volver a llamar
-      </button>
-      <button type="button" class="qa-chip" (click)="open('schedule')" [title]="isEmail() ? 'Programar el envío de un correo' : 'Programar el envío de un mensaje'">
-        <lucide-icon [img]="CalendarClock" [size]="15" [strokeWidth]="2.3"></lucide-icon> {{ isEmail() ? 'Programar correo' : 'Programar mensaje' }}
-      </button>
-      <button type="button" class="qa-chip" (click)="open('task')" title="Crear una tarea de seguimiento">
-        <lucide-icon [img]="ListTodo" [size]="15" [strokeWidth]="2.3"></lucide-icon> Tarea
-      </button>
-      @if (pendingCount() > 0) {
-        <button type="button" class="qa-chip pending" [class.overdue]="overdueCount() > 0" (click)="open('pending')" title="Tareas y envíos programados de este chat">
-          <lucide-icon [img]="ListChecks" [size]="15" [strokeWidth]="2.3"></lucide-icon>
-          Pendientes <span class="qa-count">{{ pendingCount() }}</span>
-        </button>
-      }
-    </div>
+    }
 
     @if (modal(); as m) {
-      <div class="overlay qa-overlay" (click)="close()" role="dialog" aria-modal="true">
-        <div class="card qa-modal" (click)="$event.stopPropagation()">
+      <div class="overlay qa-overlay" (click)="close()" role="dialog" aria-modal="true" aria-labelledby="qa-title" appDialogFocus (dialogEscape)="close()">
+        <div class="qa-modal" (click)="$event.stopPropagation()">
           <div class="sheet-grip qa-grip" aria-hidden="true"></div>
           <div class="qa-head">
-            <h2>{{ title(m) }}</h2>
+            <h2 id="qa-title">{{ title(m) }}</h2>
             <button type="button" class="btn-icon btn-ghost" (click)="close()" aria-label="Cerrar">
               <lucide-icon [img]="X" [size]="18" [strokeWidth]="2.4"></lucide-icon>
             </button>
@@ -153,10 +140,14 @@ function at(daysFromToday: number, hour: number, minute = 0): Date {
                     <span>Correo del invitado <em>(opcional)</em></span>
                     <input class="input" type="email" [(ngModel)]="attendee" placeholder="cliente@correo.com" />
                   </label>
-                  <label class="qa-check">
-                    <input type="checkbox" [(ngModel)]="sendLink" />
-                    <span>Enviar el enlace al cliente por este chat</span>
-                  </label>
+                  @if (canWrite()) {
+                    <label class="qa-check">
+                      <input type="checkbox" [(ngModel)]="sendLink" />
+                      <span>Enviar el enlace al cliente por este chat</span>
+                    </label>
+                  } @else {
+                    <small class="qa-hint">Ahora no se puede escribir en este chat: el enlace queda en la tarea para que lo compartas.</small>
+                  }
                 }
                 <label class="qa-field">
                   <span>Notas <em>(opcional)</em></span>
@@ -279,13 +270,8 @@ function at(daysFromToday: number, hour: number, minute = 0): Date {
   `,
   styles: [`
     :host { display: block; min-width: 0; }
-    .qa-bar {
-      display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
-      margin: 0 -4px; padding: 0 4px 2px;
-    }
-    .qa-bar::-webkit-scrollbar { display: none; }
     .qa-chip {
-      flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px;
+      display: flex; align-items: center; gap: 6px; margin: 0 auto 8px; min-height: 32px;
       padding: 6px 12px; border-radius: var(--radius-pill);
       border: 1px solid var(--color-border); background: var(--color-white);
       color: var(--color-text-main); font-size: 12.5px; font-weight: 600;
@@ -295,13 +281,13 @@ function at(daysFromToday: number, hour: number, minute = 0): Date {
     .qa-chip lucide-icon { color: var(--color-brand); }
     .qa-chip:hover { border-color: var(--color-brand); background: var(--color-brand-light); }
     .qa-chip.pending { background: var(--color-bg-light); }
-    .qa-chip.overdue { border-color: var(--color-error); color: var(--color-error); }
+    .qa-chip.overdue { border-color: var(--color-error); color: var(--color-error-text); }
     .qa-chip.overdue lucide-icon { color: var(--color-error); }
     .qa-count {
       background: var(--color-brand); color: var(--color-white); border-radius: var(--radius-pill);
-      font-size: 10.5px; font-weight: 700; padding: 1px 7px;
+      font-size: 11.5px; font-weight: 700; padding: 1px 7px;
     }
-    .qa-chip.overdue .qa-count { background: var(--color-error); }
+    .qa-chip.overdue .qa-count { background: var(--color-error-text); }
 
     .qa-overlay {
       position: fixed; inset: 0; z-index: 100;
@@ -312,6 +298,7 @@ function at(daysFromToday: number, hour: number, minute = 0): Date {
       width: calc(100% - 48px); max-width: 480px; max-height: calc(100dvh - 48px);
       box-sizing: border-box; padding: 24px 28px; display: flex; flex-direction: column; gap: 16px;
       animation: fadeInUp var(--transition-spring);
+      background: var(--color-white); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);
     }
     .qa-grip { display: none; }
     .qa-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -346,7 +333,7 @@ function at(daysFromToday: number, hour: number, minute = 0): Date {
       display: flex; align-items: center; gap: 12px; padding: 10px 12px;
       border-radius: var(--radius-md); background: var(--color-bg-light);
     }
-    .qa-item.late small { color: var(--color-error); }
+    .qa-item.late small { color: var(--color-error-text); }
     .qa-item-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
     .qa-item-body strong {
       font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -386,6 +373,8 @@ export class InboxActionsComponent {
   private destroyRef = inject(DestroyRef);
 
   conv = input.required<ActionConv>();
+  /** Se puede escribir al cliente ahora (ni bloqueado, ni ajeno, ni fuera de 24 h). */
+  canWrite = input(true);
   /** Borrador del compositor: es lo que se propone programar. */
   draft = input('');
   subject = input('');
@@ -393,10 +382,6 @@ export class InboxActionsComponent {
   /** Se programó el borrador: el compositor debe vaciarse. */
   scheduledDraft = output<void>();
 
-  readonly CalendarPlus = CalendarPlus;
-  readonly PhoneCall = PhoneCall;
-  readonly CalendarClock = CalendarClock;
-  readonly ListTodo = ListTodo;
   readonly ListChecks = ListChecks;
   readonly X = X;
   readonly Video = Video;
@@ -455,7 +440,7 @@ export class InboxActionsComponent {
     return c.contactName?.trim() || (c.channel === 'whatsapp' ? `+${c.contact}` : c.contact);
   }
 
-  /** Abre un acceso directo; también lo usa la hoja de acciones del móvil. */
+  /** Abre un acceso directo; lo usan el panel de detalles y el menú «+». */
   open(kind: ActionKind) {
     this.notes = '';
     this.remindWa = false;
@@ -603,14 +588,20 @@ export class InboxActionsComponent {
       body: body || undefined,
       dueAt: start.toISOString(),
     }));
-    if (link && this.sendLink) {
+    let sent = true;
+    if (link && this.sendLink && this.canWrite()) {
       const cuando = start.toLocaleString('es', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-      await firstValueFrom(this.http.post(`${API}/conversations/${id}/messages`, {
+      // La cita ya existe: si falla el aviso no se reintenta todo, que la duplicaría.
+      sent = await firstValueFrom(this.http.post(`${API}/conversations/${id}/messages`, {
         text: `Te agendé una videollamada para el ${cuando} (${this.duration} min).\nEnlace para unirte: ${link}`,
         type: 'text',
         pauseAgent: false,
         ...(this.isEmail() ? { subject: `Invitación: ${title}` } : {}),
-      }));
+      })).then(() => true, () => false);
+    }
+    if (!sent) {
+      this.toast.error('Llamada agendada, pero no se pudo enviar el enlace al cliente. Lo tienes en Pendientes.');
+      return;
     }
     this.toast.success(link ? `Llamada agendada con enlace de ${provider}` : 'Llamada agendada');
   }

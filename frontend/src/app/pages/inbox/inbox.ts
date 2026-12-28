@@ -1,17 +1,17 @@
-import { Component, OnInit, OnDestroy, DestroyRef, effect, inject, signal, computed, ElementRef, viewChild } from '@angular/core';
+import { Component, OnInit, OnDestroy, DestroyRef, effect, inject, signal, computed, ElementRef, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient } from '@angular/common/http';
 import { DOCUMENT } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
-  LucideAngularModule, MessagesSquare, Send, Paperclip, Image as ImageIcon, Video, FileText,
+  LucideAngularModule, MessagesSquare, Send, Plus, Image as ImageIcon, FileText,
   Mic, Square, Bot, Plug, Search, Check, CheckCheck, Clock, AlertCircle, X, Trash2, ArrowLeft,
   Download, MapPin, Instagram, Facebook, Globe, RefreshCw, Smile, UserRound, Phone, PhoneForwarded,
-  UserPlus, ContactRound, Target, MoreVertical, Tag, Ban as BanIcon,
+  Target, MoreVertical, Ban as BanIcon, AudioLines, PanelRight,
   CheckCheck as ReadIcon, Reply, Sparkles, Link2, Mail, SquarePen, MessageCircle,
-  CalendarPlus, ListChecks, ShieldBan, ShieldCheck, Users, UserCheck, UserMinus, Hand, Megaphone,
-  SquareCheck, WifiOff, Copy, CircleDollarSign,
+  CalendarPlus, CalendarClock, ListTodo, ShieldBan, UserCheck, UserMinus, Hand, Megaphone,
+  SquareCheck, WifiOff, Copy,
 } from 'lucide-angular';
 import { AuthService } from '../../auth/auth.service';
 import { ToastService } from '../../shared/toast';
@@ -28,6 +28,9 @@ import { PlatformService } from '../../core/platform.service';
 import { EmailComposeComponent } from './email-compose';
 import { InboxActionsComponent, type ActionKind } from './inbox-actions';
 import { InboxFiltersComponent } from './inbox-filters';
+import { ConversationPanelComponent } from './conversation-panel';
+import { type Channel, type Conv, LEAD_STAGE_LABELS, campaignOrigin, listTime } from './inbox-model';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 import { BlockDialogComponent, type BlockDialogResult } from './block-dialog';
 import { SaleDialogComponent, type SaleDialogResult } from './sale-dialog';
 import { InboxTrashComponent } from './inbox-trash';
@@ -43,19 +46,6 @@ import type { OwnerRef } from '../../core/api/contact-care-api.service';
 
 import { environment } from '../../../environments/environment';
 const API = environment.apiUrl;
-
-/** Etapas del embudo, para nombrar las oportunidades del contacto en el chat. */
-const LEAD_STAGE_LABELS: Record<string, string> = {
-  new: 'Nuevo', contacted: 'Contactado', qualified: 'Calificado',
-  proposal: 'Propuesta', negotiation: 'Negociación', won: 'Ganado', lost: 'Perdido',
-};
-
-/** Etapas en las que tiene sentido dar de alta algo desde un chat: las
- *  cerradas (ganado/perdido) no se eligen al crear. */
-const PIPELINE_STAGES = ['new', 'contacted', 'qualified', 'proposal', 'negotiation'] as const;
-
-/** Sugerencias de partida cuando el tenant todavía no tiene etiquetas propias. */
-const SUGGESTED_TAGS = ['Interesado', 'Cotización', 'Reserva', 'VIP', 'Frecuente', 'No interesado'];
 
 type MsgType =
   | 'text' | 'image' | 'video' | 'audio' | 'voice'
@@ -151,8 +141,6 @@ const MEDIA_PREVIEW: Record<string, string> = {
   document: '📄 Documento', sticker: 'Sticker', location: '📍 Ubicación', contact: '👤 Contacto',
 };
 
-type Channel = 'whatsapp' | 'instagram' | 'messenger' | 'email' | 'web';
-
 /** La bandeja separa los chats (mensajería instantánea) del correo. */
 type Box = 'chats' | 'email';
 
@@ -167,48 +155,6 @@ const CHANNELS: { key: Channel; label: string }[] = [
   { key: 'web', label: 'Chat web' },
   { key: 'email', label: 'Correo' },
 ];
-
-interface Conv {
-  _id: string;
-  channel: Channel;
-  accountId: string;
-  contact: string;
-  contactName?: string;
-  /** Foto de perfil; solo Messenger e Instagram la publican. */
-  contactAvatar?: string;
-  chatId?: string;
-  lastMessageAt: string;
-  lastMessagePreview: string;
-  lastMessageDirection: 'in' | 'out';
-  unreadCount: number;
-  autoReply: boolean;
-  /** Vendedor que atiende el chat; solo él puede escribir. */
-  takenOverBy?: string | null;
-  takenOverByName?: string | null;
-  takenOverAt?: string;
-  status: 'open' | 'closed';
-  customerId?: string;
-  escalated?: boolean;
-  escalatedAt?: string;
-  escalationReason?: string;
-  escalationNotifiedTo?: string[];
-  /** Campaña de la que vino el chat (anuncio de Meta o campaña de Maya). */
-  campaign?: { kind: 'ad' | 'campaign' | 'link'; id: string; name: string; at?: string };
-  /** Etiquetas del contacto vinculado; las adjunta el backend al listar. */
-  tags?: string[];
-  /** Pidió no recibir comunicaciones: fuera de campañas y sin agente IA. */
-  doNotContact?: boolean;
-  /** Correo: asunto del último mensaje del hilo. */
-  emailSubject?: string;
-  /** Bloqueado: sus mensajes se descartan y no se le puede escribir. */
-  blocked?: boolean;
-  /** Mensaje por el que apareció en la búsqueda (HU74). */
-  match?: { messageId: string; at: string; snippet: string };
-  blockedAt?: string;
-  blockedReason?: string;
-  /** El bloqueo también quedó aplicado en WhatsApp. */
-  blockedOnChannel?: boolean;
-}
 
 /** Cuenta conectada (WhatsApp, Instagram o Messenger) por la que entran las conversaciones. */
 interface InboxAccount {
@@ -230,6 +176,13 @@ interface TeamMember { _id: string; name: string; role: string }
 
 const SUPERVISOR_ROLES = ['SUPERADMIN', 'TENANT_ADMIN', 'MANAGER'];
 
+/** Si el usuario ocultó el panel de detalles (solo donde cabe como columna). */
+const PANEL_PREF = 'maya.inbox.panel';
+/** Ancho de la bandeja desde el que caben las tres columnas. */
+const DOCK_MIN_PX = 1080;
+/** Mismo corte que el shell: por debajo, la bandeja es una app de mensajería. */
+const MOBILE_QUERY = '(max-width: 968px)';
+
 const EMOJIS = [
   '😀', '😂', '🥰', '😍', '😊', '👍', '🙏', '👏', '🔥', '🎉',
   '❤️', '💜', '✅', '❌', '⏰', '📍', '📞', '🍻', '🍽️', '🥳',
@@ -238,11 +191,11 @@ const EMOJIS = [
 @Component({
   selector: 'app-inbox',
   standalone: true,
-  imports: [LongPressDirective, FormsModule, RichText, LucideAngularModule, EmailComposeComponent, InboxActionsComponent, InboxFiltersComponent, ContactCareComponent, StoreOrdersComponent,
+  imports: [ConversationPanelComponent, DialogFocusDirective, LongPressDirective, FormsModule, RichText, LucideAngularModule, EmailComposeComponent, InboxActionsComponent, InboxFiltersComponent, ContactCareComponent, StoreOrdersComponent,
     BlockDialogComponent, SaleDialogComponent, InboxTrashComponent, InboxBlockedComponent, WaTemplatePickerComponent],
-  host: { '(document:paste)': 'onPaste($event)' },
+  host: { '(document:paste)': 'onPaste($event)', '(document:keydown)': 'onShortcut($event)' },
   template: `
-    <div class="inbox" [class.thread-open]="selectedId()">
+    <div class="inbox" [class.thread-open]="selectedId()" [class.docked]="docked() && panelOpen()">
 
       @if (blockDialog(); as d) {
         <app-block-dialog
@@ -261,7 +214,7 @@ const EMOJIS = [
       }
 
       <!-- ══ Lista de chats ══ -->
-      <aside class="chat-list">
+      <section class="chat-list" aria-label="Lista de conversaciones">
         <div class="list-head">
           <div class="list-title">
             <h1>Conversaciones</h1>
@@ -272,9 +225,6 @@ const EMOJIS = [
                   <span>Redactar</span>
                 </button>
               }
-              <button class="btn-icon btn-ghost" (click)="reload()" title="Actualizar" aria-label="Actualizar">
-                <lucide-icon [img]="RefreshCw" [size]="18" [strokeWidth]="2.2"></lucide-icon>
-              </button>
               <div class="lm-wrap">
                 <button class="btn-icon btn-ghost" (click)="listMenu.set(!listMenu())" title="Más opciones"
                   aria-label="Más opciones de la bandeja" aria-haspopup="menu" [attr.aria-expanded]="listMenu()">
@@ -282,7 +232,11 @@ const EMOJIS = [
                 </button>
                 @if (listMenu()) {
                   <div class="lm-backdrop" (click)="listMenu.set(false)"></div>
-                  <div class="lm-pop" role="menu">
+                  <div class="lm-pop" role="menu" aria-label="Más opciones de la bandeja" appDialogFocus (dialogEscape)="listMenu.set(false)"
+                    (keydown)="onMenuKeys($event)">
+                    <button type="button" role="menuitem" (click)="listMenu.set(false); reload()">
+                      <lucide-icon [img]="RefreshCw" [size]="16" [strokeWidth]="2.2"></lucide-icon> Actualizar
+                    </button>
                     @if (canDelete()) {
                       <button type="button" role="menuitem" (click)="startSelecting()">
                         <lucide-icon [img]="SquareCheck" [size]="16" [strokeWidth]="2.2"></lucide-icon> Seleccionar
@@ -316,59 +270,32 @@ const EMOJIS = [
               }
             </div>
           }
-          <div class="search-wrap">
-            <lucide-icon class="search-icon" [img]="Search" [size]="17" [strokeWidth]="2.2"></lucide-icon>
-            <input
-              class="input search-input"
-              type="search"
-              [placeholder]="box() === 'email' ? 'Buscar por nombre, correo, asunto o mensaje' : 'Buscar por nombre, número o mensaje'"
-              [ngModel]="search()"
-              (ngModelChange)="onSearch($event)"
-              aria-label="Buscar conversaciones"
-            />
-          </div>
-          @if (boxAccounts().length > 0) {
-            @if (box() === 'chats' && hasMultipleChannels()) {
-              <div class="channel-tabs" role="group" aria-label="Canal">
-                @for (c of channelTabs(); track c.key) {
-                  <button
-                    class="channel-tab"
-                    [class.active]="channel() === c.key"
-                    (click)="setChannel(c.key)"
-                    [title]="c.total + ' conversación(es)'"
-                  >
-                    {{ c.label }}
-                    @if (c.unread > 0) {
-                      <span class="tab-badge">{{ c.unread }}</span>
-                    }
-                  </button>
-                }
-              </div>
-            }
-
-            <select
-              class="select account-select"
-              [ngModel]="accountId()"
-              (ngModelChange)="setAccount($event)"
-              aria-label="Cuenta"
-            >
-              <option value="">
-                Todas las cuentas{{ channelLabel() }} ({{ totalForChannel() }})
-              </option>
-              @for (g of accountGroups(); track g.channel) {
-                <optgroup [label]="g.label">
-                  @for (a of g.accounts; track a._id) {
-                    <option [value]="a._id">
-                      {{ a.label }}{{ a.detail ? ' · ' + a.detail : '' }}
-                      ({{ a.total }}{{ a.unread ? ', ' + a.unread + ' sin leer' : '' }}){{ a.active ? '' : ' — inactiva' }}
-                    </option>
-                  }
-                </optgroup>
-              }
-            </select>
-          }
           <app-inbox-filters [(status)]="filter" [counts]="assignmentCounts()" [(agentId)]="agentFilter" [(tags)]="tagFilter" [(blocked)]="blockedFilter" [(campaign)]="campaignFilter"
-            (serverChange)="onServerFilterChange()" />
+            [accounts]="accountGroups()" [(account)]="accountId" (serverChange)="onServerFilterChange()">
+            <div class="search-wrap">
+              <lucide-icon class="search-icon" [img]="Search" [size]="17" [strokeWidth]="2.2"></lucide-icon>
+              <input
+                class="input search-input"
+                type="search"
+                [placeholder]="box() === 'email' ? 'Buscar correos' : 'Buscar chats'"
+                [title]="box() === 'email' ? 'Por nombre, correo, asunto o mensaje' : 'Por nombre, número o mensaje'"
+                [ngModel]="search()"
+                (ngModelChange)="onSearch($event)"
+                [attr.aria-label]="box() === 'email' ? 'Buscar por nombre, correo, asunto o mensaje' : 'Buscar por nombre, número o mensaje'"
+              />
+            </div>
+          </app-inbox-filters>
+          @if (box() === 'chats' && hasMultipleChannels()) {
+            <div class="channel-tabs" role="group" aria-label="Canal">
+              @for (c of channelTabs(); track c.key) {
+                <button type="button" class="channel-tab" [class.active]="channel() === c.key" [attr.aria-pressed]="channel() === c.key"
+                  (click)="setChannel(c.key)" [title]="c.total + ' conversación(es)'">
+                  {{ c.label }}
+                  @if (c.unread > 0) { <span class="tab-badge">{{ c.unread }}<span class="sr-only"> sin leer</span></span> }
+                </button>
+              }
+            </div>
+          }
           @if (selecting()) {
             <div class="select-bar" role="toolbar" aria-label="Acciones con las conversaciones seleccionadas">
               <button type="button" class="btn btn-sm btn-ghost" (click)="togglePickAll()">
@@ -390,13 +317,16 @@ const EMOJIS = [
           }
         </div>
 
-        <div class="list-scroll">
+        <div class="list-scroll" role="list" aria-label="Conversaciones" [attr.aria-busy]="loadingList()" (keydown)="onListKeys($event)">
           @if (loadingList()) {
             <div class="list-empty">Cargando conversaciones…</div>
           } @else if (visibleConversations().length === 0) {
             <div class="list-empty">
               <lucide-icon [img]="MessagesSquare" [size]="32" [strokeWidth]="1.6"></lucide-icon>
-              @if (box() === 'email') {
+              @if (isFiltered()) {
+                <p>Nada coincide con tu búsqueda o filtros.</p>
+                <button type="button" class="btn btn-sm btn-secondary" (click)="clearFilters()">Ver todas</button>
+              } @else if (box() === 'email') {
                 <p>No hay correos todavía.</p>
                 <span>Los correos que lleguen a tus buzones conectados aparecerán aquí.</span>
               } @else {
@@ -406,9 +336,13 @@ const EMOJIS = [
             </div>
           } @else {
             @for (c of visibleConversations(); track c._id) {
+              <div role="listitem">
               <button
+                type="button"
                 class="chat-item"
+                [attr.data-id]="c._id"
                 [class.active]="!selecting() && selectedId() === c._id"
+                [attr.aria-current]="!selecting() && selectedId() === c._id ? 'true' : null"
                 [class.picked]="selecting() && isPicked(c)"
                 [attr.aria-pressed]="selecting() ? isPicked(c) : null"
                 (click)="selecting() ? togglePick(c) : openConversation(c)"
@@ -420,10 +354,10 @@ const EMOJIS = [
                 }
                 <div class="avatar" [attr.data-channel]="c.channel">
                   @if (c.contactAvatar && !avatarRoto().has(c._id)) {
-                    <img class="avatar-img" [src]="c.contactAvatar" [alt]="displayName(c)"
+                    <img class="avatar-img" [src]="c.contactAvatar" alt=""
                       loading="lazy" (error)="marcarAvatarRoto(c._id)" />
                   } @else {
-                    {{ initials(c) }}
+                    <span aria-hidden="true">{{ initials(c) }}</span>
                   }
                   <span class="channel-dot">
                     @if (c.channel === 'instagram') {
@@ -442,7 +376,7 @@ const EMOJIS = [
                 <div class="chat-item-body">
                   <div class="chat-item-top">
                     <span class="chat-name">{{ displayName(c) }}</span>
-                    <span class="chat-time">{{ shortTime(c.lastMessageAt) }}</span>
+                    <span class="chat-time"><span class="sr-only">{{ channelText(c) }}, </span>{{ listTime(c.lastMessageAt) }}</span>
                   </div>
                   @if (c.channel === 'email' && c.emailSubject) {
                     <span class="chat-subject" [class.unread-subject]="c.unreadCount > 0">{{ c.emailSubject }}</span>
@@ -458,6 +392,8 @@ const EMOJIS = [
                           @if (p.hit) { <mark>{{ p.text }}</mark> } @else { {{ p.text }} }
                         }
                       </span>
+                    } @else if (selectedId() !== c._id && drafts().get(c._id); as d) {
+                      <span class="chat-preview"><span class="draft-mark">Borrador:</span> {{ d }}</span>
                     } @else {
                       <span class="chat-preview">
                         @if (c.lastMessageDirection === 'out') { <span class="you">Tú:</span> }
@@ -465,65 +401,54 @@ const EMOJIS = [
                       </span>
                     }
                     @if (c.unreadCount > 0) {
-                      <span class="unread">{{ c.unreadCount > 99 ? '99+' : c.unreadCount }}</span>
+                      <span class="unread">{{ c.unreadCount > 99 ? '99+' : c.unreadCount }}<span class="sr-only"> sin leer</span></span>
                     }
                   </div>
+                  <!-- Un estado de atención, un origen y una etiqueta: el resto está en el panel. -->
                   <div class="chat-item-tags">
-                    @if (c.autoReply) {
-                      <span class="tag tag-ai">
-                        <lucide-icon [img]="Bot" [size]="11" [strokeWidth]="2.4"></lucide-icon> Agente IA
-                      </span>
+                    @if (c.blocked) {
+                      <span class="tag tag-blocked"><lucide-icon [img]="ShieldBan" [size]="11" [strokeWidth]="2.6"></lucide-icon> Bloqueado</span>
+                    } @else if (c.doNotContact) {
+                      <span class="tag tag-blocked"><lucide-icon [img]="BanIcon" [size]="11" [strokeWidth]="2.6"></lucide-icon> No contactar</span>
+                    } @else if (c.status === 'closed') {
+                      <span class="tag tag-closed">Cerrado</span>
+                    } @else if (c.autoReply) {
+                      <span class="tag tag-ai"><lucide-icon [img]="Bot" [size]="11" [strokeWidth]="2.4"></lucide-icon> Agente IA</span>
                     } @else if (isMine(c)) {
-                      <span class="tag tag-manual">
-                        <lucide-icon [img]="UserCheck" [size]="11" [strokeWidth]="2.4"></lucide-icon> Tú
-                      </span>
+                      <span class="tag tag-manual"><lucide-icon [img]="UserCheck" [size]="11" [strokeWidth]="2.4"></lucide-icon> Tú</span>
                     } @else if (c.takenOverBy) {
                       <span class="tag tag-owner" [title]="'Lo atiende ' + (c.takenOverByName || 'otra persona')">
-                        <lucide-icon [img]="UserRound" [size]="11" [strokeWidth]="2.4"></lucide-icon> {{ c.takenOverByName || 'Otro vendedor' }}
+                        <lucide-icon [img]="UserRound" [size]="11" [strokeWidth]="2.4"></lucide-icon> <span>{{ c.takenOverByName || 'Otro vendedor' }}</span>
+                      </span>
+                    } @else if (c.escalated) {
+                      <span class="tag tag-handoff" title="El agente IA lo derivó y nadie lo atiende todavía">
+                        <lucide-icon [img]="PhoneForwarded" [size]="11" [strokeWidth]="2.4"></lucide-icon> Espera a una persona
                       </span>
                     } @else {
-                      <span class="tag tag-queue">
-                        <lucide-icon [img]="Hand" [size]="11" [strokeWidth]="2.4"></lucide-icon> Sin asignar
+                      <span class="tag tag-queue"><lucide-icon [img]="Hand" [size]="11" [strokeWidth]="2.4"></lucide-icon> Sin asignar</span>
+                    }
+                    @if (c.campaign; as camp) {
+                      <span class="tag tag-crm tag-shrink" [title]="origin(camp)">
+                        <lucide-icon [img]="Megaphone" [size]="11" [strokeWidth]="2.4"></lucide-icon> <span>{{ camp.name }}</span>
                       </span>
                     }
-                    @if (c.campaign) {
-                      <span class="tag tag-campaign" [title]="(c.campaign.kind === 'ad' ? 'Vino del anuncio ' : c.campaign.kind === 'link' ? 'Vino del link ' : 'Vino de la campaña ') + c.campaign.name">
-                        <lucide-icon [img]="Megaphone" [size]="11" [strokeWidth]="2.4"></lucide-icon> {{ c.campaign.name }}
-                      </span>
-                    }
-                    @if (c.escalated && !c.takenOverBy) {
-                      <span class="tag tag-handoff">
-                        <lucide-icon [img]="PhoneForwarded" [size]="11" [strokeWidth]="2.4"></lucide-icon> Derivado
-                      </span>
-                    }
-                    @if (c.status === 'closed') { <span class="tag tag-closed">Cerrado</span> }
-                    @if (c.blocked) {
-                      <span class="tag tag-blocked">
-                        <lucide-icon [img]="ShieldBan" [size]="11" [strokeWidth]="2.6"></lucide-icon>
-                        Bloqueado
-                      </span>
-                    } @else if (c.doNotContact) {
-                      <span class="tag tag-blocked">
-                        <lucide-icon [img]="BanIcon" [size]="11" [strokeWidth]="2.6"></lucide-icon>
-                        No contactar
-                      </span>
-                    }
-                    @for (t of (c.tags ?? []).slice(0, 2); track t) {
-                      <span class="tag tag-crm">{{ t }}</span>
-                    }
-                    @if ((c.tags?.length ?? 0) > 2) {
-                      <span class="tag tag-crm">+{{ c.tags!.length - 2 }}</span>
+                    @if (c.tags?.length) {
+                      <span class="tag tag-crm tag-shrink"><span>{{ c.tags![0] }}</span></span>
+                      @if (c.tags!.length > 1) {
+                        <span class="tag tag-crm" [title]="c.tags!.slice(1).join(', ')">+{{ c.tags!.length - 1 }}<span class="sr-only"> etiquetas más</span></span>
+                      }
                     }
                   </div>
                 </div>
               </button>
+              </div>
             }
           }
         </div>
-      </aside>
+      </section>
 
       <!-- ══ Hilo ══ -->
-      <section class="thread"
+      <section class="thread" aria-label="Conversación abierta"
         (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)" (drop)="onDrop($event)">
         @if (dragOver()) {
           <div class="drop-zone">
@@ -539,205 +464,53 @@ const EMOJIS = [
           </div>
         } @else {
           <header class="thread-head">
-            <button class="btn-icon btn-ghost back-btn" (click)="closeThread()" aria-label="Volver">
+            <button type="button" class="btn-icon btn-ghost back-btn" (click)="closeThread()" aria-label="Volver a la lista">
               <lucide-icon [img]="ArrowLeft" [size]="20" [strokeWidth]="2.2"></lucide-icon>
             </button>
-            <div class="avatar" [attr.data-channel]="selected()!.channel">
-              @if (selected()!.contactAvatar && !avatarRoto().has(selected()!._id)) {
-                <img class="avatar-img" [src]="selected()!.contactAvatar" [alt]="displayName(selected()!)"
-                  (error)="marcarAvatarRoto(selected()!._id)" />
-              } @else {
-                {{ initials(selected()!) }}
-              }
-            </div>
-            <div class="thread-who">
-              <span class="thread-name">{{ displayName(selected()!) }}</span>
-              <span class="thread-sub">
-                {{ contactHandle(selected()!) }}
-                @if (accountName(selected()!)) { <span class="thread-account">· vía {{ accountName(selected()!) }}</span> }
-                @if (typing()) { <em class="typing">· el agente está escribiendo…</em> }
+            <button type="button" class="who-btn" (click)="setPanel(true)" title="Ver detalles del chat">
+              <span class="avatar" [attr.data-channel]="selected()!.channel" aria-hidden="true">
+                @if (selected()!.contactAvatar && !avatarRoto().has(selected()!._id)) {
+                  <img class="avatar-img" [src]="selected()!.contactAvatar" alt="" (error)="marcarAvatarRoto(selected()!._id)" />
+                } @else {
+                  {{ initials(selected()!) }}
+                }
               </span>
-            </div>
-
-            <div class="thread-actions">
-              <label class="ai-switch" [class.on]="selected()!.autoReply" [title]="selected()!.autoReply ? 'El agente IA responde automáticamente' : 'Respondes tú manualmente'">
-                <input
-                  type="checkbox"
-                  [checked]="selected()!.autoReply"
-                  (change)="toggleAutoReply($event)"
-                  aria-label="Respuesta automática del agente"
-                />
-                <span class="ai-track"><span class="ai-knob"></span></span>
-                <span class="ai-label">
-                  <lucide-icon [img]="selected()!.autoReply ? Bot : UserRound" [size]="14" [strokeWidth]="2.4"></lucide-icon>
-                  {{ selected()!.autoReply ? 'Agente IA' : 'Manual' }}
+              <span class="thread-who">
+                <span class="thread-name">{{ displayName(selected()!) }}</span>
+                <span class="thread-sub">
+                  @if (typing()) { <em class="typing">El agente está escribiendo…</em> }
+                  @else {
+                    <span class="only-mobile">{{ selected()!.autoReply ? 'Responde el agente IA' : ownerLabel(selected()!) }}</span>
+                    <span class="only-desktop">{{ contactHandle(selected()!) }}@if (accountName(selected()!)) { · vía {{ accountName(selected()!) }} }</span>
+                  }
                 </span>
-              </label>
-              @if (!selected()!.autoReply) {
-                <button class="owner-chip" [class.mine]="isMine(selected()!)" [class.free]="!selected()!.takenOverBy"
-                  (click)="openAssign()" title="Quién atiende este chat: tomar, transferir o liberar">
-                  <lucide-icon [img]="selected()!.takenOverBy ? UserCheck : Hand" [size]="14" [strokeWidth]="2.4"></lucide-icon>
-                  <span>{{ ownerLabel(selected()!) }}</span>
-                </button>
-              }
-              @if (selected()!.campaign; as camp) {
-                <span class="tag tag-campaign" [title]="(camp.kind === 'ad' ? 'Vino del anuncio ' : camp.kind === 'link' ? 'Vino del link ' : 'Vino de la campaña ') + camp.name">
-                  <lucide-icon [img]="Megaphone" [size]="12" [strokeWidth]="2.4"></lucide-icon> {{ camp.name }}
-                </span>
-              }
-              @if (selected()!.channel === 'whatsapp' && calls.available() && !selected()!.blocked) {
-                <button class="btn btn-sm btn-secondary" (click)="callContact()" title="Llamar por WhatsApp"
-                  [attr.aria-label]="'Llamar a ' + (selected()!.contactName || selected()!.contact)">
-                  <lucide-icon [img]="Phone" [size]="14" [strokeWidth]="2.5"></lucide-icon>
-                  <span>Llamar</span>
-                </button>
-              }
-              <button class="btn btn-sm btn-secondary" (click)="openClassify()" title="Clasificar y enviar a seguimiento">
-                <lucide-icon [img]="Tag" [size]="14" [strokeWidth]="2.5"></lucide-icon>
-                <span>Clasificar</span>
-              </button>
-              @if (selected()!.customerId) {
-                <button class="saved-chip" (click)="openContactModal()" title="Ver y editar el contacto guardado">
-                  <lucide-icon [img]="ContactRound" [size]="13" [strokeWidth]="2.5"></lucide-icon>
-                  Contacto guardado
-                </button>
-              } @else {
-                <button class="btn btn-sm btn-secondary" (click)="openContactModal()">
-                  <lucide-icon [img]="UserPlus" [size]="14" [strokeWidth]="2.5"></lucide-icon>
-                  Guardar contacto
-                </button>
-              }
-              <button class="btn-icon btn-ghost" (click)="toggleStatus()" [title]="selected()!.status === 'closed' ? 'Reabrir chat' : 'Cerrar chat'" aria-label="Cambiar estado">
-                <lucide-icon [img]="selected()!.status === 'closed' ? RefreshCw : Check" [size]="18" [strokeWidth]="2.2"></lucide-icon>
-              </button>
-              <button class="btn-icon btn-ghost" [class.danger]="!selected()!.blocked" (click)="toggleBlock()"
-                [title]="selected()!.blocked ? 'Desbloquear contacto' : 'Bloquear contacto'"
-                [attr.aria-label]="selected()!.blocked ? 'Desbloquear contacto' : 'Bloquear contacto'">
-                <lucide-icon [img]="selected()!.blocked ? ShieldCheck : ShieldBan" [size]="18" [strokeWidth]="2.2"></lucide-icon>
-              </button>
-              @if (canDelete()) {
-                <button class="btn-icon btn-ghost danger" (click)="deleteConversation()" title="Eliminar conversación (va a la papelera)" aria-label="Eliminar conversación">
-                  <lucide-icon [img]="Trash2" [size]="18" [strokeWidth]="2.2"></lucide-icon>
-                </button>
-              }
-            </div>
+              </span>
+            </button>
 
-            <!-- En el móvil no caben cinco controles: van a una hoja de acciones. -->
-            <button class="btn-icon btn-ghost thread-more" (click)="threadMenu.set(true)" aria-label="Acciones del chat">
-              <lucide-icon [img]="MoreVertical" [size]="20" [strokeWidth]="2.2"></lucide-icon>
+            <label class="ai-switch only-desktop" [class.on]="selected()!.autoReply" [title]="selected()!.autoReply ? 'El agente IA responde automáticamente. Apágalo para responder tú.' : 'Respondes tú. Enciéndelo para que responda el agente IA.'">
+              <input type="checkbox" role="switch" [checked]="selected()!.autoReply" (change)="toggleAutoReply($event)" />
+              <span class="ai-track"><span class="ai-knob"></span></span>
+              <span class="ai-label">Agente IA</span>
+            </label>
+            @if (!selected()!.autoReply) {
+              <button type="button" class="owner-chip only-desktop" [class.mine]="isMine(selected()!)" [class.free]="!selected()!.takenOverBy"
+                (click)="openAssign()" title="Tomar, transferir o liberar este chat">
+                <lucide-icon [img]="selected()!.takenOverBy ? UserCheck : Hand" [size]="14" [strokeWidth]="2.4"></lucide-icon>
+                <span>{{ ownerLabel(selected()!) }}</span>
+              </button>
+            }
+            @if (selected()!.channel === 'whatsapp' && calls.available() && !selected()!.blocked) {
+              <button type="button" class="btn-icon btn-ghost" (click)="callContact()" title="Llamar por WhatsApp"
+                [attr.aria-label]="'Llamar a ' + displayName(selected()!)">
+                <lucide-icon [img]="Phone" [size]="19" [strokeWidth]="2.2"></lucide-icon>
+              </button>
+            }
+            <button type="button" class="btn-icon btn-ghost panel-btn" [class.on]="panelOpen()" (click)="setPanel(!panelOpen())"
+              title="Detalles y acciones del chat" aria-label="Detalles y acciones del chat" [attr.aria-expanded]="panelOpen()">
+              <lucide-icon class="only-desktop" [img]="PanelRight" [size]="19" [strokeWidth]="2.2"></lucide-icon>
+              <lucide-icon class="only-mobile" [img]="MoreVertical" [size]="20" [strokeWidth]="2.2"></lucide-icon>
             </button>
           </header>
-
-          @if (threadMenu()) {
-            <div class="overlay sheet-overlay" (click)="threadMenu.set(false)">
-              <div class="bottom-sheet" (click)="$event.stopPropagation()">
-                <div class="sheet-grip" aria-hidden="true"></div>
-                <span class="sheet-title">{{ displayName(selected()!) }}</span>
-
-                <label class="sheet-row" [class.on]="selected()!.autoReply">
-                  <span class="sheet-row-icon">
-                    <lucide-icon [img]="selected()!.autoReply ? Bot : UserRound" [size]="18" [strokeWidth]="2.2"></lucide-icon>
-                  </span>
-                  <span class="sheet-row-text">
-                    {{ selected()!.autoReply ? 'Responde el agente IA' : 'Respondes tú' }}
-                    <small>{{ selected()!.autoReply ? 'Tócalo para tomar el control' : 'Tócalo para devolvérselo al agente' }}</small>
-                  </span>
-                  <input
-                    type="checkbox"
-                    [checked]="selected()!.autoReply"
-                    (change)="toggleAutoReply($event)"
-                    aria-label="Respuesta automática del agente"
-                  />
-                  <span class="ai-track"><span class="ai-knob"></span></span>
-                </label>
-
-                <button class="sheet-row" (click)="threadMenu.set(false); openAssign()">
-                  <span class="sheet-row-icon">
-                    <lucide-icon [img]="Users" [size]="18" [strokeWidth]="2.2"></lucide-icon>
-                  </span>
-                  <span class="sheet-row-text">
-                    Asignación
-                    <small>{{ selected()!.autoReply ? 'Lo atiende el agente IA' : ownerLabel(selected()!) }}</small>
-                  </span>
-                </button>
-
-                <button class="sheet-row" (click)="threadMenu.set(false); openAction('call')">
-                  <span class="sheet-row-icon">
-                    <lucide-icon [img]="CalendarPlus" [size]="18" [strokeWidth]="2.2"></lucide-icon>
-                  </span>
-                  <span class="sheet-row-text">
-                    Agendar llamada
-                    <small>Con Google Meet o Teams si están conectados</small>
-                  </span>
-                </button>
-
-                <button class="sheet-row" (click)="threadMenu.set(false); openAction('pending')">
-                  <span class="sheet-row-icon">
-                    <lucide-icon [img]="ListChecks" [size]="18" [strokeWidth]="2.2"></lucide-icon>
-                  </span>
-                  <span class="sheet-row-text">
-                    Pendientes del chat
-                    <small>Tareas y envíos programados</small>
-                  </span>
-                </button>
-
-                <button class="sheet-row" (click)="threadMenu.set(false); openClassify()">
-                  <span class="sheet-row-icon">
-                    <lucide-icon [img]="Tag" [size]="18" [strokeWidth]="2.2"></lucide-icon>
-                  </span>
-                  <span class="sheet-row-text">
-                    Clasificar
-                    <small>Etiquetas y envío a seguimiento</small>
-                  </span>
-                </button>
-
-                <button class="sheet-row" (click)="threadMenu.set(false); openContactModal()">
-                  <span class="sheet-row-icon">
-                    <lucide-icon [img]="selected()!.customerId ? ContactRound : UserPlus" [size]="18" [strokeWidth]="2.2"></lucide-icon>
-                  </span>
-                  <span class="sheet-row-text">{{ selected()!.customerId ? 'Ver contacto guardado' : 'Guardar contacto' }}</span>
-                </button>
-
-                <button class="sheet-row" (click)="threadMenu.set(false); toggleStatus()">
-                  <span class="sheet-row-icon">
-                    <lucide-icon [img]="selected()!.status === 'closed' ? RefreshCw : Check" [size]="18" [strokeWidth]="2.2"></lucide-icon>
-                  </span>
-                  <span class="sheet-row-text">{{ selected()!.status === 'closed' ? 'Reabrir conversación' : 'Cerrar conversación' }}</span>
-                </button>
-
-                <button class="sheet-row" [class.danger]="!selected()!.blocked" (click)="threadMenu.set(false); toggleBlock()">
-                  <span class="sheet-row-icon">
-                    <lucide-icon [img]="selected()!.blocked ? ShieldCheck : ShieldBan" [size]="18" [strokeWidth]="2.2"></lucide-icon>
-                  </span>
-                  <span class="sheet-row-text">
-                    {{ selected()!.blocked ? 'Desbloquear contacto' : 'Bloquear contacto' }}
-                    <small>{{ selected()!.blocked ? 'Vuelve a recibir sus mensajes' : 'Deja de recibir sus mensajes' }}</small>
-                  </span>
-                </button>
-
-                @if (canDelete()) {
-                  <button class="sheet-row danger" (click)="threadMenu.set(false); deleteConversation()">
-                    <span class="sheet-row-icon">
-                      <lucide-icon [img]="Trash2" [size]="18" [strokeWidth]="2.2"></lucide-icon>
-                    </span>
-                    <span class="sheet-row-text">
-                      Eliminar conversación
-                      <small>Va a la papelera 30 días</small>
-                    </span>
-                  </button>
-                  <button class="sheet-row danger" (click)="threadMenu.set(false); deleteAndBlockCurrent()">
-                    <span class="sheet-row-icon">
-                      <lucide-icon [img]="ShieldBan" [size]="18" [strokeWidth]="2.2"></lucide-icon>
-                    </span>
-                    <span class="sheet-row-text">
-                      Eliminar y bloquear
-                      <small>Para spam: no vuelve a escribirte</small>
-                    </span>
-                  </button>
-                }
-              </div>
-            </div>
-          }
 
           @if (selected()!.channel === 'email' && selected()!.emailSubject) {
             <div class="subject-bar">
@@ -785,13 +558,7 @@ const EMOJIS = [
               </span>
               <button class="btn btn-sm btn-primary banner-btn" [disabled]="assigning()" (click)="take()">Tomar conversación</button>
             </div>
-          } @else if (isMine(selected()!)) {
-            <div class="manual-banner">
-              <lucide-icon [img]="UserCheck" [size]="14" [strokeWidth]="2.4"></lucide-icon>
-              <span>Atiendes tú este chat. El agente IA no responde hasta que se lo devuelvas.</span>
-              <button class="btn btn-sm btn-ghost banner-btn" (click)="openAssign()">Transferir o liberar</button>
-            </div>
-          } @else if (selected()!.takenOverBy) {
+          } @else if (ownedByOther(selected()!)) {
             <div class="owner-banner">
               <lucide-icon [img]="UserRound" [size]="14" [strokeWidth]="2.4"></lucide-icon>
               <span>
@@ -804,7 +571,8 @@ const EMOJIS = [
             </div>
           }
 
-          <div class="messages" #scroller (scroll)="onScroll()">
+          <div class="messages" #scroller (scroll)="onScroll()" role="log" tabindex="0" aria-label="Mensajes"
+            [attr.aria-live]="loadingMessages() || loadingOlder() ? 'off' : 'polite'" [attr.aria-busy]="loadingMessages()">
             @if (loadingOlder()) { <div class="older-hint">Cargando mensajes anteriores…</div> }
             @if (loadingMessages()) {
               <div class="older-hint">Cargando conversación…</div>
@@ -821,8 +589,9 @@ const EMOJIS = [
                 <div class="row" [class.out]="m.direction === 'out'" [class.search-hit]="hitId() === m._id" [id]="'msg-' + m._id">
                   <div class="bubble" [attr.data-author]="m.author" [class.failed]="m.status === 'failed'" [class.email]="isEmail()"
                     (appLongPress)="openMsgMenu(m)">
+                    <span class="sr-only">{{ authorLabel(m) }}:</span>
                     @if (!isEmail()) {
-                      <button class="reply-btn" (click)="replyTo.set(m)" title="Responder" aria-label="Responder a este mensaje">
+                      <button type="button" class="reply-btn" (click)="startReply(m)" title="Responder" aria-label="Responder a este mensaje">
                         <lucide-icon [img]="Reply" [size]="14" [strokeWidth]="2.4"></lucide-icon>
                       </button>
                     }
@@ -853,7 +622,9 @@ const EMOJIS = [
                     } @else {
                     @switch (m.type) {
                       @case ('image') {
-                        <img class="media-img" [src]="m.mediaUrl" alt="Imagen recibida" loading="lazy" (click)="lightbox.set(m.mediaUrl ?? null)" />
+                        <button type="button" class="media-open" (click)="lightbox.set(m.mediaUrl ?? null)" aria-label="Ampliar imagen">
+                          <img class="media-img" [src]="m.mediaUrl" [alt]="m.transcript || 'Imagen'" loading="lazy" />
+                        </button>
                       }
                       @case ('sticker') {
                         <img class="media-sticker" [src]="m.mediaUrl" alt="Sticker" loading="lazy" />
@@ -864,7 +635,7 @@ const EMOJIS = [
                       @case ('voice') {
                         <div class="media-audio voice">
                           <lucide-icon [img]="Mic" [size]="16" [strokeWidth]="2.4"></lucide-icon>
-                          <audio [src]="m.mediaUrl" controls preload="metadata"></audio>
+                          <audio [src]="m.mediaUrl" controls preload="metadata" aria-label="Nota de voz"></audio>
                         </div>
                       }
                       @case ('audio') {
@@ -947,13 +718,14 @@ const EMOJIS = [
                       {{ shortTime(m.at) }}
                       @if (m.direction === 'out') {
                         @switch (m.status) {
-                          @case ('queued')  { <lucide-icon [img]="WifiOff" [size]="12" [strokeWidth]="2.4" aria-label="Sin conexión"></lucide-icon> }
+                          @case ('queued')  { <lucide-icon [img]="WifiOff" [size]="12" [strokeWidth]="2.4"></lucide-icon> }
                           @case ('pending') { <lucide-icon [img]="Clock" [size]="12" [strokeWidth]="2.4"></lucide-icon> }
                           @case ('sent')    { <lucide-icon [img]="Check" [size]="13" [strokeWidth]="2.6"></lucide-icon> }
                           @case ('delivered') { <lucide-icon [img]="CheckCheck" [size]="13" [strokeWidth]="2.6"></lucide-icon> }
                           @case ('read')    { <lucide-icon class="read" [img]="ReadIcon" [size]="13" [strokeWidth]="2.6"></lucide-icon> }
                           @case ('failed')  { <lucide-icon class="err" [img]="AlertCircle" [size]="13" [strokeWidth]="2.4"></lucide-icon> }
                         }
+                        <span class="sr-only">{{ statusLabel(m.status) }}</span>
                       }
                     </span>
                     @if (m.status === 'queued') {
@@ -979,6 +751,10 @@ const EMOJIS = [
               }
             }
           </div>
+
+          <!-- Fuera del compositor: la agenda sirve también con el chat bloqueado o sin ventana de 24 h. -->
+          <app-inbox-actions #qa [conv]="selected()!" [draft]="draft()" [subject]="subject()"
+            [attachment]="attachment()" [canWrite]="canWrite()" (scheduledDraft)="onScheduledDraft()" />
 
           <!-- ══ Composer ══ -->
           @if (selected()!.blocked) {
@@ -1007,8 +783,6 @@ const EMOJIS = [
           </footer>
           } @else {
           <footer class="composer">
-            <app-inbox-actions #qa [conv]="selected()!" [draft]="draft()" [subject]="subject()"
-              [attachment]="attachment()" (scheduledDraft)="onScheduledDraft()" />
             @if (attachment(); as att) {
               <div class="attach-preview">
                 @if (att.type === 'image') {
@@ -1039,7 +813,7 @@ const EMOJIS = [
             }
 
             @if (emojiOpen()) {
-              <div class="emoji-pop">
+              <div class="emoji-pop" role="group" aria-label="Emojis" appDialogFocus="false" (dialogEscape)="emojiOpen.set(false); focusComposer()">
                 @for (e of emojis; track e) {
                   <button type="button" class="emoji" (click)="addEmoji(e)">{{ e }}</button>
                 }
@@ -1076,26 +850,38 @@ const EMOJIS = [
             }
             <div class="composer-row">
               <div class="attach-wrap">
-                <button class="btn-icon btn-ghost" (click)="attachOpen.set(!attachOpen())" title="Adjuntar" aria-label="Adjuntar archivo">
-                  <lucide-icon [img]="Paperclip" [size]="20" [strokeWidth]="2.2"></lucide-icon>
+                <button type="button" class="btn-icon btn-ghost" (click)="attachOpen.set(!attachOpen())" title="Adjuntar y más" aria-label="Adjuntar y más"
+                  aria-haspopup="menu" [attr.aria-expanded]="attachOpen()">
+                  <lucide-icon [img]="Plus" [size]="22" [strokeWidth]="2.2"></lucide-icon>
                 </button>
                 @if (attachOpen()) {
-                  <div class="attach-menu">
-                    <button (click)="pick('media')">
-                      <lucide-icon [img]="ImageIcon" [size]="16" [strokeWidth]="2.2"></lucide-icon> Foto o video
+                  <div class="lm-backdrop" (click)="attachOpen.set(false)"></div>
+                  <div class="attach-menu" role="menu" aria-label="Adjuntar y más" appDialogFocus (dialogEscape)="attachOpen.set(false)" (keydown)="onMenuKeys($event)">
+                    <button type="button" role="menuitem" (click)="pick('media')">
+                      <lucide-icon [img]="ImageIcon" [size]="17" [strokeWidth]="2.2"></lucide-icon> Foto o video
                     </button>
-                    <button (click)="pick('doc')">
-                      <lucide-icon [img]="FileText" [size]="16" [strokeWidth]="2.2"></lucide-icon> Documento
+                    <button type="button" role="menuitem" (click)="pick('doc')">
+                      <lucide-icon [img]="FileText" [size]="17" [strokeWidth]="2.2"></lucide-icon> Documento
                     </button>
-                    <button (click)="pick('audio')">
-                      <lucide-icon [img]="Video" [size]="16" [strokeWidth]="2.2"></lucide-icon> Audio
+                    <button type="button" role="menuitem" (click)="pick('audio')">
+                      <lucide-icon [img]="AudioLines" [size]="17" [strokeWidth]="2.2"></lucide-icon> Audio
+                    </button>
+                    <hr />
+                    <button type="button" role="menuitem" (click)="attachOpen.set(false); openAction('schedule')">
+                      <lucide-icon [img]="CalendarClock" [size]="17" [strokeWidth]="2.2"></lucide-icon> {{ isEmail() ? 'Programar correo' : 'Programar mensaje' }}
+                    </button>
+                    <button type="button" role="menuitem" (click)="attachOpen.set(false); openAction('call')">
+                      <lucide-icon [img]="CalendarPlus" [size]="17" [strokeWidth]="2.2"></lucide-icon> Agendar llamada
+                    </button>
+                    <button type="button" role="menuitem" (click)="attachOpen.set(false); openAction('task')">
+                      <lucide-icon [img]="ListTodo" [size]="17" [strokeWidth]="2.2"></lucide-icon> Nueva tarea
                     </button>
                   </div>
                 }
               </div>
 
               @if (!isEmail()) {
-                <button class="btn-icon btn-ghost emoji-btn" (click)="emojiOpen.set(!emojiOpen())" title="Emojis" aria-label="Emojis">
+                <button class="btn-icon btn-ghost emoji-btn" (click)="emojiOpen.set(!emojiOpen())" (keydown.escape)="emojiOpen.set(false)" title="Emojis" aria-label="Emojis" [attr.aria-expanded]="emojiOpen()">
                   <lucide-icon [img]="Smile" [size]="20" [strokeWidth]="2.2"></lucide-icon>
                 </button>
               }
@@ -1140,6 +926,19 @@ const EMOJIS = [
           }
         }
       </section>
+
+      <!-- ══ Detalles y acciones ══ -->
+      @if (selected(); as c) {
+        @if (panelOpen()) {
+          @if (!docked()) { <div class="panel-backdrop" (click)="setPanel(false)"></div> }
+          <app-conversation-panel class="panel-col" [class.floating]="!docked()"
+            [conv]="c" [name]="displayName(c)" [handle]="contactHandle(c)" [account]="accountName(c)" [owner]="ownerLabel(c)"
+            [pending]="pendingCount()" [canDelete]="canDelete()" [canWrite]="canWrite()" [modal]="!docked()"
+            (closed)="setPanel(false)" (toggleAi)="toggleAutoReply($event)" (assign)="openAssign()" (contact)="openContactModal()"
+            (sale)="openSale($event)" (action)="openAction($event)" (status)="toggleStatus()" (block)="toggleBlock()"
+            (remove)="deleteConversation()" (removeAndBlock)="deleteAndBlockCurrent()" (changed)="upsertConv($event)" />
+        }
+      }
     </div>
 
     <!-- ══ Plantilla de WhatsApp (HU27) ══ -->
@@ -1154,117 +953,12 @@ const EMOJIS = [
         (closed)="composeOpen.set(false)" (sent)="onComposed($event)" />
     }
 
-    <!-- ══ Clasificar: etiquetas y envío al embudo ══ -->
-    @if (classifyOpen()) {
-      <div class="overlay sheet-overlay" (click)="closeClassify()" role="dialog" aria-modal="true">
-        <div class="bottom-sheet classify-sheet" (click)="$event.stopPropagation()">
-          <div class="sheet-grip" aria-hidden="true"></div>
-          <span class="sheet-title">Clasificar a {{ displayName(selected()!) }}</span>
-
-          <div class="cls-body">
-            <span class="cls-label">Etiquetas</span>
-            <div class="cls-tags">
-              @for (t of tagOptions(); track t) {
-                <button
-                  class="cls-tag"
-                  [class.on]="draftTags().includes(t)"
-                  (click)="toggleTag(t)"
-                >
-                  @if (draftTags().includes(t)) {
-                    <lucide-icon [img]="Check" [size]="13" [strokeWidth]="3"></lucide-icon>
-                  }
-                  {{ t }}
-                </button>
-              }
-              @if (tagOptions().length === 0) {
-                <span class="cls-empty">Escribe la primera etiqueta abajo.</span>
-              }
-            </div>
-            <div class="cls-new">
-              <input
-                class="input"
-                [(ngModel)]="newTag"
-                placeholder="Nueva etiqueta"
-                maxlength="40"
-                (keydown.enter)="addTag()"
-                aria-label="Nueva etiqueta"
-              />
-              <button class="btn btn-sm btn-secondary" [disabled]="!newTag.trim()" (click)="addTag()">
-                Añadir
-              </button>
-            </div>
-
-            <span class="cls-label">Seguimiento</span>
-            @if (openLead(); as lead) {
-              <div class="cls-lead">
-                <div class="cls-lead-info">
-                  <strong>{{ lead.title }}</strong>
-                  <span class="cls-lead-stage">{{ stageLabel(lead.stage) }}</span>
-                </div>
-                <button class="btn btn-sm btn-ghost" (click)="goToLeads()">
-                  <lucide-icon [img]="Target" [size]="14" [strokeWidth]="2.5"></lucide-icon>
-                  Ver
-                </button>
-              </div>
-            } @else {
-              <p class="cls-hint">Crea la oportunidad enlazada a este chat para no perderle el rastro.</p>
-              <div class="cls-stage">
-                <select class="select" [(ngModel)]="pipelineStage" aria-label="Etapa del embudo">
-                  @for (st of stages(); track st) {
-                    <option [value]="st">{{ stageLabel(st) }}</option>
-                  }
-                </select>
-                <button class="btn btn-primary" [disabled]="savingClassify()" (click)="sendToPipeline()">
-                  <lucide-icon [img]="Target" [size]="15" [strokeWidth]="2.5"></lucide-icon>
-                  Enviar a seguimiento
-                </button>
-              </div>
-            }
-            <button class="btn btn-secondary cls-sale" [disabled]="savingClassify()" (click)="openSale()">
-              <lucide-icon [img]="CircleDollarSign" [size]="15" [strokeWidth]="2.5"></lucide-icon>
-              Marcar como venta
-            </button>
-
-            <span class="cls-label">Comunicaciones</span>
-            <label class="cls-block" [class.on]="blockedContact()">
-              <span class="cls-block-icon">
-                <lucide-icon [img]="BanIcon" [size]="18" [strokeWidth]="2.2"></lucide-icon>
-              </span>
-              <span class="cls-block-text">
-                No contactar
-                <small>
-                  {{ blockedContact()
-                    ? 'Fuera de campañas y sin respuestas automáticas.'
-                    : 'Márcalo si pidió dejar de recibir mensajes.' }}
-                </small>
-              </span>
-              <input
-                type="checkbox"
-                [checked]="blockedContact()"
-                [disabled]="savingBlock()"
-                (change)="toggleDoNotContact($event)"
-                aria-label="No contactar"
-              />
-              <span class="ai-track"><span class="ai-knob"></span></span>
-            </label>
-          </div>
-
-          <div class="cls-actions">
-            <button class="btn btn-secondary" (click)="closeClassify()">Cancelar</button>
-            <button class="btn btn-primary" [disabled]="savingClassify()" (click)="saveTags()">
-              {{ savingClassify() ? 'Guardando…' : 'Guardar etiquetas' }}
-            </button>
-          </div>
-        </div>
-      </div>
-    }
-
     <!-- ══ Vista previa de imagen pegada / arrastrada (como WhatsApp) ══ -->
     @if (mediaPreview(); as pv) {
-      <div class="overlay" (click)="closeMediaPreview()" role="dialog" aria-modal="true">
+      <div class="overlay" (click)="closeMediaPreview()" role="dialog" aria-modal="true" aria-labelledby="pv-title" appDialogFocus (dialogEscape)="closeMediaPreview()">
         <div class="card preview-modal" (click)="$event.stopPropagation()">
           <div class="pv-head">
-            <h2>Enviar imagen</h2>
+            <h2 id="pv-title">Enviar imagen</h2>
             <button class="btn-icon btn-ghost" (click)="closeMediaPreview()" aria-label="Cancelar">
               <lucide-icon [img]="X" [size]="18" [strokeWidth]="2.4"></lucide-icon>
             </button>
@@ -1274,9 +968,9 @@ const EMOJIS = [
             @if (uploading()) { <span class="pv-uploading">Subiendo…</span> }
           </div>
           <div class="pv-foot">
-            <input #captionInput class="input" placeholder="Añade un comentario…" maxlength="1024"
+            <input #captionInput class="input" autofocus placeholder="Añade un comentario…" maxlength="1024"
               [ngModel]="draft()" (ngModelChange)="draft.set($event)"
-              (keydown.enter)="$event.preventDefault(); send()" (keydown.escape)="closeMediaPreview()"
+              (keydown.enter)="$event.preventDefault(); send()"
               aria-label="Comentario de la imagen" />
             <button class="btn-icon send" (click)="send()" [disabled]="uploading() || !attachment()" aria-label="Enviar imagen">
               <lucide-icon [img]="Send" [size]="19" [strokeWidth]="2.4"></lucide-icon>
@@ -1287,7 +981,10 @@ const EMOJIS = [
     }
 
     @if (lightbox(); as url) {
-      <div class="overlay" (click)="lightbox.set(null)">
+      <div class="overlay lightbox" (click)="lightbox.set(null)" role="dialog" aria-modal="true" aria-label="Imagen ampliada" appDialogFocus (dialogEscape)="lightbox.set(null)">
+        <button type="button" class="btn-icon btn-secondary lightbox-close" (click)="lightbox.set(null)" aria-label="Cerrar imagen">
+          <lucide-icon [img]="X" [size]="20" [strokeWidth]="2.4"></lucide-icon>
+        </button>
         <img class="lightbox-img" [src]="url" alt="Imagen ampliada" (click)="$event.stopPropagation()" />
       </div>
     }
@@ -1296,7 +993,7 @@ const EMOJIS = [
     @if (saleOpen() && selected(); as c) {
       <app-sale-dialog
         [name]="displayName(c)"
-        [initialCurrency]="openLead()?.currency"
+        [initialCurrency]="saleCurrency()"
         [busy]="savingSale()"
         (confirmed)="confirmSale($event)"
         (cancelled)="closeSale()" />
@@ -1304,8 +1001,8 @@ const EMOJIS = [
 
     <!-- ══ Asignación del chat ══ -->
     @if (assignOpen() && selected(); as c) {
-      <div class="overlay" (click)="assignOpen.set(false)" (keydown.escape)="assignOpen.set(false)" role="dialog" aria-modal="true" aria-labelledby="assign-title">
-        <div class="contact-modal card" (click)="$event.stopPropagation()">
+      <div class="overlay" (click)="assignOpen.set(false)" appDialogFocus (dialogEscape)="assignOpen.set(false)" role="dialog" aria-modal="true" aria-labelledby="assign-title">
+        <div class="contact-modal" (click)="$event.stopPropagation()">
           <div class="cm-head">
             <div>
               <h2 id="assign-title">Asignación</h2>
@@ -1364,11 +1061,11 @@ const EMOJIS = [
 
     <!-- ══ Guardar contacto en el CRM ══ -->
     @if (contactModal()) {
-      <div class="overlay" (click)="closeContactModal()" role="dialog" aria-modal="true">
-        <div class="contact-modal card" (click)="$event.stopPropagation()">
+      <div class="overlay" (click)="closeContactModal()" role="dialog" aria-modal="true" aria-labelledby="cm-title" appDialogFocus (dialogEscape)="closeContactModal()">
+        <div class="contact-modal" (click)="$event.stopPropagation()">
           <div class="cm-head">
             <div>
-              <h2>{{ selected()?.customerId ? 'Contacto guardado' : 'Guardar contacto' }}</h2>
+              <h2 id="cm-title">{{ selected()?.customerId ? 'Contacto guardado' : 'Guardar contacto' }}</h2>
               <p class="cm-sub">Se guarda en Clientes y queda vinculado a esta conversación.</p>
             </div>
             <button class="btn-icon btn-ghost" (click)="closeContactModal()" aria-label="Cerrar">
@@ -1378,26 +1075,26 @@ const EMOJIS = [
 
           <div class="cm-body">
             <div class="cm-field">
-              <label class="cm-label">Nombre *</label>
-              <input class="input" [(ngModel)]="contactForm.name" placeholder="Nombre del cliente" />
+              <label class="cm-label" for="cm-name">Nombre *</label>
+              <input id="cm-name" class="input" autofocus required [(ngModel)]="contactForm.name" placeholder="Nombre del cliente" />
             </div>
             <div class="cm-row">
               <div class="cm-field">
-                <label class="cm-label">Teléfono</label>
-                <input class="input" [(ngModel)]="contactForm.phone" placeholder="51999888777" />
+                <label class="cm-label" for="cm-phone">Teléfono</label>
+                <input id="cm-phone" class="input" type="tel" [(ngModel)]="contactForm.phone" placeholder="51999888777" />
               </div>
               <div class="cm-field">
-                <label class="cm-label">Email</label>
-                <input class="input" [(ngModel)]="contactForm.email" placeholder="cliente@correo.com" />
+                <label class="cm-label" for="cm-email">Email</label>
+                <input id="cm-email" class="input" type="email" [(ngModel)]="contactForm.email" placeholder="cliente@correo.com" />
               </div>
             </div>
             <div class="cm-field">
-              <label class="cm-label">Etiquetas</label>
-              <input class="input" [(ngModel)]="contactForm.tags" placeholder="VIP, corporativo (separadas por comas)" />
+              <label class="cm-label" for="cm-tags">Etiquetas</label>
+              <input id="cm-tags" class="input" [(ngModel)]="contactForm.tags" placeholder="VIP, corporativo (separadas por comas)" />
             </div>
             <div class="cm-field">
-              <label class="cm-label">Notas</label>
-              <textarea class="textarea" [(ngModel)]="contactForm.notes" rows="2" placeholder="Lo que convenga recordar de este cliente…"></textarea>
+              <label class="cm-label" for="cm-notes">Notas</label>
+              <textarea id="cm-notes" class="textarea" [(ngModel)]="contactForm.notes" rows="2" placeholder="Lo que convenga recordar de este cliente…"></textarea>
             </div>
 
             @if (!selected()?.customerId) {
@@ -1410,8 +1107,8 @@ const EMOJIS = [
               </label>
               @if (contactForm.createLead) {
                 <div class="cm-field">
-                  <label class="cm-label">Título de la oportunidad</label>
-                  <input class="input" [(ngModel)]="contactForm.leadTitle" placeholder="Seguimiento del cliente" />
+                  <label class="cm-label" for="cm-leadTitle">Título de la oportunidad</label>
+                  <input id="cm-leadTitle" class="input" [(ngModel)]="contactForm.leadTitle" placeholder="Seguimiento del cliente" />
                 </div>
               }
             }
@@ -1452,11 +1149,11 @@ const EMOJIS = [
     }
     @if (msgMenu(); as mm) {
       <div class="msg-menu-overlay" (click)="msgMenu.set(null)">
-        <div class="msg-menu" role="dialog" aria-modal="true" aria-label="Acciones del mensaje" (click)="$event.stopPropagation()">
+        <div class="msg-menu" role="dialog" aria-modal="true" aria-label="Acciones del mensaje" appDialogFocus (dialogEscape)="msgMenu.set(null)" (click)="$event.stopPropagation()">
           <span class="msg-menu-grip" aria-hidden="true"></span>
           @if (mm.text) { <p class="msg-menu-preview">{{ mm.text }}</p> }
           @if (!isEmail()) {
-            <button type="button" class="btn btn-secondary" (click)="replyTo.set(mm); msgMenu.set(null)">
+            <button type="button" class="btn btn-secondary" (click)="msgMenu.set(null); startReply(mm)">
               <lucide-icon [img]="Reply" [size]="18"></lucide-icon> Responder
             </button>
           }
@@ -1474,9 +1171,12 @@ const EMOJIS = [
     :host { display: block; height: 100%; }
 
     .inbox {
+      position: relative;
       display: grid;
-      grid-template-columns: 360px 1fr;
+      grid-template-columns: clamp(320px, 30%, 360px) minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
       height: 100%;
+      overflow: hidden;
       background: var(--color-white);
     }
 
@@ -1488,6 +1188,17 @@ const EMOJIS = [
      * salía con scroll horizontal, cortada por la derecha.
      */
     .chat-list, .thread { min-width: 0; }
+    .inbox.docked { grid-template-columns: clamp(320px, 28%, 360px) minmax(0, 1fr) 312px; }
+
+    /* ── Detalles: tercera columna, o encima del hilo si no cabe ── */
+    .panel-col { border-left: 1px solid var(--color-border); min-width: 0; min-height: 0; }
+    .panel-col.floating {
+      position: absolute; top: 0; right: 0; bottom: 0; z-index: 60; width: min(340px, 100%);
+      box-shadow: var(--shadow-lg); animation: panelIn var(--transition-smooth);
+    }
+    .panel-backdrop { position: absolute; inset: 0; z-index: 59; background: rgba(15, 23, 42, 0.25); }
+    @keyframes panelIn { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+    .only-mobile { display: none; }
 
     /* ── Lista ── */
     .chat-list {
@@ -1499,11 +1210,11 @@ const EMOJIS = [
     }
 
     .list-head {
-      padding: 20px 20px 12px;
+      padding: 14px 16px 10px;
       border-bottom: 1px solid var(--color-border);
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
       flex-shrink: 0;
     }
 
@@ -1527,17 +1238,12 @@ const EMOJIS = [
       color: var(--color-text-main);
     }
 
-    .search-wrap { position: relative; }
+    .search-wrap { position: relative; flex: 1; min-width: 0; }
     .search-icon {
       position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
       color: var(--color-text-muted); pointer-events: none;
     }
     .search-input { padding-left: 40px; width: 100%; }
-
-    /* Un <select> reclama el ancho de su opción más larga ("Restaurante Bar
-       Maya Miraflores · +51 999 111 222 (12 sin leer)"). Se le pone tope. */
-    .account-select { width: 100%; min-width: 0; max-width: 100%; }
-
 
     .channel-tabs { display: flex; gap: 4px; padding: 3px; border-radius: var(--radius-pill);
       background: var(--color-bg-app); border: 1px solid var(--color-border); min-width: 0;
@@ -1549,9 +1255,9 @@ const EMOJIS = [
       color: var(--color-text-muted); transition: all .18s; white-space: nowrap; }
     .channel-tab:hover { color: var(--color-text-main); }
     @media (max-width: 768px), (pointer: coarse) {
-      .channel-tabs { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-      .channel-tabs::-webkit-scrollbar { display: none; }
-      .channel-tab { flex: 0 0 auto; min-height: 40px; max-width: 160px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+      /* Con cuatro o más canales pasan a otra fila en vez de quedar cortados. */
+      .channel-tabs { flex-wrap: wrap; overflow: visible; border-radius: var(--radius-lg); }
+      .channel-tab { flex: 1 0 auto; min-height: 40px; max-width: 160px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
     }
     .channel-tab.active { background: var(--color-white); color: var(--color-brand);
       box-shadow: var(--shadow-sm); }
@@ -1570,13 +1276,14 @@ const EMOJIS = [
 
     .chat-item {
       display: flex; gap: 12px; width: 100%;
-      padding: 14px 20px;
-      border: none; border-bottom: 1px solid var(--color-bg-light);
+      padding: 12px 16px; font-family: inherit;
+      border: none; border-bottom: 1px solid var(--color-bg-light); box-sizing: border-box;
       background: transparent; cursor: pointer; text-align: left;
       transition: background var(--transition-fast);
     }
     .chat-item:hover { background: var(--color-bg-light); }
-    .chat-item.active { background: var(--color-brand-light); }
+    .chat-item.active { background: var(--color-brand-light); box-shadow: inset 3px 0 0 var(--color-brand); }
+    .chat-item:focus-visible { outline-offset: -2px; }
 
     .avatar {
       position: relative;
@@ -1584,11 +1291,11 @@ const EMOJIS = [
       border-radius: 50%;
       display: flex; align-items: center; justify-content: center;
       font-weight: 700; font-size: 15px;
-      background: linear-gradient(135deg, #6366F1, #8B5CF6);
+      background: linear-gradient(135deg, #4F46E5, #7C3AED);
       color: var(--color-white);
     }
-    .avatar[data-channel="instagram"] { background: linear-gradient(135deg, #F58529, #DD2A7B); }
-    .avatar[data-channel="messenger"] { background: linear-gradient(135deg, #0866FF, #A033FF); }
+    .avatar[data-channel="instagram"] { background: linear-gradient(135deg, #C2410C, #BE185D); }
+    .avatar[data-channel="messenger"] { background: linear-gradient(135deg, #0757DB, #8B22E8); }
     .avatar[data-channel="web"] { background: var(--color-brand); }
     /* La foto tapa el degradado; si no carga, queda el degradado y las
        iniciales detrás, así que nunca se ve un hueco. */
@@ -1612,25 +1319,26 @@ const EMOJIS = [
       font-weight: 600; font-size: 15.5px; color: var(--color-text-main);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    .chat-time { font-size: 11px; color: var(--color-text-muted); flex-shrink: 0; }
+    .chat-time { font-size: 12px; color: var(--color-text-subtle); flex-shrink: 0; }
 
     .chat-subject {
       display: block; font-size: 13px; color: var(--color-text-main);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px;
     }
     .chat-subject.unread-subject { font-weight: 700; }
-    .avatar[data-channel="email"] { background: linear-gradient(135deg, #0EA5E9, #6366F1); }
+    .avatar[data-channel="email"] { background: linear-gradient(135deg, #0369A1, #4F46E5); }
 
     .chat-account {
-      display: block; font-size: 12px; font-weight: 600; color: var(--color-text-muted);
+      display: block; font-size: 12px; font-weight: 500; color: var(--color-text-subtle);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px;
     }
 
     .chat-item-bottom { display: flex; align-items: center; gap: 8px; }
     .chat-preview {
-      flex: 1; min-width: 0; font-size: 13.5px; color: var(--color-text-muted);
+      flex: 1; min-width: 0; font-size: 13.5px; color: var(--color-text-subtle);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
+    .draft-mark { color: var(--color-error-text); font-weight: 600; }
     .chat-match { display: flex; align-items: center; gap: 4px; }
     .chat-match lucide-icon { flex-shrink: 0; color: var(--color-text-muted); }
     .chat-match mark, .search-hit mark { background: color-mix(in srgb, var(--color-warning) 30%, transparent); color: inherit; border-radius: 4px; padding: 0 2px; }
@@ -1645,27 +1353,30 @@ const EMOJIS = [
       display: flex; align-items: center; justify-content: center;
     }
 
-    .chat-item-tags { display: flex; gap: 5px; margin-top: 2px; }
+    .chat-item-tags { display: flex; gap: 5px; margin-top: 2px; min-width: 0; }
     .tag {
       display: inline-flex; align-items: center; gap: 3px;
-      font-size: 10.5px; font-weight: 600;
+      font-size: 11.5px; font-weight: 600; white-space: nowrap; flex-shrink: 0;
       padding: 2px 8px; border-radius: var(--radius-pill);
     }
-    .tag-ai { background: rgba(139, 92, 246, 0.12); color: var(--color-ai); }
-    .tag-manual { background: rgba(16, 185, 129, 0.12); color: var(--color-success); }
-    .tag-handoff { background: rgba(245, 158, 11, 0.14); color: #B45309; }
-    .tag-owner { background: rgba(59, 130, 246, 0.12); color: #1D4ED8; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .tag-queue { background: rgba(239, 68, 68, 0.12); color: var(--color-error); }
-    .tag-campaign { background: var(--color-brand-light); color: var(--color-brand); max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tag lucide-icon { flex-shrink: 0; }
+    /* Lo que sobra se corta con puntos suspensivos, nunca a mitad de letra. */
+    .tag-shrink, .tag-owner { flex-shrink: 1; min-width: 0; }
+    .tag-shrink > span, .tag-owner > span { overflow: hidden; text-overflow: ellipsis; }
+    .tag-ai { background: rgba(139, 92, 246, 0.12); color: var(--color-ai-text); }
+    .tag-manual { background: rgba(16, 185, 129, 0.12); color: var(--color-success-text); }
+    .tag-handoff { background: rgba(245, 158, 11, 0.14); color: var(--color-warning-text); }
+    .tag-owner { background: rgba(59, 130, 246, 0.12); color: var(--color-info-text); }
+    .tag-queue { background: rgba(239, 68, 68, 0.12); color: var(--color-error-text); }
     .owner-chip {
       display: inline-flex; align-items: center; gap: 6px; max-width: 200px;
       padding: 6px 12px; border-radius: var(--radius-pill); border: 1px solid var(--color-border);
-      background: var(--color-bg-light); color: var(--color-text); font-size: 12.5px; font-weight: 600;
+      background: var(--color-bg-light); color: var(--color-text-main); font-size: 12.5px; font-weight: 600; min-width: 0; min-height: 36px;
       cursor: pointer; transition: background .15s ease;
     }
     .owner-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .owner-chip.mine { background: rgba(16,185,129,.12); border-color: rgba(16,185,129,.3); color: #047857; }
-    .owner-chip.free { background: rgba(239,68,68,.08); border-color: rgba(239,68,68,.3); color: var(--color-error); }
+    .owner-chip.mine { background: rgba(16,185,129,.12); border-color: rgba(16,185,129,.3); color: var(--color-success-text); }
+    .owner-chip.free { background: rgba(239,68,68,.08); border-color: rgba(239,68,68,.3); color: var(--color-error-text); }
     .owner-chip:hover { filter: brightness(.97); }
     .owner-banner {
       display: flex; align-items: center; gap: 8px;
@@ -1676,16 +1387,16 @@ const EMOJIS = [
       border-bottom: 1px solid rgba(59, 130, 246, 0.18);
       flex-shrink: 0;
     }
-    .owner-banner span, .manual-banner span, .handoff-banner span { flex: 1; min-width: 0; }
+    .owner-banner span, .handoff-banner span { flex: 1; min-width: 0; }
     .banner-btn { flex-shrink: 0; }
     .composer-readonly lucide-icon { color: #1D4ED8; }
     .composer-window { flex-wrap: wrap; }
     .composer-window lucide-icon { color: #B45309; }
     .window-hint {
       display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
-      font-size: 11.5px; color: var(--color-text-muted); padding: 0 4px 6px;
+      font-size: 12px; color: var(--color-text-subtle); padding: 0 4px;
     }
-    .window-hint.window-soon { color: #B45309; font-weight: 600; }
+    .window-hint.window-soon { color: var(--color-warning-text); font-weight: 600; }
     .window-tpl {
       border: 0; background: transparent; padding: 0; margin-left: auto;
       font: inherit; font-weight: 600; color: var(--color-brand); text-decoration: underline; cursor: pointer;
@@ -1706,11 +1417,11 @@ const EMOJIS = [
       background: var(--color-brand-light); color: var(--color-brand);
     }
     .team-name { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; }
-    .team-now { font-size: 11px; font-weight: 600; color: var(--color-success); }
+    .team-now { font-size: 12px; font-weight: 600; color: var(--color-success-text); }
     .assign-actions { flex-wrap: wrap; }
-    .tag-crm { background: var(--color-brand-light); color: var(--color-brand); }
-    .tag-blocked { background: #FEF2F2; color: var(--color-error); }
-    .tag-closed { background: var(--color-bg-light); color: var(--color-text-muted); }
+    .tag-crm { background: var(--color-bg-app); box-shadow: inset 0 0 0 1px var(--color-border); color: var(--color-text-subtle); }
+    .tag-blocked { background: #FEF2F2; color: var(--color-error-text); }
+    .tag-closed { background: var(--color-bg-light); color: var(--color-text-subtle); }
 
     /* ── Hilo ── */
     .thread {
@@ -1730,75 +1441,45 @@ const EMOJIS = [
     .thread-empty p { margin: 0; font-size: 13.5px; max-width: 420px; line-height: 1.6; }
 
     .thread-head {
-      display: flex; align-items: center; gap: 12px; min-width: 0;
-      padding: 14px 24px;
+      display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 68px; box-sizing: border-box;
+      padding: 8px 16px;
       background: var(--color-white);
       border-bottom: 1px solid var(--color-border);
       flex-shrink: 0;
     }
-    .back-btn, .thread-more { display: none; }
+    .btn-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: pointer; }
+    .back-btn { display: none; }
+    /* Con el panel al lado, o en una cabecera estrecha, el nombre va primero:
+       quién atiende se lee debajo y se cambia en el panel. */
+    .thread-head { container: head / inline-size; }
+    .docked .thread-head .ai-switch, .docked .thread-head .owner-chip, .docked .thread-sub .only-desktop { display: none; }
+    .docked .thread-sub .only-mobile { display: inline; }
+    @container head (max-width: 620px) {
+      .owner-chip, .thread-sub .only-desktop { display: none; }
+      .thread-sub .only-mobile { display: inline; }
+    }
+    .panel-btn.on { background: var(--color-brand-light); color: var(--color-brand-text); }
+    .who-btn {
+      flex: 1 1 140px; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 4px 10px 4px 4px;
+      border: none; border-radius: var(--radius-pill); background: none; font: inherit; text-align: left; cursor: pointer;
+    }
+    .who-btn:hover { background: var(--color-bg-light); }
     .thread-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
     .thread-name {
       font-weight: 600; font-size: 15px; color: var(--color-text-main);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .thread-sub {
-      font-size: 12px; color: var(--color-text-muted);
+      font-size: 12.5px; color: var(--color-text-subtle);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-
-    /* ── Hoja de acciones del chat (móvil) ──
-       Las piezas comunes (.sheet-grip, .sheet-row*, la animación) viven en
-       styles.scss: las comparten también el menú "Más" y las notificaciones. */
-    /* ── Hoja de clasificación ── */
-    .classify-sheet { gap: 0; max-height: 88dvh; }
-    .cls-body { overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 12px 8px; }
-    .cls-label {
-      font-size: 11.5px; font-weight: 700; text-transform: uppercase;
-      letter-spacing: 0.06em; color: var(--color-text-muted); margin-top: 6px;
-    }
-    .cls-tags { display: flex; flex-wrap: wrap; gap: 7px; }
-    .cls-tag {
-      display: inline-flex; align-items: center; gap: 5px;
-      padding: 8px 14px; min-height: 38px;
-      border: 1px solid var(--color-border); background: var(--color-white);
-      border-radius: var(--radius-pill);
-      font-family: var(--font-base); font-size: 13.5px; font-weight: 600;
-      color: var(--color-text-muted); cursor: pointer;
-      transition: all var(--transition-fast);
-    }
-    .cls-tag.on {
-      background: var(--color-brand-light); border-color: transparent;
-      color: var(--color-brand);
-    }
-    .cls-empty { font-size: 13px; color: var(--color-text-muted); }
-    .cls-block {
-      display: flex; align-items: center; gap: 14px;
-      padding: 12px 14px; border-radius: var(--radius-md);
-      background: var(--color-bg-light); cursor: pointer; position: relative;
-    }
-    .cls-block.on { background: #FEF2F2; }
-    .cls-block-icon {
-      display: flex; align-items: center; justify-content: center;
-      width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%;
-      background: var(--color-white); color: var(--color-text-muted);
-    }
-    .cls-block.on .cls-block-icon { color: var(--color-error); }
-    .cls-block-text {
-      flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;
-      font-size: 14px; font-weight: 600;
-    }
-    .cls-block-text small { font-size: 11.5px; font-weight: 500; color: var(--color-text-muted); }
-    .cls-block input[type='checkbox'] { position: absolute; opacity: 0; width: 0; height: 0; }
-    .cls-block.on .ai-track { background: var(--color-error); }
-    .cls-block.on .ai-knob { transform: translateX(14px); }
 
     .blocked-banner {
       display: flex; align-items: flex-start; gap: 9px;
       margin: 0 20px 10px; padding: 10px 14px;
       background: #FEF2F2; border: 1px solid #FCA5A5;
       border-radius: var(--radius-md);
-      font-size: 12.5px; line-height: 1.5; color: var(--color-error);
+      font-size: 12.5px; line-height: 1.5; color: var(--color-error-text);
     }
     .blocked-banner lucide-icon { flex-shrink: 0; margin-top: 1px; }
     .composer-blocked {
@@ -1807,38 +1488,7 @@ const EMOJIS = [
     }
     .composer-blocked span { flex: 1; min-width: 0; }
     .composer-blocked lucide-icon { flex-shrink: 0; color: var(--color-error); }
-    .cls-new { display: flex; gap: 8px; align-items: center; }
-    .cls-new .input { flex: 1; min-width: 0; }
-    .cls-new .btn { flex-shrink: 0; }
-    .cls-hint { margin: 0; font-size: 13px; color: var(--color-text-muted); line-height: 1.5; }
-    .cls-stage { display: flex; gap: 8px; align-items: center; }
-    .cls-stage .select { flex: 1; min-width: 0; }
-    .cls-stage .btn { flex-shrink: 0; gap: 6px; }
-    .cls-sale { gap: 6px; align-self: flex-start; margin-top: 8px; }
-    .cls-lead {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      padding: 12px 14px; border-radius: var(--radius-md);
-      background: var(--color-bg-light);
-    }
-    .cls-lead-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-    .cls-lead-info strong {
-      font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .cls-lead-stage { font-size: 11.5px; font-weight: 600; color: var(--color-text-muted); }
-    .cls-actions {
-      display: flex; gap: 10px; padding: 12px 12px 0;
-      border-top: 1px solid var(--color-border); margin-top: 8px;
-    }
-    .cls-actions .btn { flex: 1; }
-
-    @media (max-width: 640px) {
-      /* En el teléfono los botones de la hoja son objetivos táctiles. */
-      .cls-actions .btn, .cls-stage .btn { min-height: 46px; }
-      .cls-stage { flex-direction: column; align-items: stretch; }
-      .cls-stage .btn { width: 100%; justify-content: center; }
-    }
-
-    .overlay.sheet-overlay { align-items: flex-end; }
+    .cls-hint { margin: 0; font-size: 13px; color: var(--color-text-subtle); line-height: 1.5; }
 
     /* Menú "más opciones" de la lista */
     .lm-wrap { position: relative; }
@@ -1855,7 +1505,7 @@ const EMOJIS = [
       padding: 10px 12px; border: none; background: none; border-radius: 12px;
       font: inherit; font-size: 14px; color: var(--color-text-main); cursor: pointer; text-align: left;
     }
-    .lm-pop button:hover, .lm-pop button:focus-visible { background: var(--color-bg-light); outline: none; }
+    .lm-pop button:hover, .lm-pop button:focus-visible { background: var(--color-bg-light); }
 
     /* Selección múltiple */
     .select-bar {
@@ -1867,28 +1517,22 @@ const EMOJIS = [
     .pick-box { display: flex; align-items: center; color: var(--color-text-muted); flex-shrink: 0; }
     .chat-item.picked { background: var(--color-brand-light); }
     .chat-item.picked .pick-box { color: var(--color-brand); }
-    /* El interruptor reutiliza el pill del escritorio, pero su estado
-       "encendido" cuelga de .sheet-row.on, no de .ai-switch.on. */
-    .sheet-row.on .ai-track { background: var(--color-ai); }
-    .sheet-row.on .ai-knob { transform: translateX(14px); }
-
-    .typing { color: var(--color-ai); font-style: normal; }
-
-    .thread-actions { display: flex; align-items: center; gap: 8px; }
+    .typing { color: var(--color-ai-text); font-style: normal; }
 
     .ai-switch {
-      display: inline-flex; align-items: center; gap: 8px;
-      cursor: pointer; user-select: none;
+      position: relative; display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0;
+      cursor: pointer; user-select: none; min-height: 36px; box-sizing: border-box;
       padding: 6px 14px 6px 8px;
       border-radius: var(--radius-pill);
       border: 1px solid var(--color-border);
       background: var(--color-white);
       transition: all var(--transition-fast);
     }
-    .ai-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .ai-switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    .ai-switch:has(input:focus-visible) { outline: 2px solid var(--color-brand); outline-offset: 2px; }
     .ai-track {
       width: 34px; height: 20px; border-radius: var(--radius-pill);
-      background: var(--color-success); position: relative;
+      background: var(--color-text-muted); position: relative;
       transition: background var(--transition-fast);
       flex-shrink: 0;
     }
@@ -1899,7 +1543,7 @@ const EMOJIS = [
       transition: transform var(--transition-fast);
       box-shadow: var(--shadow-sm);
     }
-    .ai-switch.on .ai-track { background: var(--color-ai); }
+    .ai-switch.on .ai-track { background: var(--color-ai-text); }
     .ai-switch.on .ai-knob { transform: translateX(14px); }
     .ai-label {
       display: inline-flex; align-items: center; gap: 5px;
@@ -1907,9 +1551,7 @@ const EMOJIS = [
       white-space: nowrap;
     }
     .ai-switch.on { border-color: rgba(139, 92, 246, 0.4); }
-    .ai-switch.on .ai-label { color: var(--color-ai); }
-
-    .btn-icon.danger:hover { color: var(--color-error); }
+    .ai-switch.on .ai-label { color: var(--color-ai-text); }
 
     .handoff-banner {
       display: flex; align-items: flex-start; gap: 8px;
@@ -1933,16 +1575,6 @@ const EMOJIS = [
     }
     .system-note lucide-icon { flex-shrink: 0; }
 
-    .manual-banner {
-      display: flex; align-items: center; gap: 8px;
-      padding: 9px 24px;
-      background: rgba(16, 185, 129, 0.08);
-      color: #047857;
-      font-size: 12.5px; font-weight: 500;
-      border-bottom: 1px solid rgba(16, 185, 129, 0.18);
-      flex-shrink: 0;
-    }
-
     /* ── Mensajes ── */
     .messages {
       flex: 1; overflow-y: auto; min-height: 0;
@@ -1950,15 +1582,16 @@ const EMOJIS = [
       display: flex; flex-direction: column; gap: 3px;
     }
 
+    .messages:focus-visible { outline: 2px solid var(--color-brand); outline-offset: -2px; }
     .older-hint {
-      align-self: center; font-size: 12px; color: var(--color-text-muted);
+      align-self: center; font-size: 12.5px; color: var(--color-text-subtle);
       padding: 8px 0;
     }
 
     .day-sep { display: flex; justify-content: center; margin: 14px 0 8px; }
     .day-sep span {
-      background: var(--color-white); color: var(--color-text-muted);
-      font-size: 11px; font-weight: 600;
+      background: var(--color-white); color: var(--color-text-subtle);
+      font-size: 12px; font-weight: 600;
       padding: 4px 12px; border-radius: var(--radius-pill);
       box-shadow: var(--shadow-sm);
     }
@@ -1996,19 +1629,23 @@ const EMOJIS = [
     .bubble.failed { background: #FEE2E2; }
 
     /* ── Responder a un mensaje ── */
+    /* Al lado de la burbuja, no encima: antes tapaba el texto. */
     .reply-btn {
-      position: absolute; top: 4px; right: 4px;
-      width: 26px; height: 26px; border-radius: 50%;
-      border: none; background: rgba(255,255,255,0.92); color: var(--color-text-muted);
+      position: absolute; top: 50%; left: calc(100% + 6px); margin-top: -15px;
+      width: 30px; height: 30px; border-radius: 50%; padding: 0;
+      border: none; background: var(--color-white); color: var(--color-text-subtle);
       display: flex; align-items: center; justify-content: center;
       cursor: pointer; opacity: 0; transition: opacity var(--transition-fast);
       box-shadow: var(--shadow-sm);
     }
-    .bubble:hover .reply-btn { opacity: 1; }
+    .row.out .reply-btn { left: auto; right: calc(100% + 6px); }
+    .row:hover .reply-btn, .reply-btn:focus-visible { opacity: 1; }
     .reply-btn:hover { color: var(--color-brand); }
-    /* En táctil no hay hover: el botón se queda visible y algo más tenue. */
+    /* En táctil no hay hover: se responde manteniendo pulsado el mensaje. El
+       botón sigue ahí, invisible, para quien usa lector de pantalla. */
     @media (hover: none) {
-      .reply-btn { opacity: 0.55; width: 32px; height: 32px; }
+      .reply-btn, .row:hover .reply-btn { opacity: 0; pointer-events: none; }
+      .reply-btn:focus-visible { opacity: 1; }
       /* La pulsación larga abre Responder/Copiar: sin selección de texto del sistema. */
       .bubble { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
     }
@@ -2025,7 +1662,7 @@ const EMOJIS = [
     .msg-context { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; border-radius: 12px; background: var(--color-bg-light); }
     .msg-story { width: 96px; max-height: 170px; object-fit: cover; border-radius: 10px; }
     .msg-context-label { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--color-text-muted); }
-    .msg-context-link { font-size: 12px; font-weight: 600; color: var(--color-primary); }
+    .msg-context-link { font-size: 12px; font-weight: 600; color: var(--color-brand-text); }
     .msg-card { display: flex; flex-direction: column; gap: 2px; font-size: 13px; padding: 4px 2px; }
     .msg-card span { color: var(--color-text-muted); }
     .msg-reaction { position: absolute; bottom: -12px; right: 10px; font-size: 14px; line-height: 1; background: var(--color-white); border-radius: 9999px; padding: 3px 5px; box-shadow: var(--shadow-sm); }
@@ -2039,9 +1676,9 @@ const EMOJIS = [
       font-family: inherit;
     }
     .quote:hover { background: rgba(0,0,0,0.08); }
-    .quote-who { font-size: 11.5px; font-weight: 700; color: var(--color-brand); }
+    .quote-who { font-size: 12px; font-weight: 700; color: var(--color-brand-text); }
     .quote-text {
-      font-size: 12.5px; color: var(--color-text-muted); line-height: 1.35;
+      font-size: 12.5px; color: var(--color-text-subtle); line-height: 1.35;
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
 
@@ -2073,12 +1710,11 @@ const EMOJIS = [
       to   { opacity: 1; transform: none; }
     }
 
-    .by-api { color: var(--color-text-muted); text-transform: none; letter-spacing: 0; }
     .by-agent {
       display: inline-flex; align-items: center; gap: 4px;
-      font-size: 10.5px; font-weight: 700; color: var(--color-ai);
-      text-transform: uppercase; letter-spacing: 0.02em;
+      font-size: 11.5px; font-weight: 600; color: var(--color-ai-text);
     }
+    .by-api { color: var(--color-text-subtle); }
 
     .bubble-text {
       margin: 0; font-size: 14px; line-height: 1.55;
@@ -2095,7 +1731,7 @@ const EMOJIS = [
     .msg-option {
       padding: 5px 12px; border-radius: var(--radius-pill);
       border: 1px solid var(--color-border); background: var(--color-bg-light);
-      color: var(--color-brand); font-size: 12.5px; font-weight: 600;
+      color: var(--color-brand-text); font-size: 12.5px; font-weight: 600;
     }
 
     .transcript {
@@ -2105,27 +1741,27 @@ const EMOJIS = [
     }
     .transcript-head {
       display: inline-flex; align-items: center; gap: 4px;
-      font-size: 10.5px; font-weight: 700; color: var(--color-ai);
-      text-transform: uppercase; letter-spacing: 0.02em;
+      font-size: 11.5px; font-weight: 600; color: var(--color-ai-text);
     }
     .transcript p {
       margin: 0; font-size: 13px; line-height: 1.5;
-      color: var(--color-text-muted); white-space: pre-wrap; overflow-wrap: anywhere;
+      color: var(--color-text-subtle); white-space: pre-wrap; overflow-wrap: anywhere;
     }
 
     .meta {
       display: flex; align-items: center; justify-content: flex-end; gap: 4px;
-      font-size: 10.5px; color: var(--color-text-muted);
+      font-size: 11.5px; color: var(--color-text-subtle);
     }
     .meta .read { color: #2563EB; }
-    .meta .err { color: var(--color-error); }
-    .err-text { font-size: 11px; color: var(--color-error); font-weight: 600; display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .queued-text { font-size: 11px; color: var(--color-text-muted); font-weight: 600; }
-    .retry-btn { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; padding: 2px 0;
-      color: var(--color-error); font: inherit; text-decoration: underline; cursor: pointer; }
+    .meta .err { color: var(--color-error-text); }
+    .err-text { font-size: 12px; color: var(--color-error-text); font-weight: 600; display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .queued-text { font-size: 12px; color: var(--color-text-subtle); font-weight: 600; }
+    .retry-btn { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; padding: 4px 0; min-height: 24px;
+      color: var(--color-error-text); font: inherit; text-decoration: underline; cursor: pointer; }
     .retry-btn:disabled { opacity: .5; cursor: default; }
     .retry-btn:focus-visible { outline: 2px solid var(--color-error); outline-offset: 2px; border-radius: 4px; }
 
+    .media-open { padding: 0; border: none; background: none; border-radius: 14px; cursor: zoom-in; display: block; }
     .media-img {
       max-width: 100%; width: 300px; border-radius: 14px;
       cursor: zoom-in; display: block;
@@ -2164,7 +1800,7 @@ const EMOJIS = [
       background: rgba(15, 23, 42, 0.04);
       color: var(--color-text-main); text-decoration: none; font-size: 13px; font-weight: 500;
     }
-    .unsupported { font-size: 13px; color: var(--color-text-muted); }
+    .unsupported { font-size: 13px; color: var(--color-text-subtle); }
 
     /* ── Composer ── */
     .composer {
@@ -2205,7 +1841,7 @@ const EMOJIS = [
       border: 1px solid var(--color-border);
       border-radius: var(--radius-md);
       box-shadow: var(--shadow-lg);
-      padding: 6px; min-width: 190px; z-index: 20;
+      padding: 6px; min-width: 210px; z-index: 41;
       display: flex; flex-direction: column; gap: 2px;
     }
     .attach-menu button {
@@ -2215,6 +1851,8 @@ const EMOJIS = [
       font-size: 13.5px; font-weight: 500; color: var(--color-text-main);
       text-align: left; width: 100%;
     }
+    .attach-menu hr { width: 100%; margin: 4px 0; border: none; border-top: 1px solid var(--color-border); }
+    .attach-menu button:focus-visible { outline-offset: -2px; }
     .attach-menu button:hover { background: var(--color-bg-light); }
 
     .attach-preview {
@@ -2236,7 +1874,7 @@ const EMOJIS = [
     .recording-bar {
       display: flex; align-items: center; gap: 10px;
       padding: 10px 14px; border-radius: var(--radius-md);
-      background: var(--color-brand-light); color: var(--color-brand);
+      background: var(--color-brand-light); color: var(--color-brand-text);
       font-size: 13px; font-weight: 600;
     }
     .recording-bar .btn { margin-left: auto; }
@@ -2245,7 +1883,7 @@ const EMOJIS = [
       width: 9px; height: 9px; border-radius: 50%; background: var(--color-error);
       animation: pulse 1.1s infinite;
     }
-    .rec-hint { margin-left: auto; opacity: 0.75; font-weight: 500; }
+    .rec-hint { margin-left: auto; font-weight: 500; }
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
 
     /* Mantener pulsado sobre un elemento del WebView dispara el gesto nativo
@@ -2276,24 +1914,19 @@ const EMOJIS = [
     /* ── Lightbox ── */
     .overlay {
       position: fixed; inset: 0;
-      background: rgba(15, 23, 42, 0.8);
+      background: rgba(15, 23, 42, 0.45);
       backdrop-filter: blur(3px);
       display: flex; align-items: center; justify-content: center;
       z-index: 100;
     }
-    .saved-chip {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 6px 12px; border: 1px solid rgba(16,185,129,.35);
-      background: rgba(16,185,129,.10); color: #047857;
-      border-radius: var(--radius-pill); font-size: 12px; font-weight: 600;
-      cursor: pointer; transition: all var(--transition-fast);
-    }
-    .saved-chip:hover { background: rgba(16,185,129,.18); }
+    .overlay.lightbox { background: rgba(15, 23, 42, 0.85); }
+    .lightbox-close { position: absolute; top: calc(16px + var(--safe-top)); right: 16px; }
 
     .contact-modal {
       width: calc(100% - 48px); max-width: 480px;
       max-height: calc(100vh - 80px); max-height: calc(100dvh - 80px);
       display: flex; flex-direction: column; padding: 0;
+      background: var(--color-white); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);
     }
     .cm-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 24px 28px 8px; }
     .cm-head h2 { margin: 0 0 3px; font-family: var(--font-heading); font-size: 19px; }
@@ -2353,11 +1986,16 @@ const EMOJIS = [
       .thread { display: none; }
       .inbox.thread-open .chat-list { display: none; }
       .inbox.thread-open .thread { display: flex; }
-      .back-btn { display: flex; }
-      .thread-head { padding: 12px 14px; gap: 10px; }
-      /* Los controles del chat se mueven a la hoja de acciones. */
-      .thread-actions { display: none; }
-      .thread-more { display: flex; }
+      .back-btn { display: inline-flex; }
+      .thread-head { padding: calc(6px + var(--safe-top)) 8px 6px; gap: 2px; min-height: 60px; }
+      .who-btn { padding: 2px 6px 2px 0; gap: 10px; }
+      .who-btn .avatar { width: 40px; height: 40px; min-width: 40px; }
+      .only-desktop { display: none; }
+      .only-mobile { display: inline-flex; }
+      span.only-mobile { display: inline; }
+      /* Los detalles son una pantalla más, no una ventana encima. */
+      .panel-col.floating { position: fixed; inset: 0; width: 100%; z-index: 90; border: none; box-shadow: none; }
+      .panel-backdrop { display: none; }
       .messages { padding: 14px 14px 6px; }
       .bubble { max-width: 84%; }
       .composer { padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); }
@@ -2370,7 +2008,7 @@ const EMOJIS = [
       .media-img, .media-video { width: 240px; }
       /* En el hilo solo caben las acciones esenciales: el resto vive en el
          panel del contacto, al que se llega desde la cabecera. */
-      .chat-item, .back-btn, .thread-more { min-height: 44px; }
+      .chat-item, .back-btn { min-height: 44px; }
       /* Los mensajes son lo único seleccionable del hilo. */
       .bubble { user-select: text; -webkit-user-select: text; }
 
@@ -2389,12 +2027,11 @@ const EMOJIS = [
       .thread-name { font-size: 16.5px; }
       .thread-sub { font-size: 13px; }
       .bubble-text { font-size: 16px; line-height: 1.5; }
-      .meta { font-size: 11.5px; }
+      .meta { font-size: 12px; }
       .day-sep { font-size: 12.5px; }
       .doc-name { font-size: 14.5px; }
       .doc-meta small { font-size: 12px; }
-      .agent-label { font-size: 11px; }
-      .bubble { max-width: 88%; }
+      .bubble { max-width: 86%; }
 
       /* El compositor: sin el botón de emojis el campo respira y el
          placeholder deja de partirse en dos líneas. */
@@ -2422,7 +2059,6 @@ export class InboxComponent implements OnInit, OnDestroy {
   private auth = inject(AuthService);
 
   readonly MessagesSquare = MessagesSquare;
-  readonly Users = Users;
   readonly UserCheck = UserCheck;
   readonly UserMinus = UserMinus;
   readonly Hand = Hand;
@@ -2435,9 +2071,12 @@ export class InboxComponent implements OnInit, OnDestroy {
   readonly Mail = Mail;
   readonly SquarePen = SquarePen;
   readonly MessageCircle = MessageCircle;
-  readonly Paperclip = Paperclip;
+  readonly Plus = Plus;
+  readonly AudioLines = AudioLines;
+  readonly PanelRight = PanelRight;
+  readonly CalendarClock = CalendarClock;
+  readonly ListTodo = ListTodo;
   readonly ImageIcon = ImageIcon;
-  readonly Video = Video;
   readonly FileText = FileText;
   readonly Mic = Mic;
   readonly Square = Square;
@@ -2462,18 +2101,12 @@ export class InboxComponent implements OnInit, OnDestroy {
   readonly Smile = Smile;
   readonly UserRound = UserRound;
   readonly PhoneForwarded = PhoneForwarded;
-  readonly UserPlus = UserPlus;
-  readonly ContactRound = ContactRound;
   readonly Target = Target;
-  readonly CircleDollarSign = CircleDollarSign;
   readonly Phone = Phone;
   readonly MoreVertical = MoreVertical;
   readonly ShieldBan = ShieldBan;
   readonly SquareCheck = SquareCheck;
-  readonly ShieldCheck = ShieldCheck;
-  readonly Tag = Tag;
   readonly CalendarPlus = CalendarPlus;
-  readonly ListChecks = ListChecks;
   readonly BanIcon = BanIcon;
 
   readonly emojis = EMOJIS;
@@ -2551,15 +2184,6 @@ export class InboxComponent implements OnInit, OnDestroy {
     ];
   });
 
-  channelLabel = computed(() => {
-    const ch = this.channel();
-    const found = CHANNELS.find(c => c.key === ch);
-    return found ? ` de ${found.label}` : '';
-  });
-
-  totalForChannel = computed(() =>
-    this.accountsInChannel().reduce((n, a) => n + (a.total ?? 0), 0),
-  );
   messages = signal<Msg[]>([]);
   selectedId = signal<string | null>(null);
   search = signal('');
@@ -2601,8 +2225,126 @@ export class InboxComponent implements OnInit, OnDestroy {
     );
   }
   attachment = signal<{ url: string; key?: string; type: MsgType; mimeType: string; filename: string; size: number } | null>(null);
-  /** Hoja de acciones del chat en móvil. */
-  threadMenu = signal(false);
+
+  // ── Panel de detalles (HU138) ──
+  private host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  /** La bandeja es lo bastante ancha para la tercera columna. */
+  docked = signal(false);
+  /** Preferencia donde cabe (se recuerda) y estado donde se abre encima. */
+  private panelPinned = signal(this.readPanelPref());
+  private panelFloating = signal(false);
+  panelOpen = computed(() => (this.docked() ? this.panelPinned() : this.panelFloating()));
+  /** Mismas condiciones con las que se muestra el compositor. */
+  canWrite = computed(() => {
+    const c = this.selected();
+    return !!c && !c.blocked && !this.ownedByOther(c) && this.chatWindow().open;
+  });
+  pendingCount = computed(() => this.quickActions()?.pendingCount() ?? 0);
+  /** Lo escrito y sin enviar en cada chat, mientras la bandeja esté abierta. */
+  drafts = signal<ReadonlyMap<string, string>>(new Map());
+  readonly listTime = listTime;
+  readonly origin = campaignOrigin;
+
+  private readPanelPref(): boolean {
+    try { return localStorage.getItem(PANEL_PREF) !== '0'; } catch { return true; }
+  }
+
+  setPanel(open: boolean) {
+    if (!this.docked()) { this.panelFloating.set(open); return; }
+    this.panelPinned.set(open);
+    try { localStorage.setItem(PANEL_PREF, open ? '1' : '0'); } catch { /* almacenamiento bloqueado */ }
+    // Al ocultarlo desaparece el botón pulsado: el foco pasa al que lo vuelve a abrir.
+    if (!open) this.host.querySelector<HTMLElement>('.panel-btn')?.focus();
+  }
+
+  /** El ancho útil depende del menú lateral, no solo de la ventana. */
+  private watchWidth() {
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(([e]) => this.docked.set(e.contentRect.width >= DOCK_MIN_PX));
+    ro.observe(this.host);
+    this.destroyRef.onDestroy(() => ro.disconnect());
+  }
+
+  private isMobile(): boolean {
+    return typeof matchMedia === 'function' && matchMedia(MOBILE_QUERY).matches;
+  }
+
+  // ── Teclado ──
+
+  /** Flechas, Inicio y Fin recorren la lista de chats. */
+  onListKeys(e: KeyboardEvent) { this.moveFocus(e, '.chat-item'); }
+
+  /** Lo mismo dentro de un menú desplegable. */
+  onMenuKeys(e: KeyboardEvent) { this.moveFocus(e, '[role="menuitem"]'); }
+
+  private moveFocus(e: KeyboardEvent, selector: string) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const items = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(selector)];
+    const i = items.indexOf(this.document.activeElement as HTMLElement);
+    const to = e.key === 'ArrowDown' ? Math.min(i + 1, items.length - 1)
+      : e.key === 'ArrowUp' ? Math.max(i - 1, 0)
+      : e.key === 'Home' ? 0
+      : e.key === 'End' ? items.length - 1 : -1;
+    if (to < 0 || !items[to]) return;
+    e.preventDefault();
+    items[to].focus();
+  }
+
+  /** Alt + flechas cambia de chat sin soltar el teclado. */
+  onShortcut(e: KeyboardEvent) {
+    if (!e.altKey || e.ctrlKey || e.metaKey || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+    if ((e.target as HTMLElement | null)?.tagName === 'SELECT' || this.document.querySelector('[aria-modal="true"]')) return;
+    const list = this.visibleConversations();
+    if (!list.length || this.selecting()) return;
+    e.preventDefault();
+    const i = list.findIndex(c => c._id === this.selectedId());
+    const next = list[i < 0 ? 0 : i + (e.key === 'ArrowDown' ? 1 : -1)];
+    if (!next) return;
+    this.openConversation(next);
+    this.document.querySelector(`.chat-item[data-id="${next._id}"]`)?.scrollIntoView({ block: 'nearest' });
+  }
+
+  focusComposer() {
+    setTimeout(() => this.composerInput()?.nativeElement.focus());
+  }
+
+  startReply(m: Msg) {
+    this.replyTo.set(m);
+    this.focusComposer();
+  }
+
+  // ── Textos para lectores de pantalla ──
+
+  authorLabel(m: Msg): string {
+    if (m.direction === 'in') return this.selected()?.contactName || 'Cliente';
+    return m.author === 'agent' ? 'Agente IA' : 'Tu equipo';
+  }
+
+  statusLabel(s: MsgStatus): string {
+    return { queued: 'Sin conexión', pending: 'Enviando', sent: 'Enviado', delivered: 'Entregado', read: 'Leído', failed: 'No enviado' }[s];
+  }
+
+  channelText(c: Conv): string {
+    return CHANNELS.find(x => x.key === c.channel)?.label ?? '';
+  }
+
+  isFiltered(): boolean {
+    return !!this.search().trim() || this.filter() !== 'all' || !!this.agentFilter() || this.tagFilter().length > 0
+      || this.blockedFilter() || !!this.campaignFilter() || !!this.accountId() || !!this.channel();
+  }
+
+  clearFilters() {
+    this.search.set('');
+    this.filter.set('all');
+    this.agentFilter.set('');
+    this.tagFilter.set([]);
+    this.blockedFilter.set(false);
+    this.campaignFilter.set('');
+    this.accountId.set('');
+    this.channel.set('');
+    this.loadConversations();
+  }
+
   /** Puede eliminar chats (administrador o "Eliminar" marcado en Bandeja). */
   canDelete = signal(false);
   listMenu = signal(false);
@@ -2737,6 +2479,30 @@ export class InboxComponent implements OnInit, OnDestroy {
     // Con un chat abierto en el móvil, el hilo ocupa la pantalla entera: el
     // shell esconde su cabecera y su barra de pestañas mientras dure.
     effect(() => this.chrome.immersive.set(!!this.selectedId()));
+    // Cada chat guarda su borrador: cambiar de conversación no borra lo escrito.
+    let previous: string | null = null;
+    effect(() => {
+      const id = this.selectedId();
+      untracked(() => {
+        if (id === previous) return;
+        const text = this.draft();
+        this.drafts.update(map => {
+          const next = new Map(map);
+          if (previous) {
+            if (text.trim()) next.set(previous, text);
+            else next.delete(previous);
+          }
+          return next;
+        });
+        previous = id;
+        this.draft.set((id && this.drafts().get(id)) || '');
+        this.replyTo.set(null);
+        this.emojiOpen.set(false);
+        this.attachOpen.set(false);
+        this.panelFloating.set(false);
+        setTimeout(() => this.ajustarAltura());
+      });
+    });
     // El chat abierto queda en la URL (`?c=<id>`): el service worker y la app
     // la miran para no avisar de un mensaje que ya se está leyendo.
     effect(() => {
@@ -2757,6 +2523,7 @@ export class InboxComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit() {
+    this.watchWidth();
     this.loadAccounts();
     this.loadConversations();
     this.loadPermissions();
@@ -2900,166 +2667,20 @@ export class InboxComponent implements OnInit, OnDestroy {
     this.loadConversations();
   }
 
-  /** Cambia la cuenta cuyas conversaciones se listan ('' = todas las conectadas). */
-  setAccount(id: string) {
-    if (this.accountId() === id) return;
-    this.accountId.set(id);
-    this.closeThread();
-    this.loadConversations();
-  }
-
-  // ── Clasificación: etiquetas y envío al embudo ──
-  classifyOpen = signal(false);
-  savingClassify = signal(false);
-  /** Etiquetas ya usadas en el tenant, para no reinventar variantes. */
-  knownTags = signal<string[]>([]);
-  /** Selección en curso; no se guarda hasta pulsar "Guardar". */
-  draftTags = signal<string[]>([]);
-  openLead = signal<{ _id: string; title: string; stage: string; currency?: string } | null>(null);
-  newTag = '';
-  pipelineStage = '';
-  /** Etapas del embudo del tenant (las edita Seguimiento); se piden al abrir. */
+  /** Etapas del embudo del tenant (las edita Seguimiento); se piden al abrir la ficha. */
   private leadStages = signal<{ key: string; label: string; outcome?: string }[]>([]);
-  /** Etapas en las que tiene sentido dar de alta desde un chat: las abiertas. */
-  stages = computed(() => {
-    const open = this.leadStages().filter(st => !st.outcome).map(st => st.key);
-    return open.length ? open : [...PIPELINE_STAGES];
-  });
-
-  /** Lo conocido del tenant, más lo ya elegido, más las sugerencias de partida. */
-  tagOptions = computed(() => {
-    const known = this.knownTags();
-    const base = known.length ? known : SUGGESTED_TAGS;
-    return [...new Set([...this.draftTags(), ...base])];
-  });
-
-  savingBlock = signal(false);
-  /** Estado en curso del interruptor; parte de lo que trae la lista. */
-  blockedContact = signal(false);
-
-  /**
-   * El alta/baja se aplica al instante, sin esperar a "Guardar": es una
-   * petición explícita del cliente y dejarla a medias sería peor que no tenerla.
-   */
-  toggleDoNotContact(event: Event) {
-    const conv = this.selected();
-    if (!conv) return;
-    const blocked = (event.target as HTMLInputElement).checked;
-    this.savingBlock.set(true);
-    this.http.patch<{ conversation: Conv; doNotContact: boolean }>(
-      `${API}/conversations/${conv._id}/do-not-contact`, { blocked },
-    ).subscribe({
-      next: res => {
-        this.savingBlock.set(false);
-        this.blockedContact.set(res.doNotContact);
-        this.upsertConv({ ...conv, ...res.conversation, doNotContact: res.doNotContact });
-        this.toast.success(
-          res.doNotContact
-            ? 'Ya no recibirá campañas ni respuestas automáticas'
-            : 'Vuelve a recibir comunicaciones',
-        );
-      },
-      error: err => {
-        this.savingBlock.set(false);
-        // Se revierte el interruptor: el estado que se ve tiene que ser el real.
-        this.blockedContact.set(!blocked);
-        this.toast.error(err.error?.message || 'No se pudo actualizar la lista');
-      },
-    });
-  }
-
-  openClassify() {
-    const conv = this.selected();
-    if (!conv) return;
-    this.blockedContact.set(!!conv.doNotContact);
-    this.newTag = '';
-    this.pipelineStage = this.stages()[0];
-    this.loadStages();
-    this.draftTags.set([...(conv.tags ?? [])]);
-    this.openLead.set(null);
-    this.classifyOpen.set(true);
-
-    this.http.get<string[]>(`${API}/conversations/tags`, { context: silentRequest() })
-      .subscribe({ next: t => this.knownTags.set(t ?? []), error: () => undefined });
-
-    // El chat puede tener ya una oportunidad abierta: entonces no se ofrece crear otra.
-    if (conv.customerId) {
-      this.http.get<{ leads: { _id: string; title: string; stage: string; status?: string }[] }>(
-        `${API}/conversations/${conv._id}/contact`, { context: silentRequest() },
-      ).subscribe({
-        next: card => {
-          const abierta = (card.leads ?? []).find(l => l.status !== 'won' && l.status !== 'lost');
-          this.openLead.set(abierta ?? null);
-        },
-        error: () => undefined,
-      });
-    }
-  }
-
-  closeClassify() { this.classifyOpen.set(false); }
-
-  toggleTag(tag: string) {
-    this.draftTags.update(list =>
-      list.includes(tag) ? list.filter(t => t !== tag) : [...list, tag],
-    );
-  }
-
-  addTag() {
-    const tag = this.newTag.trim();
-    if (!tag) return;
-    if (!this.draftTags().includes(tag)) this.draftTags.update(l => [...l, tag]);
-    this.newTag = '';
-  }
-
-  saveTags() {
-    const conv = this.selected();
-    if (!conv) return;
-    this.savingClassify.set(true);
-    this.http.patch<{ conversation: Conv }>(`${API}/conversations/${conv._id}/tags`, {
-      tags: this.draftTags(),
-    }).subscribe({
-      next: res => {
-        this.savingClassify.set(false);
-        // El backend devuelve la conversación ya enlazada al contacto; las
-        // etiquetas se reflejan al vuelo en la lista sin recargarla entera.
-        this.upsertConv({ ...res.conversation, tags: this.draftTags() });
-        this.classifyOpen.set(false);
-        this.toast.success('Clasificación guardada');
-      },
-      error: err => {
-        this.savingClassify.set(false);
-        this.toast.error(err.error?.message || 'No se pudo guardar la clasificación');
-      },
-    });
-  }
-
-  sendToPipeline() {
-    const conv = this.selected();
-    if (!conv) return;
-    this.savingClassify.set(true);
-    this.http.post<{ conversation: Conv; lead: { _id: string; title: string; stage: string }; created: boolean }>(
-      `${API}/conversations/${conv._id}/lead`, { stage: this.pipelineStage },
-    ).subscribe({
-      next: res => {
-        this.savingClassify.set(false);
-        this.openLead.set(res.lead);
-        this.upsertConv({ ...res.conversation, tags: this.draftTags() });
-        this.toast.success(
-          res.created ? 'Enviado a Seguimiento' : 'Este cliente ya tenía una oportunidad abierta',
-        );
-      },
-      error: err => {
-        this.savingClassify.set(false);
-        this.toast.error(err.error?.message || 'No se pudo enviar a seguimiento');
-      },
-    });
-  }
+  private detailsPanel = viewChild(ConversationPanelComponent);
 
   // ── Venta desde el chat (HU110) ──
   saleOpen = signal(false);
   savingSale = signal(false);
+  /** Moneda de la oportunidad que se va a ganar. */
+  saleCurrency = signal<string | undefined>(undefined);
 
-  openSale() { this.saleOpen.set(true); }
+  openSale(currency?: string) {
+    this.saleCurrency.set(currency);
+    this.saleOpen.set(true);
+  }
 
   closeSale() { this.saleOpen.set(false); }
 
@@ -3075,9 +2696,9 @@ export class InboxComponent implements OnInit, OnDestroy {
       next: res => {
         this.savingSale.set(false);
         this.saleOpen.set(false);
-        // Ganada: ya no hay oportunidad abierta para este chat.
-        this.openLead.set(null);
         this.upsertConv({ ...conv, ...res.conversation });
+        // Ganada: ya no hay oportunidad abierta para este chat.
+        this.detailsPanel()?.reload();
         const { fromAd, metaEnabled } = res.attribution;
         this.toast.success(
           fromAd && metaEnabled ? 'Venta registrada. Meta Ads recibirá la compra de este anuncio.'
@@ -3111,10 +2732,7 @@ export class InboxComponent implements OnInit, OnDestroy {
   private loadStages() {
     this.http.get<{ key: string; label: string; outcome?: string }[]>(`${API}/leads/stages`, { context: silentRequest() })
       .subscribe({
-        next: list => {
-          this.leadStages.set(list ?? []);
-          if (!this.stages().includes(this.pipelineStage)) this.pipelineStage = this.stages()[0];
-        },
+        next: list => this.leadStages.set(list ?? []),
         // Sin acceso a Seguimiento se queda con los nombres por defecto.
         error: () => undefined,
       });
@@ -3193,6 +2811,7 @@ export class InboxComponent implements OnInit, OnDestroy {
           this.upsertConv(res.conversation);
           this.savingContact.set(false);
           this.contactModal.set(false);
+          this.detailsPanel()?.reload();
           this.toast.success(
             res.lead
               ? 'Contacto guardado y oportunidad creada'
@@ -3228,7 +2847,7 @@ export class InboxComponent implements OnInit, OnDestroy {
     if (this.selectedId() === c._id) return;
     this.selectedId.set(c._id);
     this.messages.set([]);
-    this.draft.set('');
+    this.focusComposerOrBack();
     this.subject.set(this.replySubject(c.emailSubject));
     this.clearAttachment();
     this.revokePreview();
@@ -3241,7 +2860,23 @@ export class InboxComponent implements OnInit, OnDestroy {
     this.markRead(c._id);
   }
 
-  closeThread() { this.selectedId.set(null); }
+  closeThread() {
+    const id = this.selectedId();
+    this.selectedId.set(null);
+    // En el móvil la lista vuelve a aparecer: el foco va al chat que se leía.
+    if (id && this.isMobile())
+      setTimeout(() => this.document.querySelector<HTMLElement>(`.chat-item[data-id="${id}"]`)?.focus());
+  }
+
+  /** Al abrir: a escribir en escritorio; en el móvil, sin sacar el teclado. */
+  private focusComposerOrBack() {
+    setTimeout(() => {
+      const el = this.isMobile() || this.platform.esTactil()
+        ? this.host.querySelector<HTMLElement>('.back-btn')
+        : this.composerInput()?.nativeElement;
+      el?.focus();
+    });
+  }
 
   private loadMessages(showLoader = true) {
     const id = this.selectedId();
@@ -3496,7 +3131,7 @@ export class InboxComponent implements OnInit, OnDestroy {
     }
     const ok = await this.confirmSvc.confirm({
       title: 'Desbloquear contacto',
-      message: `Volverás a recibir los mensajes de ${this.displayName(conv)}. Sigue en "No contactar" hasta que lo desmarques en Clasificar.`,
+      message: `Volverás a recibir los mensajes de ${this.displayName(conv)}. Sigue en "No contactar" hasta que lo desmarques en los detalles del chat.`,
       confirmText: 'Desbloquear',
     });
     if (!ok) return;
@@ -4048,7 +3683,7 @@ export class InboxComponent implements OnInit, OnDestroy {
   }
 
   attachIcon(type: MsgType) {
-    if (type === 'video') return this.Video;
+    if (type === 'video') return this.ImageIcon;
     if (type === 'audio' || type === 'voice') return this.Mic;
     return this.FileText;
   }
@@ -4297,7 +3932,7 @@ export class InboxComponent implements OnInit, OnDestroy {
     });
   }
 
-  private upsertConv(conv: Conv) {
+  upsertConv(conv: Conv) {
     // El socket es por tenant: llegan los eventos de todas las cuentas conectadas.
     // Si hay una cuenta seleccionada, ignora los de las demás.
     const account = this.accountId();

@@ -2,6 +2,7 @@ import { Component, HostListener, OnInit, computed, inject, input, output, signa
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, FileText, Send, X } from 'lucide-angular';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 import { ToastService } from '../../shared/toast';
 import { silentRequest } from '../../shared/loader';
 import { newClientId } from '../../shared/outbox';
@@ -37,9 +38,9 @@ const CATEGORY: Record<string, string> = {
 @Component({
   selector: 'app-wa-template-picker',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule],
+  imports: [FormsModule, LucideAngularModule, DialogFocusDirective],
   template: `
-    <div class="overlay tp-overlay" (click)="closed.emit()" role="dialog" aria-modal="true" aria-labelledby="tp-title">
+    <div class="overlay tp-overlay" (click)="closed.emit()" role="dialog" aria-modal="true" appDialogFocus (dialogEscape)="onEsc()" aria-labelledby="tp-title">
       <div class="card tp-modal" (click)="$event.stopPropagation()">
         <div class="tp-head">
           <h2 id="tp-title">

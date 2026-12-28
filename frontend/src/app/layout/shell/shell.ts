@@ -365,7 +365,6 @@ import { ToastService } from '../../shared/toast';
       letter-spacing: 0.1em;
       color: var(--color-text-muted);
       padding: 16px 12px 8px;
-      opacity: 0.7;
     }
 
     .nav-item {
@@ -385,7 +384,7 @@ import { ToastService } from '../../shared/toast';
     }
 
     .nav-item:hover { background: var(--color-bg-app); color: var(--color-text-main); }
-    .nav-item.active { background: var(--color-brand-light); color: var(--color-brand); }
+    .nav-item.active { background: var(--color-brand-light); color: var(--color-brand-text); }
     .nav-item.active .nav-icon { color: var(--color-brand); }
     .nav-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
@@ -474,7 +473,7 @@ import { ToastService } from '../../shared/toast';
       gap: 12px;
       padding: 12px 16px;
       border-radius: var(--radius-pill);
-      color: var(--color-error);
+      color: var(--color-error-text);
       font-size: 14px;
       font-weight: 600;
       transition: all var(--transition-fast);
@@ -586,7 +585,7 @@ import { ToastService } from '../../shared/toast';
         transition: color var(--transition-fast);
       }
 
-      .tab.active { color: var(--color-brand); }
+      .tab.active { color: var(--color-brand-text); }
       .tab.active .tab-icon { background: var(--color-brand-light); }
 
       .tab-icon {
@@ -676,7 +675,7 @@ import { ToastService } from '../../shared/toast';
         -webkit-tap-highlight-color: transparent;
       }
 
-      .more-item.active { background: var(--color-brand-light); color: var(--color-brand); }
+      .more-item.active { background: var(--color-brand-light); color: var(--color-brand-text); }
 
       .more-icon {
         position: relative;

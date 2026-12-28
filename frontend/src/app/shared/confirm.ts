@@ -1,5 +1,6 @@
 import { Component, HostListener, inject, Injectable, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { DialogFocusDirective } from './dialog-focus';
 
 export interface ConfirmState {
   title: string;
@@ -46,22 +47,24 @@ export class ConfirmService {
 @Component({
   selector: 'app-confirm',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, DialogFocusDirective],
   template: `
     @if (service.state(); as state) {
       <div class="confirm-backdrop" (click)="service.respond(false)">
-        <div class="confirm-card animate-scale-in" (click)="$event.stopPropagation()">
-          <div class="confirm-icon-wrap" [class.danger]="state.danger">
+        <div class="confirm-card animate-scale-in" (click)="$event.stopPropagation()"
+          role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message"
+          appDialogFocus (dialogEscape)="service.respond(false)">
+          <div class="confirm-icon-wrap" aria-hidden="true" [class.danger]="state.danger">
             @if (state.danger) {
               <span class="confirm-icon">!</span>
             } @else {
               <span class="confirm-icon">⚠</span>
             }
           </div>
-          <div class="confirm-title">{{ state.title }}</div>
-          <div class="confirm-message">{{ state.message }}</div>
+          <div class="confirm-title" id="confirm-title">{{ state.title }}</div>
+          <div class="confirm-message" id="confirm-message">{{ state.message }}</div>
           <div class="confirm-actions">
-            <button class="btn btn-secondary" (click)="service.respond(false)" aria-label="Cancelar">
+            <button class="btn btn-secondary" (click)="service.respond(false)">
               {{ state.cancelText }}
             </button>
             <button
@@ -70,7 +73,6 @@ export class ConfirmService {
               [class.btn-danger]="state.danger"
               (click)="service.respond(true)"
               autofocus
-              aria-label="Confirmar"
             >
               {{ state.confirmText }}
             </button>

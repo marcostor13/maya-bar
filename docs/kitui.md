@@ -172,3 +172,11 @@ quedan para formularios simples (≤ 5 campos) y confirmaciones.
 - Un botón de envío en la cabecera se enlaza al `<form>` con `form="<id>"`.
 - Usa el ancho: grids de 2 columnas en escritorio, 1 columna en ≤ 768 px.
 
+
+## 11. Accesibilidad
+
+- **Texto pequeño de color:** usa `--color-success-text`, `--color-warning-text`, `--color-error-text`, `--color-info-text`, `--color-ai-text`, `--color-brand-text` y `--color-text-subtle`. Los tonos sin `-text` son para iconos, rellenos y bordes: como texto sobre fondos suaves no llegan a AA.
+- **Diálogos:** `role="dialog"`, un nombre (`aria-labelledby` o `aria-label`) y la directiva `appDialogFocus` (`src/app/shared/dialog-focus.ts`) con `(dialogEscape)` en el mismo elemento. Retiene el foco, cierra con Escape y devuelve el foco. No añadas otro manejador de Escape.
+- **Foco visible:** es global. No lo quites con `outline: none`.
+- **Solo para lectores de pantalla:** clase `.sr-only`.
+- **Patrón lista + hilo + detalles:** `pages/inbox/conversation-panel.ts`. Columna si cabe, encima si no, pantalla completa en móvil.

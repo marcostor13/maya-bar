@@ -1,4 +1,4 @@
-import { test, expect, type APIRequestContext } from '@playwright/test';
+import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { readFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
@@ -108,7 +108,7 @@ test.describe('Bandeja: papelera y bloqueos', () => {
     await expect(page.getByText('2 seleccionadas')).toBeVisible();
 
     await page.getByRole('toolbar').getByRole('button', { name: 'Eliminar', exact: true }).click();
-    await page.getByRole('button', { name: 'Confirmar' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Eliminar', exact: true }).click();
     await expect(page.locator('.toast-message', { hasText: '2 conversaciones movidas' })).toBeVisible();
     await expect(spamItem).toHaveCount(0);
     await expect(promoItem).toHaveCount(0);
@@ -141,19 +141,30 @@ test.describe('Bandeja: papelera y bloqueos', () => {
     const item = page.locator('.chat-item', { hasText: CLIENTE });
     await item.click();
 
-    await page.locator('.thread').getByRole('button', { name: 'Bloquear contacto' }).first().click();
+    await page.getByRole('button', { name: 'Detalles y acciones del chat' }).click();
+    const details = page.getByRole('dialog', { name: 'Detalles del chat' });
+    await details.getByRole('button', { name: 'Bloquear contacto' }).click();
     const dialog = page.getByRole('dialog', { name: 'Bloquear contacto' });
     await dialog.getByPlaceholder('Spam, acoso, número equivocado…').fill('Prueba e2e');
     await dialog.getByRole('button', { name: 'Bloquear', exact: true }).click();
     await expect(page.locator('.toast-message', { hasText: 'Contacto bloqueado' })).toBeVisible();
     await expect(item.getByText('Bloqueado')).toBeVisible();
+    // La agenda sirve también con el chat bloqueado (HU138).
+    await details.getByRole('button', { name: 'Agendar llamada' }).click();
+    const agenda = page.getByRole('dialog', { name: 'Agendar llamada' });
+    await expect(agenda).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(agenda).toHaveCount(0);
+    await expect(details).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(details).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Más opciones de la bandeja' }).click();
     await page.getByRole('menuitem', { name: 'Contactos bloqueados' }).click();
     const panel = page.getByRole('dialog', { name: 'Contactos bloqueados' });
     await expect(panel.getByText('Prueba e2e')).toBeVisible();
     await panel.getByRole('button', { name: `Desbloquear ig-cli-${stamp}` }).click();
-    await page.getByRole('button', { name: 'Confirmar' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Desbloquear' }).click();
     await expect(page.locator('.toast-message', { hasText: 'Contacto desbloqueado' })).toBeVisible();
     await expect(panel.getByText('No hay contactos bloqueados')).toBeVisible();
     await page.keyboard.press('Escape');
@@ -192,5 +203,115 @@ test.describe('Bandeja: links en los mensajes (HU12)', () => {
     await expect(bubble).toHaveText('Hola, mira https://example.com/oferta?x=1. <b>gracias</b>');
     await expect(bubble.locator('b')).toHaveCount(0);
     expect(failures).toEqual([]);
+  });
+});
+
+test.describe('Bandeja: tres paneles, teclado y móvil (HU138)', () => {
+  let account: Account;
+  const stamp = Date.now();
+  const [ANA, BETO, CARO] = ['Ana', 'Beto', 'Caro'].map((n) => `${n} ${stamp}`);
+
+  test.beforeAll(async ({ request }) => {
+    account = await registerByApi(request);
+    await seedConversations(request, account, [ANA, BETO, CARO].map((contactName, i) => ({
+      contact: `ig-hu138-${i}-${stamp}`, contactName, preview: 'Hola', message: `Hola, soy ${contactName}`,
+    })));
+  });
+
+  async function openInbox(page: Page, width: number, height: number) {
+    await page.setViewportSize({ width, height });
+    await loginByUi(page, account.email, account.password);
+    await expect(page).toHaveURL(/\/dashboard/);
+    await page.goto('/inbox');
+    await expect(page.locator('.chat-item')).toHaveCount(3);
+  }
+  const chat = (page: Page, name: string) => page.locator('.chat-item', { hasText: name });
+  const toggle = (page: Page) => page.getByRole('button', { name: 'Detalles y acciones del chat' });
+  /** Controles de la bandeja que quedan cortados por los bordes de la ventana. */
+  const clipped = (page: Page, scope: string) => page.locator(scope).evaluate((root) =>
+    [...root.querySelectorAll('button, input, textarea, label')]
+      .map((el) => ({ el, r: el.getBoundingClientRect() }))
+      .filter(({ r }) => r.width > 1 && (r.left < -1 || r.right > innerWidth + 1))
+      .map(({ el }) => el.getAttribute('aria-label') || el.textContent?.trim()));
+
+  test('en escritorio el panel es la tercera columna y recuerda si se ocultó', async ({ page }) => {
+    const failures = watchForFailures(page);
+    await openInbox(page, 1440, 900);
+    await chat(page, ANA).click();
+    const panel = page.getByRole('complementary', { name: 'Detalles del chat' });
+    await expect(panel).toBeVisible();
+    await expect(page.locator('.thread-name')).toHaveText(ANA);
+    const name = await page.locator('.thread-name').evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(name).toBeLessThanOrEqual(0);
+    await expect(page.locator('.thread-sub')).toContainText('Responde el agente IA');
+    expect(await clipped(page, '.inbox')).toEqual([]);
+
+    await toggle(page).click();
+    await expect(panel).toHaveCount(0);
+    await page.reload();
+    await chat(page, ANA).click();
+    await expect(page.locator('.thread-name')).toHaveText(ANA);
+    await expect(panel).toHaveCount(0);
+    await toggle(page).click();
+    await expect(panel).toBeVisible();
+    expect(failures).toEqual([]);
+  });
+
+  test('con menos ancho el panel se abre encima y Escape lo cierra', async ({ page }) => {
+    await openInbox(page, 1280, 800);
+    await chat(page, ANA).click();
+    const panel = page.getByRole('dialog', { name: 'Detalles del chat' });
+    await expect(panel).toHaveCount(0);
+    await toggle(page).click();
+    await expect(panel).toBeVisible();
+    // Un diálogo encima: Escape cierra solo ese y el foco vuelve al panel.
+    const sale = page.getByRole('dialog', { name: 'Marcar como venta' });
+    await panel.getByRole('button', { name: 'Marcar como venta' }).click();
+    await expect(sale).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(sale).toHaveCount(0);
+    await expect(panel.getByRole('button', { name: 'Marcar como venta' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await expect(toggle(page)).toBeFocused();
+  });
+
+  test('en el móvil nada se corta y los detalles retienen el foco', async ({ page }) => {
+    await openInbox(page, 390, 844);
+    expect(await clipped(page, '.chat-list')).toEqual([]);
+    expect(await page.locator('.f-status').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    await chat(page, ANA).click();
+    expect(await clipped(page, '.thread')).toEqual([]);
+    await toggle(page).click();
+    const panel = page.getByRole('dialog', { name: 'Detalles del chat' });
+    await expect(panel.getByRole('button', { name: 'Volver al chat' })).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    expect(await panel.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+    await expect(panel.getByRole('button', { name: 'Volver al chat' })).not.toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(toggle(page)).toBeFocused();
+    // Al volver a la lista, el foco queda en el chat que se leía.
+    await page.getByRole('button', { name: 'Volver a la lista' }).click();
+    await expect(chat(page, ANA)).toBeFocused();
+  });
+
+  test('el borrador se conserva al cambiar de chat y se cambia con el teclado', async ({ page }) => {
+    await openInbox(page, 1440, 900);
+    await chat(page, ANA).click();
+    const box = page.locator('.composer textarea');
+    await box.fill('Te confirmo en un momento');
+    await page.keyboard.press('Alt+ArrowDown');
+    await expect(page.locator('.thread-name')).toHaveText(BETO);
+    await expect(box).toHaveValue('');
+    await expect(chat(page, ANA)).toContainText('Borrador: Te confirmo en un momento');
+    await page.keyboard.press('Alt+ArrowUp');
+    await expect(page.locator('.thread-name')).toHaveText(ANA);
+    await expect(box).toHaveValue('Te confirmo en un momento');
+
+    await chat(page, ANA).focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(chat(page, BETO)).toBeFocused();
+    await page.keyboard.press('End');
+    await expect(chat(page, CARO)).toBeFocused();
   });
 });

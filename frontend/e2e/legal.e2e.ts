@@ -40,7 +40,7 @@ test('Libro de Reclamaciones: registrar, imprimir y verlo en el panel', async ({
   await page.locator(`[data-hoja="${code}"]`).getByRole('button', { name: 'Responder' }).click();
   await page.locator('#cmp-response').fill('Ya devolvimos el segundo cobro.');
   await page.getByRole('button', { name: 'Enviar respuesta' }).click();
-  await page.locator('app-confirm').getByRole('button', { name: 'Confirmar' }).click();
+  await page.locator('app-confirm').getByRole('button', { name: 'Enviar', exact: true }).click();
   await expect(page.locator(`[data-hoja="${code}"]`)).toHaveCount(0);
   await page.getByRole('radio', { name: 'Respondidas' }).click();
   await expect(page.locator(`[data-hoja="${code}"]`)).toBeVisible();

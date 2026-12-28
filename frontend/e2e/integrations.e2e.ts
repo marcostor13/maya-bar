@@ -110,7 +110,7 @@ test.describe('Integraciones: API de envío (HU13)', () => {
 
     await page.goto('/integraciones');
     await page.getByRole('button', { name: 'Revocar Web e2e' }).click();
-    await page.getByRole('button', { name: 'Confirmar' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Revocar' }).click();
     await expect(page.locator('.toast-message', { hasText: 'Acceso revocado' })).toBeVisible();
     await expect(page.locator('.access', { hasText: 'Web e2e' })).toContainText('Revocado');
 

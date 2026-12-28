@@ -1,6 +1,7 @@
 import { Component, ElementRef, HostListener, OnInit, afterNextRender, input, output, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, CircleDollarSign, X } from 'lucide-angular';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 export interface SaleDialogResult {
   value: number;
@@ -14,9 +15,9 @@ export interface SaleDialogResult {
 @Component({
   selector: 'app-sale-dialog',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule],
+  imports: [FormsModule, LucideAngularModule, DialogFocusDirective],
   template: `
-    <div class="overlay sd-overlay" (click)="cancelled.emit()" role="dialog" aria-modal="true" aria-labelledby="sd-title">
+    <div class="overlay sd-overlay" (click)="cancelled.emit()" role="dialog" aria-modal="true" appDialogFocus (dialogEscape)="onEscape()" aria-labelledby="sd-title">
       <div class="card sd-modal" (click)="$event.stopPropagation()">
         <div class="sd-head">
           <h2 id="sd-title">

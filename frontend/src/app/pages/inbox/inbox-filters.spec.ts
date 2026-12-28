@@ -52,6 +52,25 @@ describe('InboxFiltersComponent · campaña', () => {
     expect(emitted).toHaveBeenCalledTimes(1);
   });
 
+  it('la cuenta y «responde la IA» se aplican desde el panel y se limpian', () => {
+    fixture.componentRef.setInput('accounts', [{ channel: 'whatsapp', label: 'WhatsApp', accounts: [
+      { _id: 'a1', label: 'Recepción', detail: '', active: true, total: 3, unread: 0 },
+      { _id: 'a2', label: 'Ventas', detail: '', active: true, total: 1, unread: 0 },
+    ] }]);
+    component.openPanel();
+    flushOptions();
+    component.draftAccount.set('a2');
+    component.draftAuto.set(true);
+    component.apply();
+    expect(component.account()).toBe('a2');
+    expect(component.accountName()).toBe('Ventas');
+    expect(component.status()).toBe('auto');
+    expect(component.activeCount()).toBe(2);
+    component.clear();
+    expect(component.account()).toBe('');
+    expect(component.status()).toBe('all');
+  });
+
   it('limpiar quita también la campaña', () => {
     component.campaign.set('ad:120');
     component.clear();

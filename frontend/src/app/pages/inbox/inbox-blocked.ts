@@ -4,6 +4,7 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { LucideAngularModule, ShieldBan, ShieldCheck, X, Search, AlertCircle, Plus } from 'lucide-angular';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 import { ToastService } from '../../shared/toast';
 import { ConfirmService } from '../../shared/confirm';
 import { environment } from '../../../environments/environment';
@@ -35,9 +36,9 @@ const CHANNELS: { key: Channel; label: string; placeholder: string }[] = [
 @Component({
   selector: 'app-inbox-blocked',
   standalone: true,
-  imports: [LucideAngularModule, DatePipe, FormsModule],
+  imports: [LucideAngularModule, DatePipe, FormsModule, DialogFocusDirective],
   template: `
-    <div class="overlay pn-overlay" (click)="closed.emit()" role="dialog" aria-modal="true" aria-labelledby="blocked-title">
+    <div class="overlay pn-overlay" (click)="closed.emit()" role="dialog" aria-modal="true" appDialogFocus (dialogEscape)="onEscape()" aria-labelledby="blocked-title">
       <div class="card pn-modal" (click)="$event.stopPropagation()">
         <div class="pn-head">
           <h2 id="blocked-title">Contactos bloqueados</h2>

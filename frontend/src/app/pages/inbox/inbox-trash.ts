@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
 import { LucideAngularModule, Trash2, RotateCcw, X, AlertCircle } from 'lucide-angular';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 import { ToastService } from '../../shared/toast';
 import { ConfirmService } from '../../shared/confirm';
 import { environment } from '../../../environments/environment';
@@ -32,9 +33,9 @@ const CHANNEL_LABEL: Record<string, string> = {
 @Component({
   selector: 'app-inbox-trash',
   standalone: true,
-  imports: [LucideAngularModule, DatePipe],
+  imports: [LucideAngularModule, DatePipe, DialogFocusDirective],
   template: `
-    <div class="overlay pn-overlay" (click)="closed.emit()" role="dialog" aria-modal="true" aria-labelledby="trash-title">
+    <div class="overlay pn-overlay" (click)="closed.emit()" role="dialog" aria-modal="true" appDialogFocus (dialogEscape)="onEscape()" aria-labelledby="trash-title">
       <div class="card pn-modal" (click)="$event.stopPropagation()">
         <div class="pn-head">
           <h2 id="trash-title">Papelera</h2>

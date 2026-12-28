@@ -31,6 +31,16 @@
   --color-error: #EF4444;
   --color-info: #3B82F6;
 
+  /* Los mismos tonos para TEXTO pequeño: contraste AA (≥4.5:1) también sobre
+     los fondos suaves. Los de arriba son para iconos, rellenos y bordes. */
+  --color-text-subtle: #4B5563;
+  --color-success-text: #065F46;
+  --color-warning-text: #92400E;
+  --color-error-text: #B91C1C;
+  --color-info-text: #1D4ED8;
+  --color-ai-text: #6D28D9;
+  --color-brand-text: #BE123C;
+
   /* Gráficos: series categóricas en orden fijo (validadas para daltonismo y
      contraste ≥3:1 sobre blanco) y rampa secuencial azul para magnitudes. */
   --chart-1: #2a78d6;
@@ -114,6 +124,36 @@ h1, h2, h3, h4, h5, h6 {
   font-weight: 600;
   margin-top: 0;
   letter-spacing: -0.02em;
+}
+
+/* Solo para lectores de pantalla. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Foco del teclado siempre visible (WCAG 2.4.7). `!important` porque varios
+   componentes ponen `outline: none`. Con el ratón o el dedo no aparece. */
+:is(a, button, summary, [tabindex], [role='button'], input[type='checkbox'], input[type='radio']):focus-visible {
+  outline: 2px solid var(--color-brand) !important;
+  outline-offset: 2px;
+}
+
+/* Quien pide menos movimiento en su sistema no ve animaciones. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* UI Elements */

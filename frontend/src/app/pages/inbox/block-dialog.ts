@@ -1,6 +1,7 @@
 import { Component, ElementRef, HostListener, computed, input, output, viewChild, afterNextRender } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, ShieldBan, X } from 'lucide-angular';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 export interface BlockDialogResult {
   reason: string;
@@ -14,9 +15,9 @@ export interface BlockDialogResult {
 @Component({
   selector: 'app-block-dialog',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule],
+  imports: [FormsModule, LucideAngularModule, DialogFocusDirective],
   template: `
-    <div class="overlay bd-overlay" (click)="cancelled.emit()" role="dialog" aria-modal="true" aria-labelledby="bd-title">
+    <div class="overlay bd-overlay" (click)="cancelled.emit()" role="dialog" aria-modal="true" appDialogFocus (dialogEscape)="onEscape()" aria-labelledby="bd-title">
       <div class="card bd-modal" (click)="$event.stopPropagation()">
         <div class="bd-head">
           <h2 id="bd-title">
