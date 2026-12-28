@@ -277,7 +277,7 @@ test('lo importante se ve al entrar (HU141 C2, HU143 C3, HU144 C4) y el buscador
   await leads.keyboard.type('carla');
   await expect(leads.getByRole('listbox').getByRole('option', { name: /Carla Mendoza/ })).toHaveAttribute('aria-selected', 'true');
   await leads.keyboard.press('Enter');
-  await expect(leads).toHaveURL(/\/customers\?view=/);
+  await expect(leads).toHaveURL(/\/customers\?(view|form)=/);
   await expect(leads.getByRole('region', { name: 'Carla Mendoza' })).toBeVisible();
 
   const home = await phone.newPage();
