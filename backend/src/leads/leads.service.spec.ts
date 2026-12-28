@@ -166,6 +166,24 @@ describe('LeadsService', () => {
       await service.board(tenantId, userId, 'MANAGER');
       expect(leadModel.find.mock.calls[0][0].$or).toBeUndefined();
     });
+
+    it('HU143 y HU144: filtra por puntaje y por cierre próximo; ignora un puntaje inventado', async () => {
+      await service.board(tenantId, userId, 'MANAGER', {
+        heat: 'hot',
+        closing: true,
+      });
+      const query = leadModel.find.mock.calls[0][0];
+      expect(query.scoreLabel).toBe('hot');
+      const limit = query.expectedCloseDate.$lte.getTime() - Date.now();
+      expect(Math.round(limit / 86_400_000)).toBe(7);
+
+      await service.board(tenantId, userId, 'MANAGER', { heat: 'x' });
+      expect(leadModel.find.mock.calls[1][0].scoreLabel).toBeUndefined();
+
+      // Los vencidos son los mismos que cuenta el Dashboard: solo abiertas.
+      await service.board(tenantId, userId, 'MANAGER', { overdue: true });
+      expect(leadModel.find.mock.calls[2][0].status).toBe('open');
+    });
   });
 
   describe('stats', () => {

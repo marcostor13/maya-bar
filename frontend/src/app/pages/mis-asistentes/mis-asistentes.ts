@@ -6,6 +6,7 @@ import { ConfirmService } from '../../shared/confirm';
 import { LucideAngularModule, Users, Send, X, CheckCircle, Filter, MessageSquare, Mail, Image, XCircle } from 'lucide-angular';
 
 import { environment } from '../../../environments/environment';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 const API = environment.apiUrl;
 
 interface Registration {
@@ -27,7 +28,7 @@ interface Registration {
 @Component({
   selector: 'app-mis-asistentes',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule],
+  imports: [DialogFocusDirective, FormsModule, LucideAngularModule],
   template: `
     <div class="page animate-fade-in">
       <div class="page-header">
@@ -118,10 +119,10 @@ interface Registration {
 
     <!-- Modal: Enviar mensaje -->
     @if (msgTarget()) {
-      <div class="overlay" (click)="closeMessage()" role="dialog" aria-modal="true">
+      <div class="overlay" (click)="closeMessage()" role="dialog" aria-modal="true" aria-labelledby="dlg-mis-asistentes-1" appDialogFocus (dialogEscape)="closeMessage()">
         <div class="modal-card" (click)="$event.stopPropagation()">
           <div class="modal-header">
-            <h2>Enviar mensaje</h2>
+            <h2 id="dlg-mis-asistentes-1">Enviar mensaje</h2>
             <button class="btn btn-icon btn-ghost" (click)="closeMessage()">
               <lucide-icon [img]="X" [size]="20" [strokeWidth]="2.5"></lucide-icon>
             </button>
@@ -157,22 +158,22 @@ interface Registration {
                 </button>
               </div>
               @if (!msgTarget()!.phone && msg.channel === 'whatsapp') {
-                <span class="field-hint" style="color:var(--color-error)">Este asistente no tiene teléfono registrado.</span>
+                <span class="field-hint" style="color:var(--color-error-text)">Este asistente no tiene teléfono registrado.</span>
               }
             </div>
 
             <!-- Asunto (solo email) -->
             @if (msg.channel === 'email') {
               <div class="form-group">
-                <label class="form-label">Asunto</label>
-                <input class="input" type="text" [(ngModel)]="msg.subject" placeholder="Asunto del email" />
+                <label for="mis-asistentes-campo-1" class="form-label">Asunto</label>
+                <input id="mis-asistentes-campo-1" class="input" type="text" [(ngModel)]="msg.subject" placeholder="Asunto del email" />
               </div>
             }
 
             <!-- Mensaje -->
             <div class="form-group">
-              <label class="form-label">Mensaje *</label>
-              <textarea class="input textarea" rows="4" [(ngModel)]="msg.body" placeholder="Escribe tu mensaje…"></textarea>
+              <label for="mis-asistentes-campo-2" class="form-label">Mensaje *</label>
+              <textarea id="mis-asistentes-campo-2" class="input textarea" rows="4" [(ngModel)]="msg.body" placeholder="Escribe tu mensaje…"></textarea>
             </div>
 
             <!-- Media upload -->
@@ -191,7 +192,7 @@ interface Registration {
                 </div>
               } @else {
                 <label class="upload-zone" [class.uploading]="uploadingMedia()">
-                  <input type="file" accept="image/*,video/*" (change)="onMediaFile($event)" style="display:none" />
+                  <input type="file" accept="image/*,video/*" (change)="onMediaFile($event)" class="sr-only" />
                   <lucide-icon [img]="Image" [size]="22" [strokeWidth]="1.5" style="color:var(--color-text-muted)"></lucide-icon>
                   <span class="upload-label">{{ uploadingMedia() ? 'Subiendo…' : 'Haz clic para subir imagen o video' }}</span>
                   <span class="upload-hint">JPG, PNG, MP4 · Imágenes hasta 10 MB · Videos hasta 200 MB</span>

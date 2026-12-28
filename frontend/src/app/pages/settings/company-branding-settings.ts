@@ -137,6 +137,8 @@ export class CompanyBrandingSettingsComponent implements OnInit {
   dirty = computed(() => (['logo', 'favicon'] as const).some(k => (this.saved()[k] ?? '') !== (this.draft()[k] ?? '')));
   canEdit = computed(() => this.auth.currentUser()?.role === 'TENANT_ADMIN');
 
+  hasUnsavedChanges() { return this.dirty(); }
+
   ngOnInit() {
     this.load();
   }

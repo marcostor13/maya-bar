@@ -334,7 +334,7 @@ export const isGsc = (g: SeoRun['gsc']): g is GscSummary => !!g && 'impressions'
     .field { display: grid; gap: 6px; }
     .label { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
     .hint { font-size: 12px; color: var(--color-text-muted); margin: 0; }
-    .hint.warn { color: var(--color-warning); }
+    .hint.warn { color: var(--color-warning-text); }
     .mono { font-family: ui-monospace, monospace; font-size: 12px; }
     .steps { font-size: 13px; color: var(--color-text-muted); }
     .steps ol { padding-left: 20px; display: grid; gap: 4px; }

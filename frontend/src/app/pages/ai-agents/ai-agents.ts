@@ -16,8 +16,9 @@ import {
   type AgentCalendar,
 } from './agent-calendar-section';
 import { FormPageComponent, snapshotOf } from '../../shared/form-page';
-import { RichText } from '../../shared/rich-text';
+import { AgentPlaygroundComponent } from './agent-playground';
 import { environment } from '../../../environments/environment';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 const API = environment.apiUrl;
 
@@ -171,7 +172,7 @@ function blankAgent(): Agent {
 @Component({
   selector: 'app-ai-agents',
   standalone: true,
-  imports: [FormsModule, RichText, LucideAngularModule, RouterLink, AgentCalendarSection, FormPageComponent, PlatformAiNoticeComponent],
+  imports: [DialogFocusDirective, FormsModule, AgentPlaygroundComponent, LucideAngularModule, RouterLink, AgentCalendarSection, FormPageComponent, PlatformAiNoticeComponent],
   template: `
     <div class="page animate-fade-in">
       <div class="page-header">
@@ -247,7 +248,7 @@ function blankAgent(): Agent {
                   <lucide-icon [img]="Pencil" [size]="14" [strokeWidth]="2.5"></lucide-icon>
                 </button>
                 <button class="btn btn-sm btn-ghost btn-icon" (click)="remove(a)" title="Eliminar">
-                  <lucide-icon [img]="Trash2" [size]="14" [strokeWidth]="2.5" style="color:var(--color-error)"></lucide-icon>
+                  <lucide-icon [img]="Trash2" [size]="14" [strokeWidth]="2.5" style="color:var(--color-error-text)"></lucide-icon>
                 </button>
               </div>
             </div>
@@ -275,28 +276,32 @@ function blankAgent(): Agent {
           </button>
         </ng-container>
 
-          <div class="tabs" role="tablist">
+          <div class="editor-grid">
+          <div class="editor-main">
+          <div class="tabs" role="tablist" aria-label="Secciones del agente" (keydown)="onTabKey($event)">
             @for (t of sections; track t.key) {
-              <button class="tab" [class.active]="section() === t.key" (click)="section.set(t.key)">
+              <button type="button" class="tab" role="tab" [id]="'agent-tab-' + t.key" aria-controls="agent-panel"
+                [attr.aria-selected]="section() === t.key" [tabindex]="section() === t.key ? 0 : -1"
+                [class.active]="section() === t.key" (click)="section.set(t.key)">
                 <lucide-icon [img]="t.icon" [size]="15" [strokeWidth]="2.5"></lucide-icon> {{ t.label }}
               </button>
             }
           </div>
 
-          <div class="editor-body">
+          <div class="editor-body" id="agent-panel" role="tabpanel" [attr.aria-labelledby]="'agent-tab-' + section()">
             <!-- GENERAL -->
             @if (section() === 'general') {
               <div class="field">
-                <label class="field-label">Nombre *</label>
-                <input class="input" [(ngModel)]="form.name" placeholder="Ej: Asistente de Reservas" />
+                <label for="ai-agents-campo-1" class="field-label">Nombre *</label>
+                <input id="ai-agents-campo-1" class="input" [(ngModel)]="form.name" placeholder="Ej: Asistente de Reservas" />
               </div>
               <div class="field">
-                <label class="field-label">Descripción</label>
-                <input class="input" [(ngModel)]="form.description" placeholder="Breve descripción interna" />
+                <label for="ai-agents-campo-2" class="field-label">Descripción</label>
+                <input id="ai-agents-campo-2" class="input" [(ngModel)]="form.description" placeholder="Breve descripción interna" />
               </div>
               <div class="field">
-                <label class="field-label">Prompt del sistema *</label>
-                <textarea class="textarea" #promptTextarea [(ngModel)]="form.systemPrompt" rows="7"
+                <label for="ai-agents-campo-3" class="field-label">Prompt del sistema *</label>
+                <textarea id="ai-agents-campo-3" class="textarea" #promptTextarea [(ngModel)]="form.systemPrompt" rows="7"
                   placeholder="Define la personalidad, el rol y las reglas del agente…"></textarea>
                 <span class="field-hint">Instrucciones base que guían todas las respuestas del agente.</span>
                 @if (agentFiles().length > 0) {
@@ -316,12 +321,12 @@ function blankAgent(): Agent {
                 }
               </div>
               <div class="field">
-                <label class="field-label">Mensaje de saludo (opcional)</label>
-                <input class="input" [(ngModel)]="form.greeting" placeholder="¡Hola! ¿En qué puedo ayudarte?" />
+                <label for="ai-agents-campo-4" class="field-label">Mensaje de saludo (opcional)</label>
+                <input id="ai-agents-campo-4" class="input" [(ngModel)]="form.greeting" placeholder="¡Hola! ¿En qué puedo ayudarte?" />
               </div>
               <div class="field">
-                <label class="field-label">Mensaje de respaldo</label>
-                <input class="input" [(ngModel)]="form.fallbackMessage" placeholder="Cuando no encuentra respuesta" />
+                <label for="ai-agents-campo-5" class="field-label">Mensaje de respaldo</label>
+                <input id="ai-agents-campo-5" class="input" [(ngModel)]="form.fallbackMessage" placeholder="Cuando no encuentra respuesta" />
               </div>
             }
 
@@ -338,7 +343,7 @@ function blankAgent(): Agent {
                 <div class="inline-empty">
                   <lucide-icon [img]="Smartphone" [size]="28" [strokeWidth]="1.5" style="color:var(--color-text-muted)"></lucide-icon>
                   <p>No hay cuentas de WhatsApp configuradas.</p>
-                  <a class="btn btn-sm btn-secondary" routerLink="/settings">
+                  <a class="btn btn-sm btn-secondary" routerLink="/settings/whatsapp">
                     <lucide-icon [img]="Settings" [size]="14"></lucide-icon> Ir a Configuración
                   </a>
                 </div>
@@ -356,7 +361,7 @@ function blankAgent(): Agent {
                     @if (!acc.active) { <span class="badge badge-muted">Inactiva</span> }
                   </label>
                 }
-                <a class="btn btn-sm btn-ghost" style="margin-top:8px" routerLink="/settings">
+                <a class="btn btn-sm btn-ghost" style="margin-top:8px" routerLink="/settings/whatsapp">
                   <lucide-icon [img]="Settings" [size]="14"></lucide-icon> Gestionar cuentas en Configuración
                 </a>
               }
@@ -368,7 +373,7 @@ function blankAgent(): Agent {
                 <div class="inline-empty">
                   <lucide-icon [img]="Instagram" [size]="28" [strokeWidth]="1.5" style="color:var(--color-text-muted)"></lucide-icon>
                   <p>No hay cuentas de Instagram configuradas.</p>
-                  <a class="btn btn-sm btn-secondary" routerLink="/settings">
+                  <a class="btn btn-sm btn-secondary" routerLink="/settings/instagram">
                     <lucide-icon [img]="Settings" [size]="14"></lucide-icon> Ir a Configuración
                   </a>
                 </div>
@@ -384,7 +389,7 @@ function blankAgent(): Agent {
                     @if (!acc.active) { <span class="badge badge-muted">Inactiva</span> }
                   </label>
                 }
-                <a class="btn btn-sm btn-ghost" style="margin-top:8px" routerLink="/settings">
+                <a class="btn btn-sm btn-ghost" style="margin-top:8px" routerLink="/settings/instagram">
                   <lucide-icon [img]="Settings" [size]="14"></lucide-icon> Gestionar cuentas en Configuración
                 </a>
               }
@@ -396,7 +401,7 @@ function blankAgent(): Agent {
                 <div class="inline-empty">
                   <lucide-icon [img]="Facebook" [size]="28" [strokeWidth]="1.5" style="color:var(--color-text-muted)"></lucide-icon>
                   <p>No hay páginas de Facebook configuradas.</p>
-                  <a class="btn btn-sm btn-secondary" routerLink="/settings">
+                  <a class="btn btn-sm btn-secondary" routerLink="/settings/messenger">
                     <lucide-icon [img]="Settings" [size]="14"></lucide-icon> Ir a Configuración
                   </a>
                 </div>
@@ -412,7 +417,7 @@ function blankAgent(): Agent {
                     @if (!acc.active) { <span class="badge badge-muted">Inactiva</span> }
                   </label>
                 }
-                <a class="btn btn-sm btn-ghost" style="margin-top:8px" routerLink="/settings">
+                <a class="btn btn-sm btn-ghost" style="margin-top:8px" routerLink="/settings/messenger">
                   <lucide-icon [img]="Settings" [size]="14"></lucide-icon> Gestionar cuentas en Configuración
                 </a>
               }
@@ -424,7 +429,7 @@ function blankAgent(): Agent {
                 <div class="inline-empty">
                   <lucide-icon [img]="Mail" [size]="28" [strokeWidth]="1.5" style="color:var(--color-text-muted)"></lucide-icon>
                   <p>No hay buzones de correo conectados.</p>
-                  <a class="btn btn-sm btn-secondary" routerLink="/settings">
+                  <a class="btn btn-sm btn-secondary" routerLink="/settings/correo">
                     <lucide-icon [img]="Settings" [size]="14"></lucide-icon> Ir a Configuración
                   </a>
                 </div>
@@ -451,7 +456,7 @@ function blankAgent(): Agent {
                   <span class="field-hint">El agente buscará en estos documentos antes de responder.</span>
                 </div>
                 <label class="switch">
-                  <input type="checkbox" [(ngModel)]="form.ragEnabled" />
+                  <input type="checkbox" aria-label="Usar la base de conocimiento" [(ngModel)]="form.ragEnabled" />
                   <span class="slider"></span>
                 </label>
               </div>
@@ -463,7 +468,7 @@ function blankAgent(): Agent {
                 </div>
               } @else {
                 <label class="upload-zone" [class.uploading]="uploading()">
-                  <input type="file" accept=".pdf,.txt,.md,.csv,.json" (change)="onFile($event)" style="display:none" [disabled]="uploading()" />
+                  <input type="file" accept=".pdf,.txt,.md,.csv,.json" (change)="onFile($event)" class="sr-only" [disabled]="uploading()" />
                   <lucide-icon [img]="Upload" [size]="22" [strokeWidth]="1.5" style="color:var(--color-text-muted)"></lucide-icon>
                   <span class="upload-label">{{ uploading() ? 'Subiendo…' : 'Subir documento' }}</span>
                   <span class="upload-hint">PDF, TXT, MD, CSV o JSON · hasta 20 MB</span>
@@ -483,7 +488,7 @@ function blankAgent(): Agent {
                           </span>
                         </div>
                         <button class="btn btn-icon btn-ghost btn-sm" (click)="deleteDoc(d)" title="Eliminar">
-                          <lucide-icon [img]="Trash2" [size]="14" style="color:var(--color-error)"></lucide-icon>
+                          <lucide-icon [img]="Trash2" [size]="14" style="color:var(--color-error-text)"></lucide-icon>
                         </button>
                       </div>
                     }
@@ -511,17 +516,17 @@ function blankAgent(): Agent {
                 <div class="file-upload-form">
                   <div class="field-row">
                     <div class="field">
-                      <label class="field-label">Alias * <span class="field-hint" style="display:inline">(sin espacios)</span></label>
-                      <input class="input" [(ngModel)]="newFileAlias" (ngModelChange)="sanitizeAlias()"
+                      <label for="ai-agents-campo-6" class="field-label">Alias * <span class="field-hint" style="display:inline">(sin espacios)</span></label>
+                      <input id="ai-agents-campo-6" class="input" [(ngModel)]="newFileAlias" (ngModelChange)="sanitizeAlias()"
                         placeholder="ej: menu, horarios, carta" />
                     </div>
                     <div class="field">
-                      <label class="field-label">Nombre descriptivo *</label>
-                      <input class="input" [(ngModel)]="newFileName" placeholder="ej: Carta del restaurante" />
+                      <label for="ai-agents-campo-7" class="field-label">Nombre descriptivo *</label>
+                      <input id="ai-agents-campo-7" class="input" [(ngModel)]="newFileName" placeholder="ej: Carta del restaurante" />
                     </div>
                   </div>
                   <label class="upload-zone" [class.uploading]="uploadingFile()">
-                    <input type="file" accept=".pdf,.jpg,.jpeg,.png,.mp4,.webp,image/*,video/*" (change)="onAgentFile($event)" style="display:none" [disabled]="uploadingFile()" />
+                    <input type="file" accept=".pdf,.jpg,.jpeg,.png,.mp4,.webp,image/*,video/*" (change)="onAgentFile($event)" class="sr-only" [disabled]="uploadingFile()" />
                     <lucide-icon [img]="Paperclip" [size]="22" [strokeWidth]="1.5" style="color:var(--color-text-muted)"></lucide-icon>
                     <span class="upload-label">{{ uploadingFile() ? 'Subiendo…' : 'Seleccionar archivo' }}</span>
                     <span class="upload-hint">PDF, imágenes, videos · hasta 20 MB</span>
@@ -544,7 +549,7 @@ function blankAgent(): Agent {
                           <lucide-icon [img]="Copy" [size]="13" style="color:var(--color-text-muted)"></lucide-icon>
                         </button>
                         <button class="btn btn-icon btn-ghost btn-sm" (click)="deleteAgentFile(f)" title="Eliminar">
-                          <lucide-icon [img]="Trash2" [size]="14" style="color:var(--color-error)"></lucide-icon>
+                          <lucide-icon [img]="Trash2" [size]="14" style="color:var(--color-error-text)"></lucide-icon>
                         </button>
                       </div>
                     }
@@ -561,16 +566,16 @@ function blankAgent(): Agent {
                   <span class="field-hint">El agente avisa a tu equipo por WhatsApp, correo o SMS, apaga la respuesta automática y la persona termina el chat desde la bandeja.</span>
                 </div>
                 <label class="switch">
-                  <input type="checkbox" [(ngModel)]="form.handoffEnabled" />
+                  <input type="checkbox" aria-label="Derivar a una persona" [(ngModel)]="form.handoffEnabled" />
                   <span class="slider"></span>
                 </label>
               </div>
 
               @if (form.handoffEnabled) {
                 <div class="field">
-                  <label class="field-label">Quién recibe el aviso *</label>
+                  <label for="ai-agents-campo-8" class="field-label">Quién recibe el aviso *</label>
                   <div class="target-add">
-                    <select class="select" [(ngModel)]="newTarget.channel" (ngModelChange)="newTarget.accountId = ''" aria-label="Canal del aviso">
+                    <select id="ai-agents-campo-8" class="select" [(ngModel)]="newTarget.channel" (ngModelChange)="newTarget.accountId = ''" aria-label="Canal del aviso">
                       <option value="whatsapp">WhatsApp</option>
                       <option value="email">Correo</option>
                       <option value="sms">SMS</option>
@@ -618,33 +623,33 @@ function blankAgent(): Agent {
                       }
                     </div>
                   } @else {
-                    <span class="field-hint" style="color:var(--color-error)">Sin destinatarios el agente derivará el chat, pero nadie recibirá el aviso.</span>
+                    <span class="field-hint" style="color:var(--color-error-text)">Sin destinatarios el agente derivará el chat, pero nadie recibirá el aviso.</span>
                   }
                 </div>
 
                 <div class="field">
-                  <label class="field-label">Cuándo debe derivar</label>
-                  <textarea class="textarea" [(ngModel)]="form.handoffInstructions" rows="3"
+                  <label for="ai-agents-campo-9" class="field-label">Cuándo debe derivar</label>
+                  <textarea id="ai-agents-campo-9" class="textarea" [(ngModel)]="form.handoffInstructions" rows="3"
                     placeholder="Ej: el cliente pide hablar con una persona, hay un reclamo, quiere cancelar una reserva o pide un descuento especial."></textarea>
                   <span class="field-hint">Se agrega al prompt. El agente también puede usar el token <code>{{ handoffToken }}</code> por su cuenta.</span>
                 </div>
 
                 <div class="field">
-                  <label class="field-label">Mensaje al cliente al derivar</label>
-                  <textarea class="textarea" [(ngModel)]="form.handoffMessage" rows="2"
+                  <label for="ai-agents-campo-10" class="field-label">Mensaje al cliente al derivar</label>
+                  <textarea id="ai-agents-campo-10" class="textarea" [(ngModel)]="form.handoffMessage" rows="2"
                     placeholder="Te comunico con una persona del equipo…"></textarea>
                   <span class="field-hint">Se envía solo si el agente deriva sin escribir nada.</span>
                 </div>
 
                 <div class="field-row">
                   <div class="field">
-                    <label class="field-label">Plantilla Cloud API (opcional)</label>
-                    <input class="input" [(ngModel)]="form.handoffTemplateName" placeholder="nombre_de_la_plantilla" />
+                    <label for="ai-agents-campo-11" class="field-label">Plantilla Cloud API (opcional)</label>
+                    <input id="ai-agents-campo-11" class="input" [(ngModel)]="form.handoffTemplateName" placeholder="nombre_de_la_plantilla" />
                     <span class="field-hint">Solo avisos por WhatsApp con Cloud API: hace falta si el número del equipo no escribió al negocio en las últimas 24 h. Debe tener 3 variables: cliente, motivo y enlace.</span>
                   </div>
                   <div class="field">
-                    <label class="field-label">Idioma de la plantilla</label>
-                    <input class="input" [(ngModel)]="form.handoffTemplateLang" placeholder="es" />
+                    <label for="ai-agents-campo-12" class="field-label">Idioma de la plantilla</label>
+                    <input id="ai-agents-campo-12" class="input" [(ngModel)]="form.handoffTemplateLang" placeholder="es" />
                   </div>
                 </div>
               }
@@ -657,14 +662,14 @@ function blankAgent(): Agent {
                 y podrá enviar el link de pago con el pedido cargado. Usa la API pública de la tienda: no hacen falta claves.
               </p>
               <div class="field">
-                <label class="field-label">URL de la tienda</label>
-                <input class="input" [(ngModel)]="form.storeUrl" placeholder="https://mitienda.com" />
+                <label for="ai-agents-campo-13" class="field-label">URL de la tienda</label>
+                <input id="ai-agents-campo-13" class="input" [(ngModel)]="form.storeUrl" placeholder="https://mitienda.com" />
                 <span class="field-hint">Déjala vacía para que el agente no consulte ninguna tienda.</span>
               </div>
               @if (form.storeUrl?.trim()) {
                 <div class="field">
-                  <label class="field-label">Link de pago</label>
-                  <select class="select" [(ngModel)]="form.storeCartMode">
+                  <label for="ai-agents-campo-14" class="field-label">Link de pago</label>
+                  <select id="ai-agents-campo-14" class="select" [(ngModel)]="form.storeCartMode">
                     <option value="native">Un producto por link (funciona en cualquier WooCommerce)</option>
                     <option value="multi">Varios productos en un link (requiere el snippet en la tienda)</option>
                   </select>
@@ -694,8 +699,8 @@ function blankAgent(): Agent {
             @if (section() === 'advanced') {
               <app-platform-ai-notice />
               <div class="field">
-                <label class="field-label">Proveedor de IA</label>
-                <select class="select" [(ngModel)]="form.provider" (ngModelChange)="onProviderChange($event)">
+                <label for="ai-agents-campo-15" class="field-label">Proveedor de IA</label>
+                <select id="ai-agents-campo-15" class="select" [(ngModel)]="form.provider" (ngModelChange)="onProviderChange($event)">
                   <option value="auto">Automático</option>
                   <option value="openai">OpenAI</option>
                   <option value="claude">Claude (Anthropic)</option>
@@ -710,7 +715,7 @@ function blankAgent(): Agent {
                 } @else if (modelsLoading()) {
                   <p class="field-hint">Consultando los modelos disponibles…</p>
                 } @else {
-                  <select class="select" [(ngModel)]="form.aiModel" (ngModelChange)="onModelChange($event)">
+                  <select class="select" aria-label="Modelo" [(ngModel)]="form.aiModel" (ngModelChange)="onModelChange($event)">
                     <option value="">Predeterminado del proveedor</option>
                     @for (m of models(); track m.id) {
                       <option [value]="m.id">{{ m.label }}{{ m.recommended ? ' — recomendado' : '' }}</option>
@@ -743,17 +748,17 @@ function blankAgent(): Agent {
               }
               <div class="field-row">
                 <div class="field">
-                  <label class="field-label">Temperatura: {{ form.temperature }}</label>
-                  <input type="range" min="0" max="1" step="0.1" [(ngModel)]="form.temperature" />
+                  <label for="ai-agents-campo-16" class="field-label">Temperatura: {{ form.temperature }}</label>
+                  <input id="ai-agents-campo-16" type="range" min="0" max="1" step="0.1" [(ngModel)]="form.temperature" />
                 </div>
                 <div class="field">
-                  <label class="field-label">Máx. tokens</label>
-                  <input class="input" type="number" [(ngModel)]="form.maxTokens" min="100" max="4000" />
+                  <label for="ai-agents-campo-17" class="field-label">Máx. tokens</label>
+                  <input id="ai-agents-campo-17" class="input" type="number" [(ngModel)]="form.maxTokens" min="100" max="4000" />
                 </div>
               </div>
               <div class="field">
-                <label class="field-label">Fragmentos a recuperar (topK)</label>
-                <input class="input" type="number" [(ngModel)]="form.topK" min="1" max="15" />
+                <label for="ai-agents-campo-18" class="field-label">Fragmentos a recuperar (topK)</label>
+                <input id="ai-agents-campo-18" class="input" type="number" [(ngModel)]="form.topK" min="1" max="15" />
               </div>
               <div class="field">
                 <label class="field-label" for="reply-delay">Espera antes de responder (segundos)</label>
@@ -764,67 +769,36 @@ function blankAgent(): Agent {
             }
 
           </div>
+          </div>
+          <aside class="live" aria-labelledby="agent-live-title">
+            <h2 id="agent-live-title"><lucide-icon [img]="FlaskConical" [size]="16" [strokeWidth]="2.5"></lucide-icon> Prueba en vivo</h2>
+            @if (form._id) {
+              <app-agent-playground [agentId]="form._id" [greeting]="form.greeting || ''" [stale]="isDirty()" (saveRequested)="save()" />
+            } @else {
+              <p class="live-empty">Crea el agente y podrás conversar con él aquí mientras lo ajustas.</p>
+            }
+          </aside>
+          </div>
       </app-form-page>
     }
 
     <!-- ───────── Playground Drawer ───────── -->
     @if (playgroundAgent()) {
-      <div class="overlay" (click)="closePlayground()" role="dialog" aria-modal="true">
+      <div class="overlay" (click)="closePlayground()" role="dialog" aria-modal="true" aria-labelledby="dlg-ai-agents-1" appDialogFocus (dialogEscape)="closePlayground()">
         <aside class="drawer" (click)="$event.stopPropagation()">
           <div class="drawer-header">
             <div class="drawer-title-group">
-              <h2><lucide-icon [img]="FlaskConical" [size]="20" [strokeWidth]="2.5"></lucide-icon> Probar: {{ playgroundAgent()!.name }}</h2>
+              <h2 id="dlg-ai-agents-1"><lucide-icon [img]="FlaskConical" [size]="20" [strokeWidth]="2.5"></lucide-icon> Probar: {{ playgroundAgent()!.name }}</h2>
               <p class="subtitle">Conversa con el agente antes de publicarlo.</p>
             </div>
             <div class="header-right">
-              <button class="btn btn-ghost btn-sm" (click)="resetChat()">Reiniciar</button>
               <button class="btn btn-ghost btn-icon" (click)="closePlayground()" aria-label="Cerrar">
                 <lucide-icon [img]="X" [size]="20" [strokeWidth]="2.5"></lucide-icon>
               </button>
             </div>
           </div>
 
-          <div class="chat-scroll">
-            @if (chat().length === 0) {
-              <div class="chat-empty">
-                <lucide-icon [img]="Sparkles" [size]="28" [strokeWidth]="1.5" style="color:var(--color-brand)"></lucide-icon>
-                <p>{{ playgroundAgent()!.greeting || 'Escribe un mensaje para empezar a probar el agente.' }}</p>
-              </div>
-            }
-            @for (m of chat(); track $index) {
-              @if (m.content) {
-                <div class="bubble" [class.user]="m.role === 'user'" [class.assistant]="m.role === 'assistant'">
-                  <app-rich-text [text]="m.content" />
-                </div>
-              }
-              @if (m.silent) {
-                <div class="sim-note">
-                  <lucide-icon [img]="MessageSquareOff" [size]="13" [strokeWidth]="2.5"></lucide-icon>
-                  No respondería: <strong>{{ m.silent.reason }}</strong>
-                </div>
-              }
-              <!-- El playground muestra exactamente lo que vería el cliente.
-                   La derivación no se anota: el backend la sigue devolviendo en
-                   el campo handoff por si se quiere mostrar en otro sitio. -->
-              @for (f of m.files ?? []; track f) {
-                <div class="sim-note">
-                  <lucide-icon [img]="Paperclip" [size]="13" [strokeWidth]="2.5"></lucide-icon>
-                  Enviaría el archivo <strong>{{ f }}</strong>
-                </div>
-              }
-            }
-            @if (sending()) {
-              <div class="bubble assistant typing">Escribiendo…</div>
-            }
-          </div>
-
-          <div class="chat-input">
-            <textarea class="input" [(ngModel)]="chatInput" rows="1" placeholder="Escribe un mensaje…"
-              (keydown.enter)="$event.preventDefault(); sendChat()"></textarea>
-            <button class="btn btn-primary btn-icon" [disabled]="sending() || !chatInput.trim()" (click)="sendChat()">
-              <lucide-icon [img]="Send" [size]="18" [strokeWidth]="2.5"></lucide-icon>
-            </button>
-          </div>
+          <app-agent-playground [agentId]="playgroundAgent()!._id!" [greeting]="playgroundAgent()!.greeting || ''" />
         </aside>
       </div>
     }
@@ -929,25 +903,17 @@ function blankAgent(): Agent {
     .doc-name { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .doc-meta { font-size: 12px; color: var(--color-text-muted); }
     .doc-meta .proc { color: var(--color-brand); }
-    .doc-meta .err { color: var(--color-error); }
+    .doc-meta .err { color: var(--color-error-text); }
 
-    /* Chat playground */
-    .chat-scroll { flex: 1; overflow-y: auto; padding: 24px 32px; display: flex; flex-direction: column; gap: 12px; background: var(--color-bg-app); }
-    .chat-empty { margin: auto; text-align: center; color: var(--color-text-muted); display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 280px; }
-    .bubble { max-width: 80%; padding: 12px 16px; border-radius: 18px; font-size: 14px; line-height: 1.45; white-space: pre-wrap; }
-    .bubble.user { --rich-text-link: inherit; align-self: flex-end; background: var(--color-brand); color: #fff; border-bottom-right-radius: 6px; }
-    .bubble.assistant { align-self: flex-start; background: #fff; color: var(--color-text-main); border: 1px solid var(--color-border); border-bottom-left-radius: 6px; }
-    .bubble.typing { opacity: .6; font-style: italic; }
-    /* Anotación de simulación: se distingue a propósito de una burbuja, para
-       que no parezca algo que el agente le dice al cliente. */
-    .sim-note { align-self: flex-start; display: flex; align-items: center; gap: 6px; max-width: 90%;
-      font-size: 12px; font-weight: 600; color: var(--color-text-muted);
-      background: var(--color-bg-light); border: 1px dashed var(--color-border);
-      border-radius: var(--radius-sm); padding: 7px 12px; }
-    .sim-note strong { font-weight: 700; }
-
-    .chat-input { display: flex; gap: 10px; padding: 16px 24px; border-top: 1px solid var(--color-border); flex-shrink: 0; align-items: flex-end; }
-    .chat-input .input { flex: 1; resize: none; max-height: 120px; }
+    .editor-grid { display: grid; gap: 32px; align-items: start; }
+    .editor-main { min-width: 0; }
+    .live { display: flex; flex-direction: column; height: 520px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden; background: var(--color-white); }
+    .live h2 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 16px 20px; font-size: 15px; font-weight: 700; border-bottom: 1px solid var(--color-border); }
+    .live-empty { margin: auto; padding: 24px; max-width: 260px; text-align: center; font-size: 14px; color: var(--color-text-muted); }
+    @media (min-width: 1200px) {
+      .editor-grid { grid-template-columns: minmax(0, 1fr) 400px; }
+      .live { position: sticky; top: 0; height: calc(100dvh - 190px); min-height: 420px; }
+    }
 
     @media (max-width: 768px) {
       .page { padding: 20px 16px; }
@@ -956,9 +922,6 @@ function blankAgent(): Agent {
       .header-right { flex-wrap: wrap; }
       .tabs { margin-bottom: 18px; }
       .field-row { flex-direction: column; gap: 0; }
-      .chat-scroll { padding: 18px; }
-      .chat-input { padding: 12px 16px; }
-      .bubble { max-width: 90%; }
     }
 
     @media (max-width: 480px) {
@@ -1034,17 +997,6 @@ export class AiAgentsComponent implements OnInit {
 
   // playground
   playgroundAgent = signal<Agent | null>(null);
-  /** `files` y `handoff` son simulación del playground, no texto del agente. */
-  chat = signal<{
-    role: 'user' | 'assistant';
-    content: string;
-    files?: string[];
-    handoff?: { reason: string | null } | null;
-    /** El agente decidió no responder (HU10): se anota, no es una burbuja. */
-    silent?: { reason: string } | null;
-  }[]>([]);
-  chatInput = '';
-  sending = signal(false);
 
   @HostListener('document:keydown.escape')
   onEsc() {
@@ -1199,6 +1151,16 @@ export class AiAgentsComponent implements OnInit {
     this.loadModels(this.form.provider);
     this.loadDocs(a._id);
     this.loadFiles(a._id);
+  }
+
+  onTabKey(e: KeyboardEvent) {
+    const list = this.sections.map(t => t.key);
+    const at = list.indexOf(this.section());
+    const next = { ArrowRight: (at + 1) % list.length, ArrowLeft: (at - 1 + list.length) % list.length, Home: 0, End: list.length - 1 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    this.section.set(list[next]);
+    document.getElementById(`agent-tab-${list[next]}`)?.focus();
   }
 
   closeDrawer() { this.drawerOpen.set(false); }
@@ -1488,41 +1450,7 @@ export class AiAgentsComponent implements OnInit {
   // ---- Playground ----
   openPlayground(a: Agent) {
     this.playgroundAgent.set(a);
-    this.chat.set([]);
-    this.chatInput = '';
   }
   closePlayground() { this.playgroundAgent.set(null); }
-  resetChat() { this.chat.set([]); }
-
-  sendChat() {
-    const agent = this.playgroundAgent();
-    const text = this.chatInput.trim();
-    if (!agent || !text || this.sending()) return;
-    this.chat.update(c => [...c, { role: 'user', content: text }]);
-    this.chatInput = '';
-    this.sending.set(true);
-    this.http.post<{
-      reply: string; sources: number;
-      handoff: { reason: string | null } | null; files: string[];
-      silent?: { reason: string } | null;
-    }>(`${API}/ai-agents/${agent._id}/test`, {
-      // Solo el rol y el texto: las anotaciones de simulación no son historial.
-      // Un silencio viaja como turno vacío: el backend lo usa para no dejarlo
-      // callar dos veces seguidas.
-      messages: this.chat().map(m => ({ role: m.role, content: m.content })),
-    }).subscribe({
-      next: (r) => {
-        this.chat.update(c => [...c, {
-          role: 'assistant', content: r.reply, files: r.files, handoff: r.handoff, silent: r.silent,
-        }]);
-        this.sending.set(false);
-      },
-      error: (err) => {
-        this.chat.update(c => [...c, { role: 'assistant', content: '⚠️ ' + (err?.error?.message || 'Error al responder') }]);
-        this.sending.set(false);
-      },
-    });
-  }
-
   kchars(n: number): number { return Math.round(n / 1000); }
 }

@@ -222,7 +222,7 @@ export function toPage(f: DraftForm): GuidePage {
     .h2 { font-weight: 600; flex: 1; }
     .faq { display: grid; grid-template-columns: 1fr 2fr auto; gap: 8px; align-items: start; }
     .add { justify-self: start; margin-bottom: 16px; }
-    .warn { color: var(--color-warning); margin: 0; font-weight: 500; }
+    .warn { color: var(--color-warning-text); margin: 0; font-weight: 500; }
     h3 { margin: 0; font-size: 16px; font-family: var(--font-heading); }
     @media (max-width: 640px) { .grid-2, .faq { grid-template-columns: 1fr; } }
   `],

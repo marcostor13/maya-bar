@@ -224,6 +224,8 @@ export class ConversationsController {
     @Query('blocked') blocked?: string,
     @Query('assigned') assigned?: string,
     @Query('campaign') campaign?: string,
+    /** Chats de un cliente concreto, para abrirlos desde su ficha (HU141). */
+    @Query('customerId') customerId?: string,
   ) {
     assertRole(req.user.role, CRM_ROLES);
     const tenantId = req.user.tenantId;
@@ -231,7 +233,7 @@ export class ConversationsController {
       .split(',')
       .map((t) => t.trim())
       .filter(Boolean);
-    const [agent, customerIds] = await Promise.all([
+    const [agent, tagged] = await Promise.all([
       agentId && Types.ObjectId.isValid(agentId)
         ? this.tools.agentScope(tenantId, agentId)
         : undefined,
@@ -239,6 +241,16 @@ export class ConversationsController {
         ? this.tools.customerIdsByTags(tenantId, tagList)
         : undefined,
     ]);
+    let customerIds = tagged;
+    if (customerId) {
+      // Un id inválido no coincide con nadie: nunca devuelve toda la bandeja.
+      const only = Types.ObjectId.isValid(customerId)
+        ? [new Types.ObjectId(customerId)]
+        : [];
+      customerIds = tagged
+        ? only.filter((id) => tagged.some((t) => t.equals(id)))
+        : only;
+    }
     return this.service.listConversations(tenantId, {
       channel,
       accountId,

@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal, OnInit } from '@angular/core';
+import { TemplateChannelsComponent } from '../templates/template-channels';
+import { Component, computed, inject, input, output, signal, OnInit } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import {
@@ -56,12 +57,13 @@ function blankForm(): TemplateForm {
 @Component({
   selector: 'app-whatsapp-templates',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule, FormPageComponent],
+  imports: [FormsModule, LucideAngularModule, FormPageComponent, TemplateChannelsComponent],
   template: `
+    @if (!createOnly()) {
     <div class="page animate-fade-in">
       <div class="page-header">
         <div>
-          <h1 class="page-title">Plantillas de WhatsApp</h1>
+          <h1 class="page-title">Plantillas</h1>
           <p class="page-sub">Mensajes aprobados por Meta para iniciar conversaciones y campañas. Cada cuenta de WhatsApp tiene las suyas.</p>
         </div>
         <div class="header-actions">
@@ -75,6 +77,8 @@ function blankForm(): TemplateForm {
           </button>
         </div>
       </div>
+
+      <app-template-channels />
 
       @if (accountsLoading()) {
         <div class="state-box"><lucide-icon [img]="RefreshCw" [size]="20" class="spin"></lucide-icon> Cargando cuentas…</div>
@@ -167,7 +171,7 @@ function blankForm(): TemplateForm {
                     <lucide-icon [img]="Pencil" [size]="14"></lucide-icon>
                   </button>
                   <button class="btn btn-sm btn-ghost btn-icon" (click)="remove(t)" title="Eliminar">
-                    <lucide-icon [img]="Trash2" [size]="14" style="color: var(--color-error);"></lucide-icon>
+                    <lucide-icon [img]="Trash2" [size]="14" style="color: var(--color-error-text);"></lucide-icon>
                   </button>
                 </div>
               </article>
@@ -176,13 +180,14 @@ function blankForm(): TemplateForm {
         }
       }
     </div>
+    }
 
     <!-- ══ Creación / edición (pantalla completa) ══ -->
     @if (form()) {
       <app-form-page
         [title]="form()!._id ? 'Editar plantilla' : 'Nueva plantilla'"
-        backLabel="Plantillas de WhatsApp"
-        [urlKey]="form()!._id || 'nuevo'"
+        [backLabel]="createOnly() ? 'Volver a la campaña' : 'Plantillas'"
+        [urlKey]="createOnly() ? '' : (form()!._id || 'nuevo')"
         [dirty]="isDirty()"
         (closed)="closeForm()">
         <ng-container formActions>
@@ -204,16 +209,16 @@ function blankForm(): TemplateForm {
 
             <!-- Identidad -->
             <div class="field">
-              <label class="label">Nombre *</label>
-              <input class="input" [(ngModel)]="form()!.name" [disabled]="!!form()!._id"
+              <label for="whatsapp-templates-campo-1" class="label">Nombre *</label>
+              <input id="whatsapp-templates-campo-1" class="input" [(ngModel)]="form()!.name" [disabled]="!!form()!._id"
                 (ngModelChange)="normalizeName($event)" placeholder="promo_verano_2026" />
               <span class="field-hint">Solo minúsculas, números y guiones bajos.</span>
             </div>
 
             <div class="field-row">
               <div class="field">
-                <label class="label">Categoría *</label>
-                <select class="select" [(ngModel)]="form()!.category" [disabled]="categoryLocked()">
+                <label for="whatsapp-templates-campo-2" class="label">Categoría *</label>
+                <select id="whatsapp-templates-campo-2" class="select" [(ngModel)]="form()!.category" [disabled]="categoryLocked()">
                   <option value="MARKETING">Marketing — promociones y ofertas</option>
                   <option value="UTILITY">Utilidad — confirmaciones y avisos</option>
                   <option value="AUTHENTICATION">Autenticación — códigos de verificación</option>
@@ -223,8 +228,8 @@ function blankForm(): TemplateForm {
                 }
               </div>
               <div class="field">
-                <label class="label">Idioma *</label>
-                <select class="select" [(ngModel)]="form()!.language" [disabled]="!!form()!._id">
+                <label for="whatsapp-templates-campo-3" class="label">Idioma *</label>
+                <select id="whatsapp-templates-campo-3" class="select" [(ngModel)]="form()!.language" [disabled]="!!form()!._id">
                   @for (l of languages; track l.code) {
                     <option [value]="l.code">{{ l.label }}</option>
                   }
@@ -254,14 +259,14 @@ function blankForm(): TemplateForm {
 
               <div class="field-row">
                 <div class="field">
-                  <label class="label">Caduca a los (minutos)</label>
-                  <input class="input" type="number" min="1" max="90"
+                  <label for="whatsapp-templates-campo-4" class="label">Caduca a los (minutos)</label>
+                  <input id="whatsapp-templates-campo-4" class="input" type="number" min="1" max="90"
                     [(ngModel)]="form()!.auth.codeExpirationMinutes" placeholder="10" />
                   <span class="field-hint">Entre 1 y 90. Vacío = sin aviso de caducidad.</span>
                 </div>
                 <div class="field">
-                  <label class="label">Entrega del código *</label>
-                  <select class="select" [(ngModel)]="form()!.auth.otpType">
+                  <label for="whatsapp-templates-campo-5" class="label">Entrega del código *</label>
+                  <select id="whatsapp-templates-campo-5" class="select" [(ngModel)]="form()!.auth.otpType">
                     <option value="COPY_CODE">Copiar código</option>
                     <option value="ONE_TAP">Autorrelleno con un toque</option>
                     <option value="ZERO_TAP">Autorrelleno sin toques</option>
@@ -270,23 +275,23 @@ function blankForm(): TemplateForm {
               </div>
 
               <div class="field">
-                <label class="label">Texto del botón <span class="opt">(opcional)</span></label>
-                <input class="input" [(ngModel)]="form()!.auth.buttonText" maxlength="25" placeholder="Copiar código" />
+                <label for="whatsapp-templates-campo-6" class="label">Texto del botón <span class="opt">(opcional)</span></label>
+                <input id="whatsapp-templates-campo-6" class="input" [(ngModel)]="form()!.auth.buttonText" maxlength="25" placeholder="Copiar código" />
               </div>
 
               @if (form()!.auth.otpType !== 'COPY_CODE') {
                 <div class="field">
-                  <label class="label">Texto de autorrelleno <span class="opt">(opcional)</span></label>
-                  <input class="input" [(ngModel)]="form()!.auth.autofillText" maxlength="25" placeholder="Autorrellenar" />
+                  <label for="whatsapp-templates-campo-7" class="label">Texto de autorrelleno <span class="opt">(opcional)</span></label>
+                  <input id="whatsapp-templates-campo-7" class="input" [(ngModel)]="form()!.auth.autofillText" maxlength="25" placeholder="Autorrellenar" />
                 </div>
                 <div class="field-row">
                   <div class="field">
-                    <label class="label">Paquete Android *</label>
-                    <input class="input" [(ngModel)]="form()!.auth.packageName" placeholder="com.miempresa.app" />
+                    <label for="whatsapp-templates-campo-8" class="label">Paquete Android *</label>
+                    <input id="whatsapp-templates-campo-8" class="input" [(ngModel)]="form()!.auth.packageName" placeholder="com.miempresa.app" />
                   </div>
                   <div class="field">
-                    <label class="label">Hash de firma *</label>
-                    <input class="input" [(ngModel)]="form()!.auth.signatureHash" placeholder="K8a/AINcGX7" />
+                    <label for="whatsapp-templates-campo-9" class="label">Hash de firma *</label>
+                    <input id="whatsapp-templates-campo-9" class="input" [(ngModel)]="form()!.auth.signatureHash" placeholder="K8a/AINcGX7" />
                   </div>
                 </div>
               }
@@ -295,8 +300,8 @@ function blankForm(): TemplateForm {
             <!-- Cabecera -->
             <div class="section-sep">Cabecera <span>(opcional)</span></div>
             <div class="field">
-              <label class="label">Tipo</label>
-              <select class="select" [(ngModel)]="form()!.headerFormat">
+              <label for="whatsapp-templates-campo-10" class="label">Tipo</label>
+              <select id="whatsapp-templates-campo-10" class="select" [(ngModel)]="form()!.headerFormat">
                 <option value="">Sin cabecera</option>
                 <option value="TEXT">Texto</option>
                 <option value="IMAGE">Imagen</option>
@@ -308,21 +313,21 @@ function blankForm(): TemplateForm {
 
             @if (form()!.headerFormat === 'TEXT') {
               <div class="field">
-                <label class="label">Texto de la cabecera</label>
-                <input class="input" [(ngModel)]="form()!.headerText" maxlength="60"
+                <label for="whatsapp-templates-campo-11" class="label">Texto de la cabecera</label>
+                <input id="whatsapp-templates-campo-11" class="input" [(ngModel)]="form()!.headerText" maxlength="60"
                   placeholder="Oferta para &#123;&#123;1&#125;&#125;" />
                 <span class="field-hint">Máximo 60 caracteres y una sola variable.</span>
               </div>
               @if (headerHasVariable()) {
                 <div class="field">
-                  <label class="label">Ejemplo de la variable *</label>
-                  <input class="input" [(ngModel)]="form()!.headerExample" placeholder="Marcos" />
+                  <label for="whatsapp-templates-campo-12" class="label">Ejemplo de la variable *</label>
+                  <input id="whatsapp-templates-campo-12" class="input" [(ngModel)]="form()!.headerExample" placeholder="Marcos" />
                 </div>
               }
             } @else if (isMediaHeader()) {
               <div class="field">
-                <label class="label">Archivo de ejemplo *</label>
-                <input type="file" #headerFile hidden (change)="uploadHeader($event)"
+                <label for="whatsapp-templates-campo-13" class="label">Archivo de ejemplo *</label>
+                <input id="whatsapp-templates-campo-13" type="file" #headerFile hidden (change)="uploadHeader($event)"
                   [accept]="acceptFor(form()!.headerFormat)" />
 
                 @if (form()!.headerMediaUrl || form()!.headerHandle) {
@@ -360,8 +365,8 @@ function blankForm(): TemplateForm {
             <!-- Cuerpo -->
             <div class="section-sep">Cuerpo</div>
             <div class="field">
-              <label class="label">Mensaje *</label>
-              <textarea class="textarea" rows="5" maxlength="1024"
+              <label for="whatsapp-templates-campo-14" class="label">Mensaje *</label>
+              <textarea id="whatsapp-templates-campo-14" class="textarea" rows="5" maxlength="1024"
                 [ngModel]="form()!.body" (ngModelChange)="onBodyChange($event)"
                 placeholder="Hola &#123;&#123;1&#125;&#125;, tenemos &#123;&#123;2&#125;&#125; de descuento esta semana."></textarea>
               <span class="field-hint">Usa &#123;&#123;1&#125;&#125;, &#123;&#123;2&#125;&#125;… para las variables. {{ form()!.body.length }}/1024</span>
@@ -382,8 +387,8 @@ function blankForm(): TemplateForm {
             }
 
             <div class="field">
-              <label class="label">Pie <span class="opt">(opcional)</span></label>
-              <input class="input" [(ngModel)]="form()!.footer" maxlength="60"
+              <label for="whatsapp-templates-campo-15" class="label">Pie <span class="opt">(opcional)</span></label>
+              <input id="whatsapp-templates-campo-15" class="input" [(ngModel)]="form()!.footer" maxlength="60"
                 placeholder="Responde BAJA para dejar de recibir mensajes" />
             </div>
 
@@ -399,7 +404,7 @@ function blankForm(): TemplateForm {
                     <option value="COPY_CODE">Copiar código</option>
                   </select>
                   <button class="btn btn-sm btn-ghost btn-icon" (click)="removeButton($index)" aria-label="Quitar botón">
-                    <lucide-icon [img]="Trash2" [size]="14" style="color: var(--color-error);"></lucide-icon>
+                    <lucide-icon [img]="Trash2" [size]="14" style="color: var(--color-error-text);"></lucide-icon>
                   </button>
                 </div>
 
@@ -541,7 +546,7 @@ function blankForm(): TemplateForm {
     .pv-buttons { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; border-top: 1px solid rgba(15,23,42,0.08); padding-top: 8px; }
     .pv-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; font-weight: 600; color: #0EA5E9; }
 
-    .tpl-reject { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; color: var(--color-error); }
+    .tpl-reject { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; color: var(--color-error-text); }
     .tpl-card-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: auto; }
     .quality { font-size: 11px; color: var(--color-text-muted); margin-right: auto; }
 
@@ -604,6 +609,13 @@ function blankForm(): TemplateForm {
   `],
 })
 export class WhatsappTemplatesComponent implements OnInit {
+  /** Solo el formulario de alta, encima de otra pantalla (la campaña que la necesita). */
+  createOnly = input(false);
+  /** Nombre de la plantilla recién enviada a Meta. */
+  created = output<string>();
+  /** Se cerró el alta sin crear nada. */
+  finished = output<void>();
+
   private api = inject(AccountsApiService);
   private http = inject(HttpClient);
   private toast = inject(ToastService);
@@ -676,8 +688,14 @@ export class WhatsappTemplatesComponent implements OnInit {
         this.accountsLoading.set(false);
         const preferred = list.find(a => a.isDefault && a.ready) ?? list.find(a => a.ready) ?? list[0];
         if (preferred) this.setAccount(preferred._id);
+        if (!this.createOnly()) return;
+        if (preferred?.ready) this.newTemplate();
+        else {
+          this.toast.warning('Conecta una cuenta de WhatsApp en Configuración para crear plantillas');
+          this.finished.emit();
+        }
       },
-      error: () => { this.accountsLoading.set(false); this.toast.error('No se pudieron cargar las cuentas'); },
+      error: () => { this.accountsLoading.set(false); if (this.createOnly()) this.finished.emit(); this.toast.error('No se pudieron cargar las cuentas'); },
     });
   }
 
@@ -748,7 +766,11 @@ export class WhatsappTemplatesComponent implements OnInit {
     this.formSnapshot = snapshotOf(this.form());
   }
 
-  closeForm() { this.form.set(null); this.formError.set(''); }
+  closeForm(done = false) {
+    this.form.set(null);
+    this.formError.set('');
+    if (this.createOnly() && !done) this.finished.emit();
+  }
 
   /** Foto del formulario al abrirlo, para avisar de cambios sin guardar. */
   private formSnapshot = '';
@@ -858,9 +880,10 @@ export class WhatsappTemplatesComponent implements OnInit {
     this.formError.set('');
     const done = (message: string) => {
       this.saving.set(false);
-      this.closeForm();
-      this.load();
+      this.closeForm(true);
       this.toast.success(message);
+      if (this.createOnly()) this.created.emit(f.name.trim());
+      else this.load();
     };
     const fail = (err: { error?: { message?: string } }) => {
       this.saving.set(false);

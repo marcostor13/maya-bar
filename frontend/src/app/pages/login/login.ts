@@ -42,8 +42,8 @@ export function loginErrorMessage(err: { status?: number; error?: { message?: un
         @if (view() === 'login') {
           <form [formGroup]="form" (ngSubmit)="onSubmit()">
             <div class="form-group">
-              <label>Email</label>
-              <input class="input" formControlName="email" type="email" placeholder="tu@email.com" autocomplete="email" />
+              <label for="login-campo-1">Email</label>
+              <input id="login-campo-1" class="input" formControlName="email" type="email" placeholder="tu@email.com" autocomplete="email" />
             </div>
             <div class="form-group">
               <div class="label-row">
@@ -130,8 +130,8 @@ export function loginErrorMessage(err: { status?: number; error?: { message?: un
         } @else if (view() === 'forgot') {
           <form (ngSubmit)="onForgotSubmit()">
             <div class="form-group">
-              <label>Email de tu cuenta</label>
-              <input class="input" type="email" [value]="forgotEmail()" (input)="forgotEmail.set($any($event.target).value)" placeholder="tu@email.com" />
+              <label for="login-campo-2">Email de tu cuenta</label>
+              <input id="login-campo-2" class="input" type="email" [value]="forgotEmail()" (input)="forgotEmail.set($any($event.target).value)" placeholder="tu@email.com" />
             </div>
             <button type="submit" class="btn btn-primary submit-btn" [disabled]="loading() || !forgotEmail()">
               @if (loading()) { Enviando... } @else { Enviar código }
@@ -142,12 +142,12 @@ export function loginErrorMessage(err: { status?: number; error?: { message?: un
           <form (ngSubmit)="onResetSubmit()">
             <p style="font-size:13px; color:var(--color-text-muted); margin-bottom:16px;">Se ha enviado un código de 6 dígitos a <strong>{{ forgotEmail() }}</strong></p>
             <div class="form-group">
-              <label>Código de recuperación</label>
-              <input class="input" type="text" [value]="resetCode()" (input)="resetCode.set($any($event.target).value)" placeholder="123456" />
+              <label for="login-campo-3">Código de recuperación</label>
+              <input id="login-campo-3" class="input" type="text" [value]="resetCode()" (input)="resetCode.set($any($event.target).value)" placeholder="123456" />
             </div>
             <div class="form-group">
-              <label>Nueva contraseña</label>
-              <input class="input" type="password" [value]="newPassword()" (input)="newPassword.set($any($event.target).value)" placeholder="••••••••" />
+              <label for="login-campo-4">Nueva contraseña</label>
+              <input id="login-campo-4" class="input" type="password" [value]="newPassword()" (input)="newPassword.set($any($event.target).value)" placeholder="••••••••" />
             </div>
             <button type="submit" class="btn btn-primary submit-btn" [disabled]="loading() || !resetCode() || !newPassword()">
               @if (loading()) { Guardando... } @else { Cambiar contraseña }

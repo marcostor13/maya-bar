@@ -8,6 +8,7 @@ import { ConfirmService } from '../../shared/confirm';
 import { FormPageComponent } from '../../shared/form-page';
 import { environment } from '../../../environments/environment';
 import { PERIOD_LABEL, PLAN_OPTIONS, RECEIPT_STATUS, SUB_STATUS, money, planName } from './billing-admin.shared';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 interface ReceiptView { status: string; code?: string; pdfUrl?: string; error?: string; skippedReason?: string }
 export interface SubscriptionDetail {
@@ -41,7 +42,7 @@ type Modal = 'plan' | 'refund' | null;
 @Component({
   selector: 'app-subscription-detail',
   standalone: true,
-  imports: [DatePipe, FormsModule, LucideAngularModule, FormPageComponent],
+  imports: [DialogFocusDirective, DatePipe, FormsModule, LucideAngularModule, FormPageComponent],
   template: `
     <app-form-page
       [title]="d()?.tenant?.name ?? 'Suscripción'"
@@ -145,7 +146,7 @@ type Modal = 'plan' | 'refund' | null;
 
     @if (modal() === 'refund' && refunding(); as rp) {
       <div class="overlay" (click)="modal.set(null)">
-        <form class="modal card modal-card" role="dialog" aria-modal="true" aria-labelledby="refund-title" (click)="$event.stopPropagation()" (ngSubmit)="refund()">
+        <form class="modal card modal-card" role="dialog" aria-modal="true" aria-labelledby="refund-title" (click)="$event.stopPropagation()" (ngSubmit)="refund()" appDialogFocus (dialogEscape)="modal.set(null)">
           <h3 id="refund-title">Reembolsar {{ money(rp.amount, rp.currency) }}</h3>
           <p class="muted small">{{ rp.provider === 'mercadopago' ? 'Se devuelve por Mercado Pago' : 'El dinero lo devuelves tú' }} y se emite la nota de crédito. La suscripción no cambia.</p>
           <label for="refund-reason">Motivo</label>
@@ -160,7 +161,7 @@ type Modal = 'plan' | 'refund' | null;
 
     @if (modal() === 'plan') {
       <div class="overlay" (click)="modal.set(null)">
-        <form class="modal card modal-card" role="dialog" aria-modal="true" aria-labelledby="plan-title" (click)="$event.stopPropagation()" (ngSubmit)="changePlan()">
+        <form class="modal card modal-card" role="dialog" aria-modal="true" aria-labelledby="plan-title" (click)="$event.stopPropagation()" (ngSubmit)="changePlan()" appDialogFocus (dialogEscape)="modal.set(null)">
           <h3 id="plan-title">Cambiar plan o precio</h3>
           <p class="muted small">El precio pactado reemplaza al de catálogo y al cupón. El periodo pagado no cambia.</p>
           <label for="cp-plan">Plan</label>

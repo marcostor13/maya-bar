@@ -1,7 +1,7 @@
+import { TemplateChannelsComponent } from './template-channels';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { Subject, Subscription, debounceTime, switchMap } from 'rxjs';
 import {
   LucideAngularModule, Plus, Pencil, Trash2, X, MessageSquare, MessageCircle, Mail,
@@ -28,22 +28,18 @@ const CHANNELS: { key: MessageChannel; label: string }[] = [
 @Component({
   selector: 'app-message-templates',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule, DatePipe, RouterLink, VariableChipsComponent, FormPageComponent],
+  imports: [FormsModule, LucideAngularModule, DatePipe, VariableChipsComponent, FormPageComponent, TemplateChannelsComponent],
   template: `
     <div class="page animate-fade-in">
       <div class="page-header">
         <div>
-          <h1>Plantillas de mensaje</h1>
+          <h1>Plantillas</h1>
           <p class="page-sub">
             Textos reutilizables con variables para SMS, WhatsApp y correo. Cada variable se
             sustituye por el dato de cada contacto al enviar.
           </p>
         </div>
         <div class="header-actions">
-          <a class="btn btn-secondary" routerLink="/plantillas-email">
-            <lucide-icon [img]="LayoutTemplate" [size]="16"></lucide-icon>
-            Plantillas de email
-          </a>
           @if (canCreate()) {
             <button class="btn btn-primary" (click)="open(null)">
               <lucide-icon [img]="Plus" [size]="17" [strokeWidth]="2.5"></lucide-icon>
@@ -53,10 +49,12 @@ const CHANNELS: { key: MessageChannel; label: string }[] = [
         </div>
       </div>
 
-      <div class="chips" role="tablist" aria-label="Canal">
-        <button class="chip" [class.active]="filter() === ''" (click)="filter.set('')">Todas ({{ templates().length }})</button>
+      <app-template-channels />
+
+      <div class="chips" role="group" aria-label="Dónde se usa el texto">
+        <button class="chip" [class.active]="filter() === ''" [attr.aria-pressed]="filter() === ''" (click)="filter.set('')">Todas ({{ templates().length }})</button>
         @for (c of channels; track c.key) {
-          <button class="chip" [class.active]="filter() === c.key" (click)="filter.set(c.key)">
+          <button class="chip" [class.active]="filter() === c.key" [attr.aria-pressed]="filter() === c.key" (click)="filter.set(c.key)">
             {{ c.label }} ({{ count(c.key) }})
           </button>
         }
@@ -222,9 +220,9 @@ const CHANNELS: { key: MessageChannel; label: string }[] = [
     .field .chips { margin-bottom:0; }
     .label { font-size:13px; font-weight:600; color:var(--color-text-main); }
     .counter { display:flex; justify-content:space-between; font-size:12px; color:var(--color-text-muted); }
-    .counter.warn { color:var(--color-warning); }
+    .counter.warn { color:var(--color-warning-text); }
     .hint { display:flex; align-items:center; gap:6px; margin:0; font-size:12px; color:var(--color-text-muted); }
-    .hint.warn { color:var(--color-warning); }
+    .hint.warn { color:var(--color-warning-text); }
     .bubble-wrap { background:var(--color-bg-app); border-radius:var(--radius-md); padding:16px; }
     .bubble-subject { margin:0 0 8px; font-weight:600; font-size:13px; }
     .bubble { background:var(--color-white); border-radius:var(--radius-md); padding:12px 14px; font-size:14px;

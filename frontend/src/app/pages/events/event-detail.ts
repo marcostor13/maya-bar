@@ -244,7 +244,7 @@ import { EventStatsTabComponent } from './tabs/event-stats-tab';
       border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);
     }
     .save-state { font-size: 14px; font-weight: 600; color: var(--color-text-muted); }
-    .save-state.dirty { color: var(--color-warning); }
+    .save-state.dirty { color: var(--color-warning-text); }
     .tab-ai { color: var(--color-brand); opacity: 0.8; }
     .tab-ai.active { opacity: 1; }
     .tab-badge { background: var(--color-brand); color: #fff; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 99px; min-width: 18px; text-align: center; }

@@ -19,7 +19,7 @@ export const USER_DIALOG_STYLES = `
   .ud-option input { margin-top: 3px; accent-color: var(--color-brand); }
   .ud-option strong { display: block; font-size: 14px; color: var(--color-text-main); }
   .ud-option small { display: block; font-size: 12.5px; color: var(--color-text-muted); margin-top: 2px; }
-  .ud-error { font-size: 13px; color: var(--color-error); margin: 0 0 12px; }
+  .ud-error { font-size: 13px; color: var(--color-error-text); margin: 0 0 12px; }
   .ud-muted { font-size: 14px; color: var(--color-text-muted); margin: 0 0 14px; }
   .ud-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
   .ud-cred { background: var(--color-bg-light); border-radius: var(--radius-sm); padding: 16px;

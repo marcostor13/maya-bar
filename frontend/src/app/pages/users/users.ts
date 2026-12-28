@@ -14,6 +14,7 @@ import { ConfirmService } from '../../shared/confirm';
 import { FormPageComponent, snapshotOf } from '../../shared/form-page';
 import { AuthService } from '../../auth/auth.service';
 import { environment } from '../../../environments/environment';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 interface TenantUser {
   _id: string;
@@ -35,7 +36,7 @@ const STAFF_ROLES = ['TENANT_ADMIN', 'MANAGER', 'HOST', 'SERVER', 'KITCHEN', 'BA
 @Component({
   selector: 'app-users',
   standalone: true,
-  imports: [
+  imports: [DialogFocusDirective, 
     FormsModule, DatePipe, LucideAngularModule, RolesMatrixComponent, ResetAccessDialogComponent,
     UserDeleteDialogComponent, TransferAdminDialogComponent, UserAuditComponent, FormPageComponent,
   ],
@@ -259,8 +260,8 @@ const STAFF_ROLES = ['TENANT_ADMIN', 'MANAGER', 'HOST', 'SERVER', 'KITCHEN', 'BA
     <!-- Modal: temp password revealed after creation -->
     @if (createdCredentials()) {
       <div class="overlay">
-        <div class="modal card">
-          <h2>Usuario creado</h2>
+        <div class="modal card" role="dialog" aria-modal="true" aria-labelledby="dlg-users-1" appDialogFocus>
+          <h2 id="dlg-users-1">Usuario creado</h2>
           <p class="modal-sub">Comparte estas credenciales con el usuario. La contraseña solo se muestra una vez.</p>
 
           <div class="cred-block">
@@ -306,7 +307,7 @@ const STAFF_ROLES = ['TENANT_ADMIN', 'MANAGER', 'HOST', 'SERVER', 'KITCHEN', 'BA
     .field-hint { font-size: 12px; color: var(--color-text-muted); margin: 0 0 8px; line-height: 1.5; }
     .td-locals { font-size: 13px; color: var(--color-text-muted); }
 
-    .danger-text { color: var(--color-error); }
+    .danger-text { color: var(--color-error-text); }
     .danger-text:hover { background: #FEF2F2; }
     .tabs-row { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
     .header-actions { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -318,7 +319,7 @@ const STAFF_ROLES = ['TENANT_ADMIN', 'MANAGER', 'HOST', 'SERVER', 'KITCHEN', 'BA
     .search .input { padding-left: 38px; width: 100%; }
     .td-access { font-size: 13px; color: var(--color-text-muted); white-space: nowrap; }
     .badge-me { display: inline-block; margin-left: 6px; font-size: 10px; font-weight: 700; padding: 2px 7px;
-      border-radius: var(--radius-pill); background: var(--color-brand-light); color: var(--color-brand); }
+      border-radius: var(--radius-pill); background: var(--color-brand-light); color: var(--color-brand-text); }
     .tab-btn { padding: 8px 18px; border-radius: var(--radius-pill);
       border: 1px solid var(--color-border); background: #fff; font-size: 13px;
       font-weight: 600; color: var(--color-text-muted); cursor: pointer;
@@ -441,7 +442,7 @@ const STAFF_ROLES = ['TENANT_ADMIN', 'MANAGER', 'HOST', 'SERVER', 'KITCHEN', 'BA
 
     .form-error {
       font-size: 13px;
-      color: var(--color-error);
+      color: var(--color-error-text);
       margin: 0;
     }
 

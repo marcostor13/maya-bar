@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { LucideAngularModule, MessageCircle, Instagram, Facebook, CheckCircle2, AlertTriangle, Plug } from 'lucide-angular';
 import { AccountsApiService } from '../../core/api/accounts-api.service';
 import type { ChannelKey, ChannelOverview } from '../../shared/models/accounts.model';
@@ -10,7 +11,6 @@ interface Row {
   icon: typeof Instagram;
   color: string;
   bg: string;
-  anchor: string;
   state: 'ok' | 'reconnect' | 'none';
   stateText: string;
   action: string;
@@ -18,17 +18,17 @@ interface Row {
   count: number;
 }
 
-const META: Record<ChannelKey, Pick<Row, 'name' | 'icon' | 'color' | 'bg' | 'anchor'>> = {
-  whatsapp: { name: 'WhatsApp', icon: MessageCircle, color: 'var(--color-whatsapp)', bg: 'var(--color-whatsapp-light)', anchor: 'cfg-wa' },
-  instagram: { name: 'Instagram', icon: Instagram, color: 'var(--color-instagram)', bg: 'var(--color-instagram-light)', anchor: 'cfg-ig' },
-  messenger: { name: 'Messenger', icon: Facebook, color: 'var(--color-messenger)', bg: 'var(--color-messenger-light)', anchor: 'cfg-fb' },
+const META: Record<ChannelKey, Pick<Row, 'name' | 'icon' | 'color' | 'bg'>> = {
+  whatsapp: { name: 'WhatsApp', icon: MessageCircle, color: 'var(--color-whatsapp)', bg: 'var(--color-whatsapp-light)' },
+  instagram: { name: 'Instagram', icon: Instagram, color: 'var(--color-instagram)', bg: 'var(--color-instagram-light)' },
+  messenger: { name: 'Messenger', icon: Facebook, color: 'var(--color-messenger)', bg: 'var(--color-messenger-light)' },
 };
 
 /** Tarjeta "Canales" (HU118): estado de cada canal de un vistazo y el siguiente paso. */
 @Component({
   selector: 'app-channels-overview',
   standalone: true,
-  imports: [LucideAngularModule, DatePipe],
+  imports: [LucideAngularModule, DatePipe, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="section-card">
@@ -46,7 +46,7 @@ const META: Record<ChannelKey, Pick<Row, 'name' | 'icon' | 'color' | 'bg' | 'anc
               </span>
               <span class="last">{{ r.lastActivityAt ? 'Último mensaje: ' + (r.lastActivityAt | date:'d MMM, HH:mm') : (r.state === 'none' ? 'Sin conectar' : 'Aún sin mensajes') }}</span>
             </div>
-            <button class="btn btn-sm" [class.btn-primary]="r.state !== 'ok'" [class.btn-secondary]="r.state === 'ok'" (click)="goTo(r.anchor)">{{ r.action }}</button>
+            <a class="btn btn-sm" [class.btn-primary]="r.state !== 'ok'" [class.btn-secondary]="r.state === 'ok'" [routerLink]="['/settings', r.key]" [attr.aria-label]="r.action + ' ' + r.name">{{ r.action }}</a>
           </div>
         }
       </div>
@@ -95,9 +95,5 @@ export class ChannelsOverviewComponent implements OnInit {
 
   ngOnInit() {
     this.api.getChannelsOverview().subscribe({ next: (d) => this.data.set(d), error: () => undefined });
-  }
-
-  goTo(anchor: string) {
-    document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 }

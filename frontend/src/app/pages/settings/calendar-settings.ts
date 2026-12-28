@@ -113,7 +113,7 @@ const PROVIDER_LABEL: Record<CalendarProvider, string> = {
     .acc-email { font-weight: 700; font-size: 15px; overflow-wrap: anywhere; }
     .acc-sub { font-size: 12.5px; color: var(--color-text-muted); }
     .acc-actions { display: flex; gap: 4px; flex-shrink: 0; flex-wrap: wrap; }
-    .danger { color: var(--color-error) !important; }
+    .danger { color: var(--color-error-text) !important; }
     .field-hint { display: block; font-size: 12px; color: var(--color-text-muted); margin-top: 12px; line-height: 1.5; }
 
     .spin { animation: spin 1s linear infinite; }

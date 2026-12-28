@@ -190,13 +190,13 @@ function defaultOperatorsFor(field: RuleField): RuleOperator[] {
           }
 
           <div class="field">
-            <label class="label">Nombre *</label>
-            <input class="input" [(ngModel)]="form.name" placeholder="Ej: Clientes VIP, Inactivos 30d" />
+            <label for="lists-campo-1" class="label">Nombre *</label>
+            <input id="lists-campo-1" class="input" [(ngModel)]="form.name" placeholder="Ej: Clientes VIP, Inactivos 30d" />
           </div>
 
           <div class="field">
-            <label class="label">Descripción</label>
-            <input class="input" [(ngModel)]="form.description" placeholder="Opcional" />
+            <label for="lists-campo-2" class="label">Descripción</label>
+            <input id="lists-campo-2" class="input" [(ngModel)]="form.description" placeholder="Opcional" />
           </div>
 
           <div class="field">
@@ -247,7 +247,7 @@ function defaultOperatorsFor(field: RuleField): RuleOperator[] {
 
               @for (rule of form.rules; track $index; let i = $index) {
                 <div class="rule-row">
-                  <select class="select" [(ngModel)]="rule.field" (ngModelChange)="onFieldChange(i)">
+                  <select class="select" aria-label="Dato" [(ngModel)]="rule.field" (ngModelChange)="onFieldChange(i)">
                     <option value="tags">Etiquetas</option>
                     <option value="source">Origen</option>
                     <option value="totalReservations">Reservas totales</option>
@@ -255,14 +255,14 @@ function defaultOperatorsFor(field: RuleField): RuleOperator[] {
                     <option value="daysSinceLastVisit">Días sin visitar</option>
                   </select>
 
-                  <select class="select" [(ngModel)]="rule.operator">
+                  <select class="select" aria-label="Condición" [(ngModel)]="rule.operator">
                     @for (op of getOperators(rule.field); track op) {
                       <option [value]="op">{{ operatorLabel(op) }}</option>
                     }
                   </select>
 
                   @if (rule.field === 'source') {
-                    <select class="select" [(ngModel)]="rule.value">
+                    <select class="select" aria-label="Valor" [(ngModel)]="rule.value">
                       @for (s of SOURCE_OPTIONS; track s.value) {
                         <option [value]="s.value">{{ s.label }}</option>
                       }
@@ -278,10 +278,10 @@ function defaultOperatorsFor(field: RuleField): RuleOperator[] {
                       </div>
                     </div>
                   } @else {
-                    <input class="input" type="number" [(ngModel)]="rule.value" placeholder="0" style="max-width: 100px;" />
+                    <input class="input" type="number" aria-label="Valor" [(ngModel)]="rule.value" placeholder="0" style="max-width: 100px;" />
                   }
 
-                  <button type="button" class="btn btn-icon btn-ghost" (click)="removeRule(i)" style="flex-shrink: 0;">
+                  <button type="button" class="btn btn-icon btn-ghost" (click)="removeRule(i)" aria-label="Quitar condición" style="flex-shrink: 0;">
                     <lucide-icon [img]="X" [size]="14"></lucide-icon>
                   </button>
                 </div>
@@ -497,7 +497,7 @@ function defaultOperatorsFor(field: RuleField): RuleOperator[] {
     .field { display: flex; flex-direction: column; gap: 6px; }
     .label { font-size: 13px; font-weight: 600; color: var(--color-text-main); }
 
-    .error-box { padding: 12px 16px; background: #FEF2F2; border: 1px solid #FECACA; border-radius: var(--radius-lg); font-size: 14px; color: var(--color-error); }
+    .error-box { padding: 12px 16px; background: #FEF2F2; border: 1px solid #FECACA; border-radius: var(--radius-lg); font-size: 14px; color: var(--color-error-text); }
     .info-box { display: flex; align-items: flex-start; gap: 10px; padding: 14px 16px; background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: var(--radius-lg); font-size: 13px; color: #1D4ED8; }
 
     /* Color picker */
@@ -555,7 +555,7 @@ function defaultOperatorsFor(field: RuleField): RuleOperator[] {
     .member-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
     .member-tag { font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: var(--radius-pill); background: var(--color-bg-app); color: var(--color-text-muted); border: 1px solid var(--color-border); }
     .member-tag.muted { font-style: italic; }
-    .remove-btn { color: var(--color-error) !important; opacity: 0.7; }
+    .remove-btn { color: var(--color-error-text) !important; opacity: 0.7; }
     .remove-btn:hover { opacity: 1; background: #FEF2F2 !important; }
 
     @keyframes spin { to { transform: rotate(360deg); } }

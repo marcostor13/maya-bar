@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, X, Plus, Trash2, Send, Loader2, MessageCircleQuestion } from 'lucide-angular';
 import { AccountsApiService } from '../../core/api/accounts-api.service';
 import { ToastService } from '../../shared/toast';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 /**
  * Preguntas frecuentes de Instagram (ice breakers, HU120): las ve quien abre
@@ -11,11 +12,11 @@ import { ToastService } from '../../shared/toast';
 @Component({
   selector: 'app-ig-ice-breakers',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule],
+  imports: [DialogFocusDirective, FormsModule, LucideAngularModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="overlay" (click)="closed.emit()">
-      <div class="modal animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="ib-title" (click)="$event.stopPropagation()">
+      <div class="modal animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="ib-title" (click)="$event.stopPropagation()" appDialogFocus (dialogEscape)="closed.emit()">
         <button class="btn btn-ghost btn-icon btn-sm close" (click)="closed.emit()" aria-label="Cerrar">
           <lucide-icon [img]="X" [size]="16"></lucide-icon>
         </button>

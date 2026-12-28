@@ -1,10 +1,11 @@
-import { Component, HostListener, OnDestroy, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy, OnInit, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import {
   LucideAngularModule, Mail, MessageSquare, CheckCircle2, X, Users, Edit2,
   DollarSign, RefreshCw, Info, Wand2, Eye, Check, Upload, Paperclip, Smartphone, Search,
-  Link2, CalendarClock, LayoutTemplate, TriangleAlert,
+  Link2, CalendarClock, LayoutTemplate, TriangleAlert, Send,
 } from 'lucide-angular';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { ToastService } from '../../shared/toast';
@@ -16,12 +17,17 @@ import {
 import { CampaignMediaComponent } from './campaign-media';
 import { EmailAccountsApiService } from '../../core/api/email-accounts-api.service';
 import {
-  EmailTemplateSummary, MessagePreview, MessageTemplate, TemplateVariable, TemplatesApiService,
+  EmailTemplate, EmailTemplateSummary, MessagePreview, MessageTemplate, TemplateVariable, TemplatesApiService,
 } from '../../core/api/templates-api.service';
 import { VariableChipsComponent, insertAtCursor } from '../templates/variable-chips';
+import { EmailEditorComponent, type EmailEditorDraft } from '../templates/email-editor';
+import { compileEmail, emptyDesign } from '../templates/email-design';
+import { WhatsappTemplatesComponent } from '../whatsapp-templates/whatsapp-templates';
+import { PermissionsService } from '../../auth/permissions.service';
 import { FormPageComponent, snapshotOf } from '../../shared/form-page';
 import type { EmailAccount } from '../../shared/models/email.model';
 import type { AudiencePreview } from '../../shared/models/campaign.model';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 /** Pantalla completa de creación/edición de campaña (email / WhatsApp Cloud API / SMS). */
 /**
@@ -39,7 +45,7 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
 @Component({
   selector: 'app-campaign-editor',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule, RouterLink, CampaignMediaComponent, VariableChipsComponent, FormPageComponent],
+  imports: [NgTemplateOutlet, EmailEditorComponent, WhatsappTemplatesComponent, DialogFocusDirective, FormsModule, LucideAngularModule, RouterLink, CampaignMediaComponent, VariableChipsComponent, FormPageComponent],
   template: `
     <app-form-page
       [title]="editingId() ? 'Editar campaña' : 'Nueva campaña'"
@@ -48,19 +54,37 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
       [dirty]="isDirty()"
       (closed)="close()">
       <ng-container formActions>
-        <button class="btn btn-primary" (click)="save()" [disabled]="saving()">
+        <button class="btn btn-secondary" (click)="save()" [disabled]="saving()">
           {{ saving() ? 'Guardando...' : 'Guardar borrador' }}
         </button>
       </ng-container>
       <div class="editor-body">
         @if (formError()) {
-          <div class="form-error-box">{{ formError() }}</div>
+          <div class="form-error-box" role="alert">{{ formError() }}</div>
         }
 
+        <nav class="steps" aria-label="Pasos de la campaña">
+          <ol>
+            @for (s of steps; track s.n) {
+              <li>
+                <button type="button" class="step" [class.active]="step() === s.n" [class.done]="step() > s.n"
+                  [attr.aria-current]="step() === s.n ? 'step' : null" (click)="goTo(s.n)">
+                  <span class="step-n">
+                    @if (step() > s.n) { <lucide-icon [img]="Check" [size]="13" [strokeWidth]="3"></lucide-icon> } @else { {{ s.n }} }
+                  </span>
+                  <span class="step-label">{{ s.label }}</span>
+                </button>
+              </li>
+            }
+          </ol>
+        </nav>
+        <h2 class="step-title" #stepTitle tabindex="-1">{{ steps[step() - 1].title }}</h2>
+
+        @if (step() === 1) {
         <!-- Name -->
         <div class="field">
-          <label class="label">Nombre de la campaña *</label>
-          <input class="input" [(ngModel)]="form.name" placeholder="Ej: Promo Verano 2026" />
+          <label for="campaign-editor-campo-1" class="label">Nombre de la campaña *</label>
+          <input id="campaign-editor-campo-1" class="input" [(ngModel)]="form.name" placeholder="Ej: Promo Verano 2026" />
         </div>
 
         <!-- Channel tabs -->
@@ -87,6 +111,9 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
           }
         </div>
 
+        }
+
+        @if (step() === 2) {
         <!-- SMS -->
         @if (form.channel === 'sms') {
           @if (smsStatus(); as sms) {
@@ -94,7 +121,7 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
               <div class="warn-note">
                 <lucide-icon [img]="TriangleAlert" [size]="14"></lucide-icon>
                 <span>Aún no hay un proveedor de SMS activo. Configúralo en
-                  <a routerLink="/settings">Configuración → SMS</a> para poder enviar.</span>
+                  <a routerLink="/settings/sms" style="color:var(--color-brand-text)">Configuración → SMS</a> para poder enviar.</span>
               </div>
             } @else {
               <div class="info-note">
@@ -115,7 +142,7 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
               }
             </div>
             <app-variable-chips [variables]="variables()" (pick)="insertToken($event, smsBody)" />
-            <textarea class="textarea" #smsBody [(ngModel)]="form.body" (ngModelChange)="onBodyChange()" rows="5"
+            <textarea class="textarea" aria-label="Mensaje" #smsBody [(ngModel)]="form.body" (ngModelChange)="onBodyChange()" rows="5"
               maxlength="1600" placeholder="Hola {primer_nombre}, tenemos algo para ti: {link}"></textarea>
             @if (smsPreview(); as p) {
               <div class="counter" [class.warn]="p.sms.segments > 1">
@@ -136,20 +163,21 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
               }
               <div class="sms-bubble">{{ p.body || '…' }}</div>
             }
+            <ng-container [ngTemplateOutlet]="saveAsTpl"></ng-container>
           </div>
         }
 
         <!-- Email: subject + editor -->
         @if (form.channel === 'email') {
           <div class="field">
-            <label class="label">Asunto del email</label>
-            <input class="input" #subjectInput [(ngModel)]="form.subject" placeholder="Ej: ¡Oferta exclusiva para ti!" />
+            <label for="campaign-editor-campo-2" class="label">Asunto del email</label>
+            <input id="campaign-editor-campo-2" class="input" #subjectInput [(ngModel)]="form.subject" placeholder="Ej: ¡Oferta exclusiva para ti!" />
             <app-variable-chips [variables]="variables()" (pick)="insertToken($event, subjectInput, 'subject')" />
           </div>
 
           <div class="field">
-            <label class="label">Enviar desde</label>
-            <select class="select" [(ngModel)]="form.senderAccountId">
+            <label for="campaign-editor-campo-3" class="label">Enviar desde</label>
+            <select id="campaign-editor-campo-3" class="select" [(ngModel)]="form.senderAccountId">
               <option value="">{{ defaultSenderLabel() }}</option>
               @for (a of emailAccounts(); track a._id) {
                 <option [value]="a._id">{{ a.label || a.email }} · {{ a.email }}</option>
@@ -158,7 +186,7 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
             @if (!resendFrom()) {
               <span class="hint">
                 Para envíos masivos con tu dominio, conecta tu cuenta de Resend en
-                <a routerLink="/settings">Configuración → Correos masivos</a>.
+                <a routerLink="/settings/correos-masivos">Configuración → Correos masivos</a>.
               </span>
             }
           </div>
@@ -166,12 +194,12 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
           <div class="field">
             <div class="field-head">
               <label class="label">Diseño</label>
-              <a class="btn btn-ghost btn-sm" routerLink="/plantillas-email">
+              <button type="button" class="btn btn-ghost btn-sm" (click)="newEmailTemplate()">
                 <lucide-icon [img]="LayoutTemplate" [size]="13"></lucide-icon>
-                Gestionar plantillas
-              </a>
+                Crear plantilla
+              </button>
             </div>
-            <select class="select" [(ngModel)]="form.emailTemplateId" (ngModelChange)="onEmailTemplateChange()">
+            <select class="select" aria-label="Diseño del correo" [(ngModel)]="form.emailTemplateId" (ngModelChange)="onEmailTemplateChange()">
               <option value="">Texto simple (sin plantilla)</option>
               @for (t of emailTemplates(); track t._id) { <option [value]="t._id">{{ t.name }}</option> }
             </select>
@@ -209,12 +237,12 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
             @if (emailMode() === 'ai') {
               <div class="ai-box">
                 <div style="display:flex;flex-direction:column;gap:4px">
-                  <label class="label" style="font-size:12px">¿Sobre qué es esta campaña?</label>
-                  <textarea class="textarea" [(ngModel)]="aiTopic" rows="3"
+                  <label for="campaign-editor-campo-4" class="label" style="font-size:12px">¿Sobre qué es esta campaña?</label>
+                  <textarea id="campaign-editor-campo-4" class="textarea" [(ngModel)]="aiTopic" rows="3"
                     placeholder="Ej: Promo de verano — 20% descuento en cócteles durante enero, para clientes frecuentes..."></textarea>
                 </div>
                 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-                  <select class="select" [(ngModel)]="aiTone" style="flex:1;min-width:160px">
+                  <select class="select" aria-label="Tono" [(ngModel)]="aiTone" style="flex:1;min-width:160px">
                     <option value="amigable">Amigable y cercano</option>
                     <option value="profesional">Profesional</option>
                     <option value="exclusivo">Exclusivo / premium</option>
@@ -238,8 +266,9 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
               </select>
             }
             <app-variable-chips [variables]="variables()" (pick)="insertToken($event, emailBody)" />
-            <textarea class="textarea" #emailBody [(ngModel)]="form.body" (ngModelChange)="onBodyChange()" rows="8"
+            <textarea class="textarea" aria-label="Cuerpo del correo" #emailBody [(ngModel)]="form.body" (ngModelChange)="onBodyChange()" rows="8"
               placeholder="Hola {nombre}, tenemos algo especial para ti..."></textarea>
+            <ng-container [ngTemplateOutlet]="saveAsTpl"></ng-container>
           </div>
         }
 
@@ -248,29 +277,38 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
           <div class="field">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
               <label class="label" style="margin:0">Plantilla aprobada</label>
-              <button type="button" class="btn btn-ghost btn-sm" (click)="syncTemplates()" [disabled]="templatesLoading()">
-                <lucide-icon [img]="RefreshCw" [size]="12" [class.spin]="templatesLoading()"></lucide-icon>
-                Sincronizar
-              </button>
+              <span class="field-tools">
+                <button type="button" class="btn btn-ghost btn-sm" (click)="syncTemplates()" [disabled]="templatesLoading()">
+                  <lucide-icon [img]="RefreshCw" [size]="12" [class.spin]="templatesLoading()"></lucide-icon>
+                  Sincronizar
+                </button>
+                @if (canCreateWa) {
+                  <button type="button" class="btn btn-ghost btn-sm" (click)="waCreating.set(true)">
+                    <lucide-icon [img]="LayoutTemplate" [size]="13"></lucide-icon>
+                    Crear plantilla
+                  </button>
+                }
+              </span>
             </div>
             @if (templatesLoading()) {
               <div style="text-align:center;padding:16px;color:var(--color-text-muted);font-size:13px">Cargando plantillas...</div>
             } @else if (templates().length === 0) {
               <div class="info-note">
                 <lucide-icon [img]="Info" [size]="13"></lucide-icon>
-                No hay plantillas. Ve a Configuración → Plantillas WhatsApp y sincroniza desde Meta.
+                Aún no hay plantillas. Sincroniza las que ya tienes en Meta o crea una aquí.
               </div>
             } @else {
               <div class="templates-picker">
                 @for (t of templates(); track t._id) {
-                  <div class="tpl-card" [class.selected]="form.templateName === t.name" (click)="selectTemplate(t)">
+                  <button type="button" class="tpl-card" [class.selected]="form.templateName === t.name"
+                    [attr.aria-pressed]="form.templateName === t.name" (click)="selectTemplate(t)">
                     <div class="tpl-card-head">
                       <span class="tpl-card-name">{{ t.name }}</span>
-                      <span class="tpl-card-status tpl-status-{{ t.status.toLowerCase() }}">{{ t.status }}</span>
+                      <span class="tpl-card-status tpl-status-{{ t.status.toLowerCase() }}">{{ waStatus(t.status) }}</span>
                     </div>
                     <div class="tpl-card-body">{{ t.body.substring(0,100) }}{{ t.body.length > 100 ? '…' : '' }}</div>
                     <div class="tpl-card-meta">{{ t.language }} · {{ t.category }}</div>
-                  </div>
+                  </button>
                 }
               </div>
             }
@@ -287,14 +325,14 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
               @for (i of varIndexes(); track i) {
                 <div class="var-row">
                   <span class="var-tag">{{ '{{' + (i+1) + '}}' }}</span>
-                  <select class="select" [ngModel]="varSourceOf(i)" [ngModelOptions]="{standalone:true}"
+                  <select class="select" [attr.aria-label]="'Dato para el hueco ' + (i + 1)" [ngModel]="varSourceOf(i)" [ngModelOptions]="{standalone:true}"
                     (ngModelChange)="setVarSource(i, $event)">
                     @for (src of varSources; track src.token) {
                       <option [value]="src.token">{{ src.label }}</option>
                     }
                   </select>
                   @if (varSourceOf(i) === '') {
-                    <input class="input" [(ngModel)]="form.templateVars[i]"
+                    <input class="input" [attr.aria-label]="'Texto para el hueco ' + (i + 1)" [(ngModel)]="form.templateVars[i]"
                       [ngModelOptions]="{standalone:true}"
                       [placeholder]="'Texto para ' + '{{' + (i+1) + '}}'" />
                   } @else {
@@ -329,7 +367,7 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
                     </span>
                     <div class="header-media-actions">
                       <label class="btn btn-secondary btn-sm" [class.disabled]="uploadingHeader()">
-                        <input type="file" [accept]="headerAccept()" hidden
+                        <input type="file" [accept]="headerAccept()" class="sr-only"
                           (change)="onHeaderFile($event)" [disabled]="uploadingHeader()" />
                         <lucide-icon [img]="Upload" [size]="13"></lucide-icon>
                         {{ uploadingHeader() ? 'Subiendo…' : (form.mediaUrl ? 'Cambiar' : 'Usar otro') }}
@@ -345,7 +383,7 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
                 </div>
               } @else {
                 <label class="upload-zone" [class.uploading]="uploadingHeader()">
-                  <input type="file" [accept]="headerAccept()" hidden
+                  <input type="file" [accept]="headerAccept()" class="sr-only"
                     (change)="onHeaderFile($event)" [disabled]="uploadingHeader()" />
                   <lucide-icon [img]="Upload" [size]="20"></lucide-icon>
                   <span>{{ uploadingHeader() ? 'Subiendo…' : 'Haz clic para subir ' + headerLabel().toLowerCase() }}</span>
@@ -382,8 +420,9 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
               </select>
             }
             <app-variable-chips [variables]="waVariables()" (pick)="insertToken($event, waBody)" />
-            <textarea class="textarea" #waBody [(ngModel)]="form.body" rows="5"
+            <textarea class="textarea" aria-label="Mensaje" #waBody [(ngModel)]="form.body" rows="5"
               placeholder="Hola {nombre}, tenemos algo especial para ti..."></textarea>
+            <ng-container [ngTemplateOutlet]="saveAsTpl"></ng-container>
           </div>
         }
 
@@ -394,11 +433,11 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
 
         @if (form.channel === 'email' || form.channel === 'sms') {
           <div class="field">
-            <label class="label">
+            <label for="campaign-editor-campo-5" class="label">
               <lucide-icon [img]="Link2" [size]="13"></lucide-icon>
               Link con seguimiento
             </label>
-            <input class="input" [(ngModel)]="form.linkUrl" placeholder="https://tu-sitio.com/oferta" />
+            <input id="campaign-editor-campo-5" class="input" [(ngModel)]="form.linkUrl" placeholder="https://tu-sitio.com/oferta" />
             <span class="hint">
               Cada destinatario recibe su propio link corto donde escribas la variable "Link corto",
               y verás quién hizo clic. Déjalo vacío si no usas link.
@@ -410,17 +449,11 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
               </select>
             }
           </div>
-
-          <div class="field">
-            <label class="label">
-              <lucide-icon [img]="CalendarClock" [size]="13"></lucide-icon>
-              Programar envío
-            </label>
-            <input class="input" type="datetime-local" [(ngModel)]="form.scheduledAt" />
-            <span class="hint">Vacío = se envía en cuanto pulses "Enviar". Con fecha, queda programada.</span>
-          </div>
         }
 
+        }
+
+        @if (step() === 3) {
         <!-- Targeting -->
         <div class="field">
           <label class="label">Destinatarios</label>
@@ -476,12 +509,12 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
             <div class="lists-selector">
               @if (availableLists().length === 0) {
                 <div style="font-size:13px;color:var(--color-text-muted);padding:12px;text-align:center">
-                  No hay listas. <a routerLink="/lists" style="color:var(--color-brand)">Crear lista</a>
+                  No hay listas. <a routerLink="/lists" style="color:var(--color-brand-text)">Crear lista</a>
                 </div>
               } @else {
                 @for (l of availableLists(); track l._id) {
                   <label class="list-option" [class.selected]="isListSelected(l._id)">
-                    <input type="checkbox" [checked]="isListSelected(l._id)" (change)="toggleList(l._id)" style="display:none" />
+                    <input type="checkbox" [checked]="isListSelected(l._id)" (change)="toggleList(l._id)" class="sr-only" />
                     <div class="list-dot" [style.background]="l.color"></div>
                     <div style="flex:1">
                       <div style="font-weight:600;font-size:13px">{{ l.name }}</div>
@@ -503,10 +536,98 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
             <span>{{ previewLabel() }}</span>
           </div>
         }
+        }
+
+        @if (step() === 4) {
+          <dl class="review">
+            <div><dt>Campaña</dt><dd>{{ form.name || 'Sin nombre' }}</dd></div>
+            <div><dt>Canal</dt><dd>{{ channelLabel() }}</dd></div>
+            <div><dt>Personas</dt><dd class="review-people">{{ previewCount() !== null ? previewLabel() : previewFailed() ? 'No se pudo calcular' : 'Calculando…' }}</dd></div>
+            <div><dt>Costo estimado</dt><dd class="review-cost">{{ costLabel() }}</dd></div>
+          </dl>
+          @if (issues().length) {
+            <div class="warn-note" role="status">
+              <lucide-icon [img]="TriangleAlert" [size]="14"></lucide-icon>
+              <div>
+                Antes de enviar falta:
+                <ul class="issues">
+                  @for (i of issues(); track i.text) {
+                    <li><button type="button" class="link-btn" (click)="goTo(i.step)">{{ i.text }}</button></li>
+                  }
+                </ul>
+              </div>
+            </div>
+          }
+          <div class="field">
+            <h3 class="label">Así lo verá el cliente</h3>
+            @if (form.channel === 'email') {
+              @if (reviewDoc(); as doc) {
+                <iframe class="review-frame" title="Vista previa del correo" sandbox="" [srcdoc]="doc"></iframe>
+              } @else {
+                <span class="hint">Cargando la vista previa…</span>
+              }
+            } @else {
+              @if (headerPreviewUrl(); as url) {
+                @if (isImageHeader()) { <img [src]="url" alt="Imagen del mensaje" class="header-thumb" /> }
+              }
+              <div class="sms-bubble review-bubble">{{ messagePreview() || 'Aún no hay mensaje' }}</div>
+            }
+          </div>
+          @if (form.channel !== 'cloudapi') {
+          <div class="field">
+            <label for="campaign-editor-campo-6" class="label">
+              <lucide-icon [img]="CalendarClock" [size]="13"></lucide-icon>
+              Programar envío
+            </label>
+            <input id="campaign-editor-campo-6" class="input" type="datetime-local" [(ngModel)]="form.scheduledAt" />
+            <span class="hint">Vacío = se envía en cuanto pulses "Enviar". Con fecha, queda programada.</span>
+          </div>
+          }
+        }
+
+        <div class="step-foot">
+          @if (step() > 1) {
+            <button type="button" class="btn btn-secondary" (click)="goTo(step() - 1)">Atrás</button>
+          }
+          <span class="spacer"></span>
+          @if (step() < steps.length) {
+            <button type="button" class="btn btn-primary" (click)="goTo(step() + 1)">Siguiente</button>
+          } @else {
+            <button type="button" class="btn btn-primary" [disabled]="saving()" (click)="send()">
+              <lucide-icon [img]="Send" [size]="16"></lucide-icon>
+              {{ form.scheduledAt && form.channel !== 'cloudapi' ? 'Programar envío' : 'Enviar campaña' }}
+            </button>
+          }
+        </div>
       </div>
 
+      <ng-template #saveAsTpl>
+        @if (tplName() === null) {
+          <button type="button" class="btn btn-ghost btn-sm save-as" [disabled]="!form.body.trim()" (click)="tplName.set(form.name)">
+            <lucide-icon [img]="LayoutTemplate" [size]="13"></lucide-icon>
+            Guardar como plantilla
+          </button>
+        } @else {
+          <div class="save-as-row">
+            <input class="input" aria-label="Nombre de la plantilla" placeholder="Nombre de la plantilla" maxlength="80"
+              [ngModel]="tplName()" (ngModelChange)="tplName.set($event)" (keydown.enter)="$event.preventDefault(); saveAsTemplate()" />
+            <button type="button" class="btn btn-secondary btn-sm" [disabled]="!tplName()!.trim() || tplSaving()" (click)="saveAsTemplate()">
+              {{ tplSaving() ? 'Guardando…' : 'Guardar' }}
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="tplName.set(null)">Cancelar</button>
+          </div>
+        }
+      </ng-template>
+
+      @if (emailDraft(); as d) {
+        <app-email-editor [draft]="d" [variables]="variables()" (saved)="onEmailTemplateCreated($event)" (closed)="emailDraft.set(null)" />
+      }
+      @if (waCreating()) {
+        <app-whatsapp-templates [createOnly]="true" (created)="onWaTemplateCreated($event)" (finished)="waCreating.set(false)" />
+      }
+
       @if (templatePreviewDoc(); as doc) {
-        <div class="tpl-preview-overlay" (click)="templatePreviewDoc.set(null)" role="dialog" aria-modal="true" aria-label="Vista previa de la plantilla">
+        <div class="tpl-preview-overlay" (click)="templatePreviewDoc.set(null)" role="dialog" aria-modal="true" aria-label="Vista previa de la plantilla" appDialogFocus (dialogEscape)="templatePreviewDoc.set(null)">
           <div class="tpl-preview" (click)="$event.stopPropagation()">
             <div class="tpl-preview-head">
               <strong>Vista previa</strong>
@@ -523,7 +644,7 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
     <!-- Email preview modal -->
     @if (emailPreviewOpen()) {
       <div class="overlay" (click)="emailPreviewOpen.set(false)" style="z-index:200">
-        <div class="email-preview-modal" (click)="$event.stopPropagation()">
+        <div class="email-preview-modal" role="dialog" aria-modal="true" aria-label="Vista previa del correo" (click)="$event.stopPropagation()" appDialogFocus (dialogEscape)="emailPreviewOpen.set(false)">
           <div class="email-preview-header">
             <div style="min-width:0;flex:1">
               <div style="font-size:11px;font-weight:600;color:var(--color-text-muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px">Asunto</div>
@@ -531,7 +652,7 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
                 {{ form.subject || '(sin asunto)' }}
               </div>
             </div>
-            <button class="btn btn-icon btn-ghost" (click)="emailPreviewOpen.set(false)">
+            <button class="btn btn-icon btn-ghost" (click)="emailPreviewOpen.set(false)" aria-label="Cerrar">
               <lucide-icon [img]="X" [size]="20"></lucide-icon>
             </button>
           </div>
@@ -550,6 +671,36 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
     }
     .editor-body { display: flex; flex-direction: column; gap: 20px; }
 
+    .steps ol { list-style:none; margin:0; padding:0; display:flex; gap:8px; }
+    .steps li { flex:1; min-width:0; }
+    .step { width:100%; min-height:44px; display:flex; align-items:center; justify-content:center; gap:8px; padding:8px 10px;
+      border:1px solid var(--color-border); border-radius:var(--radius-pill); background:var(--color-white);
+      font:inherit; font-size:13px; font-weight:600; color:var(--color-text-muted); cursor:pointer; }
+    .step.active { border-color:var(--color-brand); color:var(--color-brand-text); background:var(--color-brand-light); }
+    .step.done { color:var(--color-text-main); }
+    .step-n { width:22px; height:22px; flex-shrink:0; display:grid; place-items:center; border-radius:var(--radius-pill);
+      background:var(--color-bg-app); font-size:12px; }
+    .step.active .step-n { background:var(--color-brand); color:var(--color-white); }
+    .step-title { font-family:var(--font-heading); font-size:20px; margin:4px 0 0; outline:none; }
+    .step-foot { display:flex; gap:10px; padding-top:20px; border-top:1px solid var(--color-border); }
+    .spacer { flex:1; }
+    .field-tools { display:flex; gap:4px; flex-wrap:wrap; }
+    .save-as { align-self:flex-start; }
+    .save-as-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .save-as-row .input { flex:1; min-width:180px; }
+    .review { margin:0; display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:16px; }
+    .review > div { padding:14px 18px; border:1px solid var(--color-border); border-radius:var(--radius-md); }
+    .review dt { font-size:12px; color:var(--color-text-muted); }
+    .review dd { margin:4px 0 0; font-size:14px; font-weight:600; overflow-wrap:anywhere; }
+    .review-frame { width:100%; box-sizing:border-box; height:400px; border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-white); }
+    .review-bubble { max-width:420px; font-size:14px; }
+    .issues { margin:4px 0 0; padding-left:18px; }
+    .link-btn { border:0; background:none; padding:6px 0; font:inherit; color:var(--color-brand-text); text-decoration:underline; cursor:pointer; text-align:left; }
+    @media (max-width: 640px) {
+      .step { flex-direction:column; gap:4px; padding:8px 4px; border-radius:var(--radius-md); font-size:12px; }
+      .steps ol { gap:6px; }
+    }
+
     .field { display: flex; flex-direction: column; gap: 6px; }
     .channel-tab:disabled { opacity:.55; cursor:not-allowed; }
     .field-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
@@ -559,9 +710,9 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
     .label lucide-icon { vertical-align:-2px; margin-right:4px; }
     .warn-note { display:flex; gap:8px; align-items:flex-start; padding:10px 12px; border-radius:var(--radius-md);
       background:var(--color-bg-light); border:1px solid var(--color-warning); color:var(--color-text-main); font-size:12px; }
-    .warn-note lucide-icon { color:var(--color-warning); flex-shrink:0; margin-top:1px; }
+    .warn-note lucide-icon { color:var(--color-warning-text); flex-shrink:0; margin-top:1px; }
     .counter { display:flex; justify-content:space-between; font-size:12px; color:var(--color-text-muted); }
-    .counter.warn { color:var(--color-warning); }
+    .counter.warn { color:var(--color-warning-text); }
     .sms-bubble { align-self:flex-start; max-width:92%; background:var(--color-bg-app); border-radius:var(--radius-md);
       padding:10px 14px; font-size:13px; white-space:pre-wrap; overflow-wrap:anywhere; }
     .template-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:4px; }
@@ -585,7 +736,7 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
       border-bottom:1px solid var(--color-border); }
     .tpl-preview-frame { flex:1; width:100%; border:0; }
     .label { font-size: 13px; font-weight: 600; color: var(--color-text-main); }
-    .form-error-box { background: #FEF2F2; border: 1px solid #FECACA; color: var(--color-error); border-radius: var(--radius-lg); padding: 12px 16px; font-size: 14px; }
+    .form-error-box { background: #FEF2F2; border: 1px solid #FECACA; color: var(--color-error-text); border-radius: var(--radius-lg); padding: 12px 16px; font-size: 14px; }
 
     /* Channel tabs */
     .channel-tabs { display: flex; border: 1px solid var(--color-border); border-radius: var(--radius-pill); overflow: hidden; }
@@ -608,7 +759,7 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
 
     /* Template picker */
     .templates-picker { display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow-y: auto; }
-    .tpl-card {
+    .tpl-card { font:inherit; text-align:left; width:100%;
       padding: 12px 14px; border: 1.5px solid var(--color-border);
       border-radius: var(--radius-lg); cursor: pointer; transition: all var(--transition-fast);
     }
@@ -633,7 +784,7 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
     .var-help { font-size:12px; color:var(--color-text-muted); margin-bottom:8px; line-height:1.5; }
     .var-preview { font-size:12px; color:var(--color-text-muted); font-style:italic; }
     .header-media-ok { display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600;
-      color:var(--color-success); background:#ECFDF5; border-radius:var(--radius-sm); padding:8px 12px; }
+      color:var(--color-success-text); background:#ECFDF5; border-radius:var(--radius-sm); padding:8px 12px; }
 
     .header-media-card { display:flex; gap:14px; align-items:center; border:1px solid var(--color-border);
       border-radius:var(--radius-lg); padding:12px 14px; }
@@ -643,7 +794,7 @@ const VAR_SOURCES: { token: string; label: string; sample: string }[] = [
       background:var(--color-bg-app); color:var(--color-text-muted); }
     .header-media-info { display:flex; flex-direction:column; gap:8px; min-width:0; }
     .header-media-ok { display:inline-flex; align-items:center; gap:5px; font-size:12px;
-      font-weight:600; color:var(--color-success); }
+      font-weight:600; color:var(--color-success-text); }
     .header-media-actions { display:flex; gap:6px; flex-wrap:wrap; }
     .header-media-actions label { cursor:pointer; margin:0; }
     .header-media-actions label.disabled { opacity:.6; pointer-events:none; }
@@ -765,23 +916,174 @@ export class CampaignEditorComponent implements OnInit, OnDestroy {
   readonly Wand2 = Wand2; readonly Eye = Eye;
   readonly Smartphone = Smartphone; readonly Search = Search; readonly Link2 = Link2;
   readonly CalendarClock = CalendarClock; readonly LayoutTemplate = LayoutTemplate;
-  readonly TriangleAlert = TriangleAlert;
+  readonly TriangleAlert = TriangleAlert; readonly Send = Send;
   readonly PRESET_TAGS = PRESET_TAGS;
-
-  readonly CLOUD_PRICES: Record<string, number> = { MARKETING: 0.0625, UTILITY: 0.0175, AUTHENTICATION: 0.0250 };
 
   /** Campaña a editar; null para crear una nueva. */
   campaign = input<Campaign | null>(null);
   availableLists = input<ContactList[]>([]);
   /** Emitido tras guardar correctamente (el padre recarga y cierra). */
   saved = output<void>();
+  /** Guardada y lista para enviar: el listado pide la última confirmación. */
+  sendRequested = output<Campaign>();
   /** Emitido al cancelar/cerrar sin guardar. */
   closed = output<void>();
+
+  // ── Pasos ──
+  readonly steps = [
+    { n: 1, label: 'Canal', title: 'Nombre y canal' },
+    { n: 2, label: 'Mensaje', title: 'Qué vas a enviar' },
+    { n: 3, label: 'Personas', title: 'A quién le llega' },
+    { n: 4, label: 'Revisar', title: 'Revisa antes de enviar' },
+  ];
+  step = signal(1);
+  private stepTitle = viewChild<ElementRef<HTMLElement>>('stepTitle');
+
+  /** Se puede ir a cualquier paso: lo que falte se dice al revisar, sin bloquear. */
+  goTo(n: number) {
+    this.formError.set('');
+    this.tplName.set(null);
+    this.step.set(n);
+    if (n === 4) this.loadReview();
+    // Lector y teclado: el foco pasa al título del paso nuevo.
+    setTimeout(() => this.stepTitle()?.nativeElement.focus());
+  }
+
+  // ── Crear plantillas sin salir ──
+  readonly canCreateWa = inject(PermissionsService).canAct('templates', 'create');
+  emailDraft = signal<EmailEditorDraft | null>(null);
+  waCreating = signal(false);
+  /** Nombre de la plantilla de texto que se está guardando; null = cerrado. */
+  tplName = signal<string | null>(null);
+  tplSaving = signal(false);
+
+  newEmailTemplate() {
+    const design = emptyDesign();
+    this.emailDraft.set({
+      name: this.form.name.trim() || 'Plantilla sin título', subject: this.form.subject, preheader: '',
+      mode: 'blocks', design, html: compileEmail(design),
+    });
+  }
+
+  onEmailTemplateCreated(t: EmailTemplate) {
+    this.emailTemplates.update(list => [t, ...list.filter(x => x._id !== t._id)]);
+    this.form.emailTemplateId = t._id;
+    this.onEmailTemplateChange();
+  }
+
+  onWaTemplateCreated(name: string) {
+    this.waCreating.set(false);
+    this.api.getTemplates().subscribe({
+      next: list => {
+        this.templates.set(list);
+        const created = list.find(t => t.name === name);
+        if (created) this.selectTemplate(created);
+      },
+      error: () => this.toast.error('La plantilla se creó, pero no se pudo cargar la lista'),
+    });
+  }
+
+  saveAsTemplate() {
+    const name = this.tplName()?.trim();
+    if (!name || this.tplSaving()) return;
+    const channel = this.form.channel === 'cloudapi' ? 'whatsapp' : this.form.channel;
+    this.tplSaving.set(true);
+    this.templatesApi.createMessageTemplate({
+      name, channel, body: this.form.body, ...(channel === 'email' ? { subject: this.form.subject } : {}),
+    }).subscribe({
+      next: t => {
+        this.tplSaving.set(false);
+        this.tplName.set(null);
+        this.messageTemplates.update(list => [t, ...list]);
+        this.toast.success('Plantilla guardada');
+      },
+      error: (err: { error?: { message?: string } }) => {
+        this.tplSaving.set(false);
+        this.toast.error(err.error?.message || 'No se pudo guardar la plantilla');
+      },
+    });
+  }
+
+  // ── Revisar ──
+  reviewDoc = signal<SafeHtml | null>(null);
+
+  channelLabel() { return { email: 'Correo', sms: 'SMS', cloudapi: 'WhatsApp' }[this.form.channel]; }
+  waStatus(s: string) {
+    return ({ APPROVED: 'Aprobada', PENDING: 'En revisión', REJECTED: 'Rechazada', PAUSED: 'Pausada' } as Record<string, string>)[s] ?? s;
+  }
+  isImageHeader() { return this.selectedTemplate() ? this.headerMediaFormat() === 'IMAGE' : this.form.mediaType === 'image'; }
+
+  /** Mensaje de SMS o WhatsApp con los datos de muestra puestos. */
+  messagePreview(): string {
+    const t = this.form.channel === 'cloudapi' ? this.selectedTemplate() : null;
+    if (!t) return this.withSamples(this.form.body);
+    return t.body.replace(/\{\{(\d+)\}\}/g, (_, n: string) => {
+      const value = this.form.templateVars[Number(n) - 1] ?? '';
+      return VAR_SOURCES.find(s => s.token && s.token === value)?.sample ?? (value || '…');
+    });
+  }
+
+  costLabel(): string {
+    const n = this.previewCount() ?? 0;
+    if (this.form.channel === 'cloudapi') {
+      return this.form.templateName
+        ? this.cloudApiPriceEstimate()
+        : 'Sin costo de Meta: solo llega a quien te escribió en las últimas 24 h';
+    }
+    if (this.form.channel === 'sms') {
+      const parts = this.smsPreview()?.sms.segments || 1;
+      return `${n * parts} SMS (${parts} por persona), a la tarifa de tu proveedor`;
+    }
+    return `${n} correo${n === 1 ? '' : 's'}, dentro del plan de tu proveedor de correo`;
+  }
+
+  /** Lo que impide enviar, con el paso donde se arregla. */
+  issues(): { step: number; text: string }[] {
+    const f = this.form;
+    const out: { step: number; text: string }[] = [];
+    if (!f.name.trim()) out.push({ step: 1, text: 'El nombre es obligatorio' });
+    const template = f.channel === 'cloudapi' ? f.templateName : f.channel === 'email' ? f.emailTemplateId : '';
+    if (!template && !f.body.trim() && !(f.channel === 'cloudapi' && f.mediaUrl)) out.push({ step: 2, text: 'El mensaje es obligatorio' });
+    if (this.headerMediaFormat() && f.channel === 'cloudapi' && !this.headerPreviewUrl()) out.push({ step: 2, text: 'Falta el archivo de la cabecera' });
+    if (f.channel !== 'cloudapi' && /\{link\}/i.test(f.body + ' ' + f.subject) && !f.linkUrl.trim()) {
+      out.push({ step: 2, text: 'El mensaje usa el link corto: indica a qué dirección debe llevar' });
+    }
+    const status = f.channel === 'cloudapi' ? this.selectedTemplate()?.status : undefined;
+    if (status && status !== 'APPROVED') out.push({ step: 2, text: 'Meta aún no aprobó esta plantilla: guarda el borrador y envía cuando figure como aprobada' });
+    if (f.targeting === 'contacts' && !this.selectedContactIds().length) out.push({ step: 3, text: 'Elige al menos un contacto' });
+    else if (f.targeting === 'lists' && !f.listIds.length) out.push({ step: 3, text: 'Elige al menos una lista' });
+    else if (f.targeting === 'tags' && !f.recipientTags.length) out.push({ step: 3, text: 'Elige al menos una etiqueta' });
+    else if (this.previewCount() === 0) out.push({ step: 3, text: 'Nadie recibiría esta campaña: cambia los destinatarios' });
+    return out;
+  }
+
+  private loadReview() {
+    if (this.form.channel !== 'email') return;
+    this.reviewDoc.set(null);
+    if (!this.form.emailTemplateId) {
+      this.reviewDoc.set(this.sanitizer.bypassSecurityTrustHtml(this.buildEmailPreviewHtml()));
+      return;
+    }
+    this.templatesApi.emailTemplate(this.form.emailTemplateId).subscribe({
+      next: tpl => this.reviewDoc.set(this.templateDoc(tpl.html)),
+      error: (err: { error?: { message?: string } }) => this.toast.error(err.error?.message || 'No se pudo cargar la plantilla'),
+    });
+  }
+
+  /** HTML del propio usuario con datos de muestra: solo se pinta en un iframe con sandbox vacío. */
+  private templateDoc(html: string): SafeHtml {
+    for (const v of this.variables()) {
+      const safe = v.example.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      html = html.split(v.token).join(safe);
+    }
+    return this.sanitizer.bypassSecurityTrustHtml(html);
+  }
 
   templates = signal<WaTemplate[]>([]);
   saving = signal(false);
   formError = signal('');
   previewCount = signal<number | null>(null);
+  previewFailed = signal(false);
   /** Cuántos quedan fuera por estar en la lista de no contactar. */
   previewBlocked = signal(0);
   templatesLoading = signal(false);
@@ -968,9 +1270,10 @@ export class CampaignEditorComponent implements OnInit, OnDestroy {
     const t = this.selectedTemplate();
     const count = this.previewCount() ?? 0;
     if (!t) return '';
-    const price = this.CLOUD_PRICES[t.category] ?? 0.0625;
-    if (count === 0) return `$${price.toFixed(4)} USD por conversación (${t.category})`;
-    return `~$${(count * price).toFixed(2)} USD para ${count} destinatarios · $${price.toFixed(4)}/conversación (${t.category})`;
+    const usd = this.audience()?.waUsd?.[t.category as 'MARKETING'];
+    if (usd === undefined || !count) return 'Se calcula al elegir las personas';
+    // Con importes pequeños, dos decimales mostrarían 0.00.
+    return `~$${usd.toFixed(usd < 1 ? 4 : 2)} USD de Meta para ${count} persona${count === 1 ? '' : 's'}, según su país`;
   });
 
   ngOnInit() {
@@ -1091,13 +1394,7 @@ export class CampaignEditorComponent implements OnInit, OnDestroy {
     this.templatesApi.emailTemplate(this.form.emailTemplateId).subscribe({
       next: tpl => {
         this.templatePreviewLoading.set(false);
-        let html = tpl.html;
-        for (const v of this.variables()) {
-          const safe = v.example.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-          html = html.split(v.token).join(safe);
-        }
-        // HTML del propio usuario, pintado en un iframe con sandbox vacío.
-        this.templatePreviewDoc.set(this.sanitizer.bypassSecurityTrustHtml(html));
+        this.templatePreviewDoc.set(this.templateDoc(tpl.html));
       },
       error: (err: { error?: { message?: string } }) => {
         this.templatePreviewLoading.set(false);
@@ -1221,12 +1518,16 @@ export class CampaignEditorComponent implements OnInit, OnDestroy {
 
   private schedulePreview() {
     if (this.previewTimer) clearTimeout(this.previewTimer);
+    // El recuento anterior ya no vale: no se envía con una cifra de otra audiencia.
+    this.previewCount.set(null);
     this.previewTimer = setTimeout(() => this.fetchPreview(), 400);
   }
 
   private fetchPreview() {
     const f = this.form;
-    this.api
+    this.previewFailed.set(false);
+    this.previewSub?.unsubscribe();
+    this.previewSub = this.api
       .audiencePreview({
         type: f.channel === 'email' ? 'email' : f.channel === 'sms' ? 'sms' : 'whatsapp',
         targeting: f.targeting,
@@ -1240,9 +1541,10 @@ export class CampaignEditorComponent implements OnInit, OnDestroy {
           this.previewCount.set(r.reachable);
           this.previewBlocked.set(r.blocked);
         },
-        error: () => {},
+        error: () => this.previewFailed.set(true),
       });
   }
+  private previewSub?: { unsubscribe(): void };
 
   generateEmailWithAI() {
     if (!this.aiTopic.trim()) return;
@@ -1307,23 +1609,35 @@ export class CampaignEditorComponent implements OnInit, OnDestroy {
     </body></html>`;
   }
 
-  save() {
-    if (!this.form.name.trim()) { this.formError.set('El nombre es obligatorio'); return; }
+  /** Revisión completa y guardado; el envío lo confirma y lanza el listado. */
+  send() {
+    const first = this.issues()[0];
+    if (first) {
+      this.goTo(first.step);
+      this.formError.set(first.text);
+      this.toast.error(first.text);
+      return;
+    }
+    if (this.previewCount() === null) {
+      if (this.previewFailed()) this.fetchPreview();
+      this.toast.error('Aún no sabemos a cuántas personas llega. Inténtalo en unos segundos.');
+      return;
+    }
+    this.save(true);
+  }
+
+  /** Guarda el borrador tal como esté: solo hace falta el nombre. */
+  save(thenSend = false) {
+    if (!this.form.name.trim()) {
+      this.goTo(1);
+      this.formError.set('Ponle un nombre para guardar el borrador');
+      return;
+    }
     const isCloud = this.form.channel === 'cloudapi';
     const isEmail = this.form.channel === 'email';
     const isSms = this.form.channel === 'sms';
     const hasTemplate = isCloud && !!this.form.templateName;
     const hasEmailTemplate = isEmail && !!this.form.emailTemplateId;
-    if (!hasTemplate && !hasEmailTemplate && !this.form.body.trim()) { this.formError.set('El mensaje es obligatorio'); return; }
-    if (this.form.targeting === 'contacts' && !this.selectedContactIds().length) {
-      this.formError.set('Elige al menos un contacto');
-      return;
-    }
-    const usesLink = /\{link\}/i.test(this.form.body + ' ' + this.form.subject);
-    if ((isEmail || isSms) && usesLink && !this.form.linkUrl.trim()) {
-      this.formError.set('El mensaje usa el link corto: indica a qué dirección debe llevar');
-      return;
-    }
     this.formError.set('');
     this.saving.set(true);
 
@@ -1346,10 +1660,9 @@ export class CampaignEditorComponent implements OnInit, OnDestroy {
       linkDomain: queued ? this.form.linkDomain : '',
       scheduledAt: queued && this.form.scheduledAt ? new Date(this.form.scheduledAt).toISOString() : '',
     };
-    if (this.form.mediaUrl) {
-      payload.mediaUrl = this.form.mediaUrl;
-      payload.mediaType = this.form.mediaType;
-    }
+    // Vacío quita el archivo que tuviera el borrador.
+    payload.mediaUrl = this.form.mediaUrl;
+    if (this.form.mediaUrl) payload.mediaType = this.form.mediaType;
     if (hasTemplate) {
       payload.templateName = this.form.templateName;
       payload.templateLanguage = this.form.templateLanguage;
@@ -1361,9 +1674,10 @@ export class CampaignEditorComponent implements OnInit, OnDestroy {
       : this.api.createCampaign(payload);
 
     req$.subscribe({
-      next: () => {
-        this.toast.success(this.editingId() ? 'Campaña actualizada' : 'Campaña creada');
+      next: (c) => {
         this.saving.set(false);
+        if (thenSend) { this.sendRequested.emit(c); return; }
+        this.toast.success('Borrador guardado');
         this.saved.emit();
       },
       error: (err: { error?: { message?: string } }) => {

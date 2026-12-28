@@ -14,6 +14,7 @@ import {
   LegalPagesState,
   LegalProfileInput,
 } from '../../core/api/legal-pages-api.service';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 const STATUS_LABEL: Record<DeletionStatus, string> = {
   pending: 'Pendiente',
@@ -40,7 +41,7 @@ const messageOf = (err: ApiError, fallback: string) => {
 @Component({
   selector: 'app-legal-settings',
   standalone: true,
-  imports: [FormsModule, DatePipe, LucideAngularModule, FormPageComponent],
+  imports: [DialogFocusDirective, FormsModule, DatePipe, LucideAngularModule, FormPageComponent],
   template: `
     <div class="page animate-fade-in">
       <div class="page-header">
@@ -214,7 +215,7 @@ const messageOf = (err: ApiError, fallback: string) => {
 
     @if (rejecting(); as r) {
       <div class="overlay" (click)="rejecting.set(null)">
-        <div class="modal card" role="dialog" aria-modal="true" aria-labelledby="rej-title" (click)="$event.stopPropagation()">
+        <div class="modal card" role="dialog" aria-modal="true" aria-labelledby="rej-title" (click)="$event.stopPropagation()" appDialogFocus (dialogEscape)="rejecting.set(null)">
           <div class="modal-head">
             <h2 id="rej-title" class="section-title">Rechazar solicitud</h2>
             <button class="btn btn-ghost btn-icon btn-sm" type="button" aria-label="Cerrar" (click)="rejecting.set(null)">
@@ -252,7 +253,7 @@ const messageOf = (err: ApiError, fallback: string) => {
     .field.wide { grid-column: 1 / -1; }
     .check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.5; margin-bottom: 8px; cursor: pointer; }
     .check input { margin-top: 3px; width: 18px; height: 18px; }
-    .form-error { color: var(--color-error); font-size: 14px; margin-top: 12px; }
+    .form-error { color: var(--color-error-text); font-size: 14px; margin-top: 12px; }
     .preview { margin-top: 28px; border-top: 1px solid var(--color-border); padding-top: 20px; }
     .preview-title { font-family: var(--font-heading); font-size: 16px; margin: 0 0 6px; display: flex; align-items: center; gap: 8px; }
     .preview-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }

@@ -118,9 +118,9 @@ import { StoreApiService, StoreStatus } from '../../core/api/store-api.service';
     .row .input { flex: 1; min-width: 0; }
     .row.end { justify-content: flex-end; margin-top: 16px; }
     .field-label { display: block; margin-top: 12px; }
-    .ok { color: var(--color-success); }
-    .err, .danger { color: var(--color-error) !important; }
-    .warn { display: flex; gap: 8px; align-items: flex-start; color: var(--color-error); font-size: 13px; margin: 0 0 12px; }
+    .ok { color: var(--color-success-text); }
+    .err, .danger { color: var(--color-error-text) !important; }
+    .warn { display: flex; gap: 8px; align-items: flex-start; color: var(--color-error-text); font-size: 13px; margin: 0 0 12px; }
     .field-hint { display: block; font-size: 12px; color: var(--color-text-muted); margin: 8px 0; line-height: 1.5; }
     .spin { animation: spin 1s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
@@ -146,6 +146,8 @@ export class StoreSettingsComponent implements OnInit {
   consumerSecret = '';
 
   ngOnInit() { this.load(this.takeReturn()); }
+
+  hasUnsavedChanges() { return this.manual() && !!(this.consumerKey.trim() || this.consumerSecret.trim()); }
 
   isAdmin() { return this.auth.currentUser()?.role === 'TENANT_ADMIN'; }
 

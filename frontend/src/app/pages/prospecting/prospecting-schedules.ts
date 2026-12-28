@@ -91,14 +91,14 @@ const message = (err: ApiError, fallback: string) => {
     .card-text lucide-icon { flex-shrink: 0; margin-top: 2px; }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
     .chip { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: var(--radius-pill); background: var(--color-brand-light); color: var(--color-brand); }
-    .alert { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; padding: 10px 12px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-error) 8%, var(--color-white)); color: var(--color-error); font-size: 12.5px; line-height: 1.45; }
+    .alert { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; padding: 10px 12px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-error) 8%, var(--color-white)); color: var(--color-error-text); font-size: 12.5px; line-height: 1.45; }
     .alert lucide-icon { flex-shrink: 0; margin-top: 2px; }
     .alert span { overflow-wrap: anywhere; min-width: 0; }
     .stats { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 16px; font-size: 13px; color: var(--color-text-muted); }
     .stats span { display: inline-flex; align-items: center; gap: 5px; }
     .next { font-size: 12px; color: var(--color-text-muted); margin: 10px 0 0; }
     .actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: auto; padding-top: 18px; }
-    .del:hover { color: var(--color-error) !important; }
+    .del:hover { color: var(--color-error-text) !important; }
     .last { margin-left: auto; color: var(--color-brand); }
 
     .empty { background: var(--color-white); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); padding: 48px 32px; text-align: center; display: flex; flex-direction: column; align-items: center; }

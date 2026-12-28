@@ -42,5 +42,5 @@ export interface DashboardAnalytics {
   };
   prospecting: { found: number; researched: number; withMaterial: number; contacted: number; converted: number };
   tags: Breakdown[];
-  alerts: { overdueTasks: number; unread: number; escalated: number };
+  alerts: { overdueTasks: number; unread: number; escalated: number; closingSoon?: number };
 }

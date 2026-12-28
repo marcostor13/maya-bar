@@ -162,8 +162,8 @@ interface WebhookRow { key: string; name: string; icon: typeof Instagram; color:
     .grow { flex: 1; }
     .server { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
     .chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: var(--radius-pill); font-size: 12px; font-weight: 600; }
-    .chip.ok { background: color-mix(in srgb, var(--color-success) 12%, transparent); color: var(--color-success); }
-    .chip.bad { background: color-mix(in srgb, var(--color-error) 10%, transparent); color: var(--color-error); }
+    .chip.ok { background: color-mix(in srgb, var(--color-success) 12%, transparent); color: var(--color-success-text); }
+    .chip.bad { background: color-mix(in srgb, var(--color-error) 10%, transparent); color: var(--color-error-text); }
     table { width: 100%; border-collapse: collapse; }
     th, td { padding: 12px 10px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--color-border); font-size: 14px; }
     thead th { font-size: 12px; font-weight: 600; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: .03em; }
@@ -174,8 +174,8 @@ interface WebhookRow { key: string; name: string; icon: typeof Instagram; color:
     .ch-whatsapp { background: var(--color-whatsapp); }
     .ch-instagram { background: var(--color-instagram); }
     .ch-messenger { background: var(--color-messenger); }
-    .err { display: block; font-size: 12px; font-weight: 400; color: var(--color-error); margin-top: 2px; }
-    .bad-num { color: var(--color-error); font-weight: 700; }
+    .err { display: block; font-size: 12px; font-weight: 400; color: var(--color-error-text); margin-top: 2px; }
+    .bad-num { color: var(--color-error-text); font-weight: 700; }
     @media (max-width: 768px) { .page { padding: 20px 16px; } }
   `],
 })

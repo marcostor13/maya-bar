@@ -11,6 +11,7 @@ import {
   PROSPECT_CHANNELS, PROSPECT_STATUSES, Prospect, ProspectSearch, channelLabel, costBreakdown, formatUsd, isBusy,
 } from '../../shared/models/prospecting.model';
 import { ProspectDrawerComponent } from './prospect-drawer';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 const SOURCE_LABEL: Record<string, string> = {
   google_places: 'Google Maps', serper: 'Google', osm: 'OpenStreetMap', ai: 'IA', manual: 'Manual',
@@ -19,7 +20,7 @@ const SOURCE_LABEL: Record<string, string> = {
 @Component({
   selector: 'app-prospecting-search',
   standalone: true,
-  imports: [FormsModule, RouterLink, LucideAngularModule, ProspectDrawerComponent],
+  imports: [DialogFocusDirective, FormsModule, RouterLink, LucideAngularModule, ProspectDrawerComponent],
   template: `
     <div class="page animate-fade-in">
       <a class="back" routerLink="/prospeccion"><lucide-icon [img]="ArrowLeft" [size]="16"></lucide-icon> Prospección</a>
@@ -152,10 +153,10 @@ const SOURCE_LABEL: Record<string, string> = {
     </div>
 
     @if (addOpen()) {
-      <div class="overlay" (click)="addOpen.set(false)" role="dialog" aria-modal="true">
+      <div class="overlay" (click)="addOpen.set(false)" role="dialog" aria-modal="true" aria-labelledby="dlg-prospecting-search-1" appDialogFocus (dialogEscape)="addOpen.set(false)">
         <div class="modal-card" (click)="$event.stopPropagation()">
           <div class="modal-head">
-            <h2>Agregar empresa</h2>
+            <h2 id="dlg-prospecting-search-1">Agregar empresa</h2>
             <button class="btn btn-ghost btn-icon" (click)="addOpen.set(false)" aria-label="Cerrar"><lucide-icon [img]="X" [size]="18"></lucide-icon></button>
           </div>
           <div class="field"><label class="label" for="an">Nombre *</label><input id="an" class="input" [(ngModel)]="add.name" /></div>
@@ -185,10 +186,10 @@ const SOURCE_LABEL: Record<string, string> = {
     .page-subtitle { font-size: 14px; color: var(--color-text-muted); margin: 0; }
     .head-actions { display: flex; gap: 8px; flex-shrink: 0; }
 
-    .progress-card { display: flex; gap: 14px; align-items: center; padding: 18px 22px; border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-ai) 8%, var(--color-white)); color: var(--color-ai); margin-bottom: 16px; }
+    .progress-card { display: flex; gap: 14px; align-items: center; padding: 18px 22px; border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-ai) 8%, var(--color-white)); color: var(--color-ai-text); margin-bottom: 16px; }
     .progress-card p { margin: 2px 0 0; font-size: 13px; color: var(--color-text-muted); }
     .progress-card strong { color: var(--color-text-main); }
-    .alert { display: flex; gap: 10px; align-items: center; padding: 12px 16px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-error) 8%, var(--color-white)); color: var(--color-error); font-size: 13px; margin-bottom: 16px; }
+    .alert { display: flex; gap: 10px; align-items: center; padding: 12px 16px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-error) 8%, var(--color-white)); color: var(--color-error-text); font-size: 13px; margin-bottom: 16px; }
 
     .cost-card { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; padding: 14px 22px; border-radius: var(--radius-lg); background: var(--color-white); box-shadow: var(--shadow-sm); margin-bottom: 16px; font-size: 13.5px; }
     .cost-total { display: inline-flex; align-items: center; gap: 8px; }
@@ -228,15 +229,15 @@ const SOURCE_LABEL: Record<string, string> = {
     .sub { font-size: 12px; color: var(--color-text-muted); overflow-wrap: anywhere; }
     .reason { font-size: 12px; color: var(--color-text-muted); margin-top: 4px; max-width: 520px; line-height: 1.45; }
     .fit { display: inline-grid; place-items: center; min-width: 34px; height: 26px; padding: 0 8px; border-radius: var(--radius-pill); font-weight: 700; font-size: 12.5px; }
-    .fit[data-level="high"] { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 12%, transparent); }
-    .fit[data-level="mid"] { color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 12%, transparent); }
-    .fit[data-level="low"] { color: var(--color-error); background: color-mix(in srgb, var(--color-error) 10%, transparent); }
+    .fit[data-level="high"] { color: var(--color-success-text); background: color-mix(in srgb, var(--color-success) 12%, transparent); }
+    .fit[data-level="mid"] { color: var(--color-warning-text); background: color-mix(in srgb, var(--color-warning) 12%, transparent); }
+    .fit[data-level="low"] { color: var(--color-error-text); background: color-mix(in srgb, var(--color-error) 10%, transparent); }
     .rating { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-    .rating lucide-icon { color: var(--color-warning); }
+    .rating lucide-icon { color: var(--color-warning-text); }
     .job { font-size: 12.5px; color: var(--color-text-muted); display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-    .job.ok { color: var(--color-success); font-weight: 600; }
-    .job.fail { color: var(--color-error); font-weight: 600; }
-    .job.run { color: var(--color-ai); font-weight: 600; }
+    .job.ok { color: var(--color-success-text); font-weight: 600; }
+    .job.fail { color: var(--color-error-text); font-weight: 600; }
+    .job.run { color: var(--color-ai-text); font-weight: 600; }
     .empty-row { text-align: center; color: var(--color-text-muted); padding: 32px; }
 
     .overlay { position: fixed; inset: 0; background: rgba(15,23,42,0.45); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; z-index: 100; }

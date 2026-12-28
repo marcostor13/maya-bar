@@ -8,6 +8,7 @@ import { ToastService } from '../toast';
 import { environment } from '../../../environments/environment';
 import { CallsService, CallTarget } from './calls.service';
 import { CallOptions, PermissionView, displayContact } from './calls.models';
+import { DialogFocusDirective } from '../dialog-focus';
 
 const API = `${environment.apiUrl}/calls`;
 
@@ -24,11 +25,11 @@ export function toContact(value: string): string {
 @Component({
   selector: 'app-call-dialog',
   standalone: true,
-  imports: [FormsModule, DatePipe, LucideAngularModule],
+  imports: [DialogFocusDirective, FormsModule, DatePipe, LucideAngularModule],
   template: `
     <div class="cd-overlay" (click)="close()">
       <div class="cd-modal" role="dialog" aria-modal="true" aria-labelledby="cd-title"
-           (click)="$event.stopPropagation()" (keydown.escape)="close()">
+           (click)="$event.stopPropagation()" appDialogFocus (dialogEscape)="close()">
         <div class="cd-head">
           <h2 id="cd-title"><lucide-icon [img]="Phone" [size]="18" [strokeWidth]="2.4" /> Llamar a {{ name() }}</h2>
           <button type="button" class="btn btn-ghost btn-icon btn-sm" aria-label="Cerrar" (click)="close()">
@@ -101,7 +102,7 @@ export function toContact(value: string): string {
     .cd-status { padding: 12px 14px; border-radius: var(--radius-md); background: var(--color-bg-light);
       font-size: 14px; color: var(--color-text-main); line-height: 1.5; }
     .cd-status.st-granted, .cd-status.st-permanent { background: var(--color-success-light, var(--color-bg-light)); }
-    .cd-status.st-rejected { color: var(--color-error); }
+    .cd-status.st-rejected { color: var(--color-error-text); }
     .cd-hint, .cd-muted { font-size: 13px; color: var(--color-text-muted); margin: 10px 0 0; }
     .cd-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
     .cd-actions .btn { display: inline-flex; align-items: center; gap: 6px; }

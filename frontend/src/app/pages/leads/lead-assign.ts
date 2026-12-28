@@ -1,6 +1,7 @@
 import { Component, computed, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, X } from 'lucide-angular';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 export interface LeadOwnerOption {
   _id: string;
@@ -20,12 +21,12 @@ export type AssignMode = 'transfer' | 'release';
 @Component({
   selector: 'app-lead-assign',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule],
+  imports: [DialogFocusDirective, FormsModule, LucideAngularModule],
   template: `
-    <div class="overlay" (click)="dismissed.emit()" role="dialog" aria-modal="true">
+    <div class="overlay" (click)="dismissed.emit()" role="dialog" aria-modal="true" aria-labelledby="dlg-lead-assign-1" appDialogFocus (dialogEscape)="dismissed.emit()">
       <div class="modal-card" (click)="$event.stopPropagation()">
         <div class="head">
-          <h2>{{ mode() === 'transfer' ? 'Derivar oportunidad' : 'Soltar oportunidad' }}</h2>
+          <h2 id="dlg-lead-assign-1">{{ mode() === 'transfer' ? 'Derivar oportunidad' : 'Soltar oportunidad' }}</h2>
           <button class="btn btn-ghost btn-icon" (click)="dismissed.emit()" aria-label="Cerrar">
             <lucide-icon [img]="X" [size]="20" [strokeWidth]="2.5" />
           </button>

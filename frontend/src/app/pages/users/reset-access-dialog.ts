@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { LucideAngularModule, KeyRound, X } from 'lucide-angular';
 import { ToastService } from '../../shared/toast';
 import { USER_DIALOG_STYLES } from './user-dialog.styles';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 export interface ManagedUser {
   _id: string;
@@ -20,9 +21,9 @@ type Mode = 'email' | 'temp' | 'manual';
 @Component({
   selector: 'app-reset-access-dialog',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [DialogFocusDirective, LucideAngularModule],
   template: `
-    <div class="ud-overlay" (click)="dismiss()" role="dialog" aria-modal="true" aria-labelledby="ra-title">
+    <div class="ud-overlay" (click)="dismiss()" role="dialog" aria-modal="true" aria-labelledby="ra-title" appDialogFocus (dialogEscape)="dismiss()">
       <div class="ud-modal" (click)="$event.stopPropagation()">
         <div class="ud-head">
           <h2 id="ra-title">

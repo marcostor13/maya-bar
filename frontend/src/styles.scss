@@ -81,6 +81,8 @@
      shell y cualquier elemento fijo que deba respetarlos. */
   --app-header-h: 56px;
   --app-tabbar-h: 62px;
+  /* Ancho de la ficha que se abre al lado de una lista (app-form-page side). */
+  --side-page-w: clamp(420px, 34vw, 560px);
 
   /* Áreas seguras del teléfono: notch y cámara arriba, barra de gestos abajo,
      y los laterales en horizontal (los usa la app nativa). Requieren
@@ -108,6 +110,9 @@ html.has-bottom-nav {
   }
 }
 
+/* La página cede su sitio a la ficha lateral en vez de quedar tapada. */
+html.has-side-page .main-content { padding-right: var(--side-page-w); }
+
 /* Base Styles */
 body {
   font-family: var(--font-base);
@@ -127,6 +132,11 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 /* Solo para lectores de pantalla. */
+/* Control nativo oculto a la vista dentro de su etiqueta (subir archivo, tarjeta que se marca):
+   sigue en el orden del teclado y el foco se ve en la etiqueta. */
+label:has(> input.sr-only) { position: relative; }
+label:has(> input.sr-only:focus-visible) { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -160,6 +170,8 @@ h1, h2, h3, h4, h5, h6 {
 
 /* Buttons */
 .btn {
+  /* Un enlace con aspecto de botón mide igual que un botón. */
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -233,13 +245,13 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .btn-danger {
-  background-color: var(--color-error);
+  background-color: #DC2626;
   color: var(--color-white);
   box-shadow: 0 10px 30px -10px rgba(239, 68, 68, 0.4);
 }
 
 .btn-danger:hover {
-  background-color: #DC2626;
+  background-color: var(--color-error-text);
   transform: translateY(-2px);
 }
 
@@ -319,33 +331,33 @@ h1, h2, h3, h4, h5, h6 {
 
 .badge-brand {
   background-color: var(--color-brand-light);
-  color: var(--color-brand);
+  color: var(--color-brand-text);
 }
 
 .badge-neutral {
   background-color: var(--color-bg-app);
-  color: var(--color-text-muted);
+  color: var(--color-text-subtle);
   border: 1px solid var(--color-border);
 }
 
 .badge-info {
   background-color: #EFF6FF;
-  color: #2563EB;
+  color: var(--color-info-text);
 }
 
 .badge-success {
   background-color: #ECFDF5;
-  color: var(--color-success);
+  color: var(--color-success-text);
 }
 
 .badge-warning {
   background-color: #FFFBEB;
-  color: #B45309;
+  color: var(--color-warning-text);
 }
 
 .badge-danger {
   background-color: #FEF2F2;
-  color: var(--color-error);
+  color: var(--color-error-text);
 }
 
 /* Utilities / Animations */
@@ -460,6 +472,7 @@ body {
 .table-card {
   width: 100%;
   max-width: 100%;
+  box-sizing: border-box;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;

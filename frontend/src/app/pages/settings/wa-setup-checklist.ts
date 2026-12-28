@@ -6,6 +6,7 @@ import {
 import { AccountsApiService } from '../../core/api/accounts-api.service';
 import { ToastService } from '../../shared/toast';
 import type { WaAccount } from '../../shared/models/accounts.model';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 type StepState = 'ok' | 'wait' | 'warn' | 'bad' | 'todo';
 
@@ -34,7 +35,7 @@ const LIMITS: Record<string, string> = {
 @Component({
   selector: 'app-wa-setup-checklist',
   standalone: true,
-  imports: [LucideAngularModule, FormsModule],
+  imports: [DialogFocusDirective, LucideAngularModule, FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="setup" aria-label="Puesta en marcha del número">
@@ -89,7 +90,7 @@ const LIMITS: Record<string, string> = {
 
     @if (pinOpen()) {
       <div class="overlay" (click)="pinOpen.set(false)">
-        <div class="modal card animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="pin-title" (click)="$event.stopPropagation()">
+        <div class="modal card animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="pin-title" (click)="$event.stopPropagation()" appDialogFocus (dialogEscape)="pinOpen.set(false)">
           <button type="button" class="btn btn-ghost btn-icon btn-sm close" (click)="pinOpen.set(false)" aria-label="Cerrar">
             <lucide-icon [img]="X" [size]="16"></lucide-icon>
           </button>
@@ -115,10 +116,10 @@ const LIMITS: Record<string, string> = {
     .steps { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
     .step { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius-md, 12px); background: var(--color-white); }
     .step .ico { flex-shrink: 0; }
-    .step[data-state="ok"] .ico { color: var(--color-success); }
-    .step[data-state="wait"] .ico { color: var(--color-info); }
-    .step[data-state="warn"] .ico { color: var(--color-warning); }
-    .step[data-state="bad"] .ico { color: var(--color-error); }
+    .step[data-state="ok"] .ico { color: var(--color-success-text); }
+    .step[data-state="wait"] .ico { color: var(--color-info-text); }
+    .step[data-state="warn"] .ico { color: var(--color-warning-text); }
+    .step[data-state="bad"] .ico { color: var(--color-error-text); }
     .step[data-state="todo"] .ico { color: var(--color-text-muted); }
     .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
     .t { font-size: 13px; font-weight: 600; color: var(--color-text-main); }

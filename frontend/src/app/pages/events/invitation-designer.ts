@@ -22,6 +22,7 @@ import { canvasScaleFor, isDoubleTap } from './designer-touch';
 import { LandingMusicPickerComponent, type LandingMusic } from './landing-music-picker';
 
 import { environment } from '../../../environments/environment';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 const API = environment.apiUrl;
 
 export interface DesignBackground {
@@ -239,7 +240,7 @@ function rgbaOpacity(rgba: string): number {
 @Component({
   selector: 'app-invitation-designer',
   standalone: true,
-  imports: [LucideAngularModule, LandingMusicPickerComponent],
+  imports: [DialogFocusDirective, LucideAngularModule, LandingMusicPickerComponent],
   template: `
     <div class="designer" [class.previewing]="previewing()" (pointermove)="onMouseMove($event)">
 
@@ -402,16 +403,16 @@ function rgbaOpacity(rgba: string): number {
             <!-- Contenido: Formulario -->
             <div class="d-section-label">Formulario</div>
             <div class="d-prop">
-              <label>Título</label>
-              <input class="d-input" type="text"
+              <label for="invitation-designer-campo-1">Título</label>
+              <input id="invitation-designer-campo-1" class="d-input" type="text"
                 [value]="theme().formTitle"
                 (focus)="formPreview.set('form')"
                 (input)="updateTheme('formTitle', $any($event.target).value)"
                 placeholder="Reservar lugar gratuito" />
             </div>
             <div class="d-prop">
-              <label>Texto del botón</label>
-              <input class="d-input" type="text"
+              <label for="invitation-designer-campo-2">Texto del botón</label>
+              <input id="invitation-designer-campo-2" class="d-input" type="text"
                 [value]="theme().formButton"
                 (focus)="formPreview.set('form')"
                 (input)="updateTheme('formButton', $any($event.target).value)"
@@ -421,16 +422,16 @@ function rgbaOpacity(rgba: string): number {
             <!-- Contenido: Confirmación -->
             <div class="d-section-label mt-12">Confirmación</div>
             <div class="d-prop">
-              <label>Título</label>
-              <input class="d-input" type="text"
+              <label for="invitation-designer-campo-3">Título</label>
+              <input id="invitation-designer-campo-3" class="d-input" type="text"
                 [value]="theme().successTitle"
                 (focus)="formPreview.set('success')"
                 (input)="updateTheme('successTitle', $any($event.target).value)"
                 placeholder="¡Registro confirmado!" />
             </div>
             <div class="d-prop">
-              <label>Mensaje</label>
-              <textarea class="d-input" rows="2"
+              <label for="invitation-designer-campo-4">Mensaje</label>
+              <textarea id="invitation-designer-campo-4" class="d-input" rows="2"
                 [value]="theme().successMessage"
                 (focus)="formPreview.set('success')"
                 (input)="updateTheme('successMessage', $any($event.target).value)"
@@ -487,45 +488,45 @@ function rgbaOpacity(rgba: string): number {
             <p class="d-hint-sm" style="text-align:left;margin:0 0 4px;">Aplican al formulario y a la pantalla de confirmación.</p>
             <div class="form-colors">
               <div class="d-prop">
-                <label>Fondo</label>
+                <label for="invitation-designer-campo-5">Fondo</label>
                 <div class="color-row">
-                  <input type="color" class="color-swatch"
+                  <input id="invitation-designer-campo-5" type="color" class="color-swatch"
                     [value]="theme().formBg"
                     (input)="updateTheme('formBg', $any($event.target).value)" />
                   <span class="color-val">{{ theme().formBg }}</span>
                 </div>
               </div>
               <div class="d-prop">
-                <label>Texto</label>
+                <label for="invitation-designer-campo-6">Texto</label>
                 <div class="color-row">
-                  <input type="color" class="color-swatch"
+                  <input id="invitation-designer-campo-6" type="color" class="color-swatch"
                     [value]="theme().textColor"
                     (input)="updateTheme('textColor', $any($event.target).value)" />
                   <span class="color-val">{{ theme().textColor }}</span>
                 </div>
               </div>
               <div class="d-prop">
-                <label>Fondo botón</label>
+                <label for="invitation-designer-campo-7">Fondo botón</label>
                 <div class="color-row">
-                  <input type="color" class="color-swatch"
+                  <input id="invitation-designer-campo-7" type="color" class="color-swatch"
                     [value]="theme().buttonBg"
                     (input)="updateTheme('buttonBg', $any($event.target).value)" />
                   <span class="color-val">{{ theme().buttonBg }}</span>
                 </div>
               </div>
               <div class="d-prop">
-                <label>Texto botón</label>
+                <label for="invitation-designer-campo-8">Texto botón</label>
                 <div class="color-row">
-                  <input type="color" class="color-swatch"
+                  <input id="invitation-designer-campo-8" type="color" class="color-swatch"
                     [value]="theme().buttonText"
                     (input)="updateTheme('buttonText', $any($event.target).value)" />
                   <span class="color-val">{{ theme().buttonText }}</span>
                 </div>
               </div>
               <div class="d-prop">
-                <label>Acento (ticket)</label>
+                <label for="invitation-designer-campo-9">Acento (ticket)</label>
                 <div class="color-row">
-                  <input type="color" class="color-swatch"
+                  <input id="invitation-designer-campo-9" type="color" class="color-swatch"
                     [value]="theme().accent"
                     (input)="updateTheme('accent', $any($event.target).value)" />
                   <span class="color-val">{{ theme().accent }}</span>
@@ -549,22 +550,22 @@ function rgbaOpacity(rgba: string): number {
 
             <div class="d-section-label">Contenido</div>
             <div class="d-prop">
-              <label>Asunto</label>
-              <input class="d-input" type="text"
+              <label for="invitation-designer-campo-10">Asunto</label>
+              <input id="invitation-designer-campo-10" class="d-input" type="text"
                 [value]="emailDesign().subject"
                 (input)="updateEmail('subject', $any($event.target).value)"
                 placeholder="Confirmación: {eventTitle} - Maya CRM" />
             </div>
             <div class="d-prop">
-              <label>Título</label>
-              <input class="d-input" type="text"
+              <label for="invitation-designer-campo-11">Título</label>
+              <input id="invitation-designer-campo-11" class="d-input" type="text"
                 [value]="emailDesign().title"
                 (input)="updateEmail('title', $any($event.target).value)"
                 placeholder="¡Tu entrada está lista!" />
             </div>
             <div class="d-prop">
-              <label>Texto de introducción</label>
-              <textarea class="d-input" rows="3"
+              <label for="invitation-designer-campo-12">Texto de introducción</label>
+              <textarea id="invitation-designer-campo-12" class="d-input" rows="3"
                 [value]="emailDesign().intro"
                 (input)="updateEmail('intro', $any($event.target).value)"
                 placeholder="Hola {name}, te has registrado con éxito para {eventTitle}."></textarea>
@@ -572,8 +573,8 @@ function rgbaOpacity(rgba: string): number {
 
             <div class="d-section-label mt-12">Imágenes</div>
             <div class="d-prop">
-              <label>Imagen de cabecera (logo)</label>
-              <select class="d-input"
+              <label for="invitation-designer-campo-13">Imagen de cabecera (logo)</label>
+              <select id="invitation-designer-campo-13" class="d-input"
                 [value]="emailDesign().headerImageUrl"
                 (change)="updateEmail('headerImageUrl', $any($event.target).value)">
                 <option value="">— Logo de Maya CRM por defecto —</option>
@@ -583,8 +584,8 @@ function rgbaOpacity(rgba: string): number {
               </select>
             </div>
             <div class="d-prop">
-              <label>Imagen banner (opcional)</label>
-              <select class="d-input"
+              <label for="invitation-designer-campo-14">Imagen banner (opcional)</label>
+              <select id="invitation-designer-campo-14" class="d-input"
                 [value]="emailDesign().bannerImageUrl"
                 (change)="updateEmail('bannerImageUrl', $any($event.target).value)">
                 <option value="">— Sin banner —</option>
@@ -597,33 +598,33 @@ function rgbaOpacity(rgba: string): number {
             <div class="d-section-label mt-12">Estilos</div>
             <div class="form-colors">
               <div class="d-prop">
-                <label>Fondo</label>
+                <label for="invitation-designer-campo-15">Fondo</label>
                 <div class="color-row">
-                  <input type="color" class="color-swatch" [value]="emailDesign().bgColor"
+                  <input id="invitation-designer-campo-15" type="color" class="color-swatch" [value]="emailDesign().bgColor"
                     (input)="updateEmail('bgColor', $any($event.target).value)" />
                   <span class="color-val">{{ emailDesign().bgColor }}</span>
                 </div>
               </div>
               <div class="d-prop">
-                <label>Tarjeta</label>
+                <label for="invitation-designer-campo-16">Tarjeta</label>
                 <div class="color-row">
-                  <input type="color" class="color-swatch" [value]="emailDesign().cardColor"
+                  <input id="invitation-designer-campo-16" type="color" class="color-swatch" [value]="emailDesign().cardColor"
                     (input)="updateEmail('cardColor', $any($event.target).value)" />
                   <span class="color-val">{{ emailDesign().cardColor }}</span>
                 </div>
               </div>
               <div class="d-prop">
-                <label>Texto</label>
+                <label for="invitation-designer-campo-17">Texto</label>
                 <div class="color-row">
-                  <input type="color" class="color-swatch" [value]="emailDesign().textColor"
+                  <input id="invitation-designer-campo-17" type="color" class="color-swatch" [value]="emailDesign().textColor"
                     (input)="updateEmail('textColor', $any($event.target).value)" />
                   <span class="color-val">{{ emailDesign().textColor }}</span>
                 </div>
               </div>
               <div class="d-prop">
-                <label>Acento (ticket)</label>
+                <label for="invitation-designer-campo-18">Acento (ticket)</label>
                 <div class="color-row">
-                  <input type="color" class="color-swatch" [value]="emailDesign().accent"
+                  <input id="invitation-designer-campo-18" type="color" class="color-swatch" [value]="emailDesign().accent"
                     (input)="updateEmail('accent', $any($event.target).value)" />
                   <span class="color-val">{{ emailDesign().accent }}</span>
                 </div>
@@ -638,8 +639,8 @@ function rgbaOpacity(rgba: string): number {
             </label>
             @if (emailDesign().showTicket) {
               <div class="d-prop mt-8">
-                <label>Etiqueta del código</label>
-                <input class="d-input" type="text"
+                <label for="invitation-designer-campo-19">Etiqueta del código</label>
+                <input id="invitation-designer-campo-19" class="d-input" type="text"
                   [value]="emailDesign().ticketLabel"
                   (input)="updateEmail('ticketLabel', $any($event.target).value)"
                   placeholder="Tu Código de Acceso" />
@@ -648,15 +649,15 @@ function rgbaOpacity(rgba: string): number {
 
             <div class="d-section-label mt-12">Pie</div>
             <div class="d-prop">
-              <label>Nota final</label>
-              <input class="d-input" type="text"
+              <label for="invitation-designer-campo-20">Nota final</label>
+              <input id="invitation-designer-campo-20" class="d-input" type="text"
                 [value]="emailDesign().footerNote"
                 (input)="updateEmail('footerNote', $any($event.target).value)"
                 placeholder="Presenta este código al llegar para tu check-in." />
             </div>
             <div class="d-prop">
-              <label>Texto del pie</label>
-              <input class="d-input" type="text"
+              <label for="invitation-designer-campo-21">Texto del pie</label>
+              <input id="invitation-designer-campo-21" class="d-input" type="text"
                 [value]="emailDesign().footerText"
                 (input)="updateEmail('footerText', $any($event.target).value)" />
             </div>
@@ -933,15 +934,15 @@ function rgbaOpacity(rgba: string): number {
           @if (selectedEl()!.type === 'button') {
             <div class="d-props">
               <div class="d-prop">
-                <label>Texto del botón</label>
-                <input class="d-input" type="text"
+                <label for="invitation-designer-campo-22">Texto del botón</label>
+                <input id="invitation-designer-campo-22" class="d-input" type="text"
                   [value]="selectedEl()!.content"
                   (input)="updateEl(selectedEl()!.id, { content: $any($event.target).value })" />
               </div>
 
               <div class="d-prop">
-                <label>Tipografía</label>
-                <select class="d-input d-font-select"
+                <label for="invitation-designer-campo-23">Tipografía</label>
+                <select id="invitation-designer-campo-23" class="d-input d-font-select"
                   [value]="selectedEl()!.style.fontFamily"
                   (change)="updateStyle(selectedEl()!.id, 'fontFamily', $any($event.target).value)">
                   @for (f of fonts; track f.value) {
@@ -952,14 +953,14 @@ function rgbaOpacity(rgba: string): number {
 
               <div class="d-prop-row">
                 <div class="d-prop">
-                  <label>Tamaño (px)</label>
-                  <input class="d-input" type="number" min="10" max="60"
+                  <label for="invitation-designer-campo-24">Tamaño (px)</label>
+                  <input id="invitation-designer-campo-24" class="d-input" type="number" min="10" max="60"
                     [value]="parsePx(selectedEl()!.style.fontSize)"
                     (input)="updateStyle(selectedEl()!.id, 'fontSize', $any($event.target).value + 'px')" />
                 </div>
                 <div class="d-prop">
-                  <label>Peso</label>
-                  <select class="d-input"
+                  <label for="invitation-designer-campo-25">Peso</label>
+                  <select id="invitation-designer-campo-25" class="d-input"
                     [value]="selectedEl()!.style.fontWeight"
                     (change)="updateStyle(selectedEl()!.id, 'fontWeight', $any($event.target).value)">
                     <option value="400">400 Normal</option>
@@ -971,9 +972,9 @@ function rgbaOpacity(rgba: string): number {
               </div>
 
               <div class="d-prop">
-                <label>Color del texto</label>
+                <label for="invitation-designer-campo-26">Color del texto</label>
                 <div class="color-row">
-                  <input type="color" class="color-swatch"
+                  <input id="invitation-designer-campo-26" type="color" class="color-swatch"
                     [value]="selectedEl()!.style.color"
                     (input)="updateStyle(selectedEl()!.id, 'color', $any($event.target).value)" />
                   <span class="color-val">{{ selectedEl()!.style.color }}</span>
@@ -999,8 +1000,8 @@ function rgbaOpacity(rgba: string): number {
               </div>
 
               <div class="d-prop">
-                <label>Radio borde (px, 9999 = pill)</label>
-                <input class="d-input" type="number" min="0" max="9999"
+                <label for="invitation-designer-campo-27">Radio borde (px, 9999 = pill)</label>
+                <input id="invitation-designer-campo-27" class="d-input" type="number" min="0" max="9999"
                   [value]="parsePx(selectedEl()!.style.borderRadius)"
                   (input)="updateStyle(selectedEl()!.id, 'borderRadius', $any($event.target).value + 'px')" />
               </div>
@@ -1009,14 +1010,14 @@ function rgbaOpacity(rgba: string): number {
                 <label>Borde</label>
                 <div class="d-prop-row">
                   <div class="d-prop">
-                    <label>Grosor (px)</label>
-                    <input class="d-input" type="number" min="0" max="20"
+                    <label for="invitation-designer-campo-28">Grosor (px)</label>
+                    <input id="invitation-designer-campo-28" class="d-input" type="number" min="0" max="20"
                       [value]="parsePx(selectedEl()!.style.borderWidth || '0px')"
                       (input)="updateStyle(selectedEl()!.id, 'borderWidth', $any($event.target).value + 'px')" />
                   </div>
                   <div class="d-prop">
-                    <label>Estilo</label>
-                    <select class="d-input"
+                    <label for="invitation-designer-campo-29">Estilo</label>
+                    <select id="invitation-designer-campo-29" class="d-input"
                       [value]="selectedEl()!.style.borderStyle || 'solid'"
                       (change)="updateStyle(selectedEl()!.id, 'borderStyle', $any($event.target).value)">
                       <option value="solid">Sólido</option>
@@ -1034,8 +1035,8 @@ function rgbaOpacity(rgba: string): number {
               </div>
 
               <div class="d-prop">
-                <label>Padding vertical (px)</label>
-                <input class="d-input" type="number" min="4" max="40"
+                <label for="invitation-designer-campo-30">Padding vertical (px)</label>
+                <input id="invitation-designer-campo-30" class="d-input" type="number" min="4" max="40"
                   [value]="parsePx(selectedEl()!.style.padding)"
                   (input)="updateStyle(selectedEl()!.id, 'padding', $any($event.target).value + 'px 20px')" />
               </div>
@@ -1051,8 +1052,8 @@ function rgbaOpacity(rgba: string): number {
           @if (selectedEl()!.type === 'text') {
             <div class="d-props">
               <div class="d-prop">
-                <label>Contenido</label>
-                <textarea class="d-input" rows="3"
+                <label for="invitation-designer-campo-31">Contenido</label>
+                <textarea id="invitation-designer-campo-31" class="d-input" rows="3"
                   [value]="selectedEl()!.content"
                   (input)="updateEl(selectedEl()!.id, { content: $any($event.target).value })">
                 </textarea>
@@ -1060,14 +1061,14 @@ function rgbaOpacity(rgba: string): number {
 
               <div class="d-prop-row">
                 <div class="d-prop">
-                  <label>Tamaño (px)</label>
-                  <input class="d-input" type="number" min="10" max="120"
+                  <label for="invitation-designer-campo-32">Tamaño (px)</label>
+                  <input id="invitation-designer-campo-32" class="d-input" type="number" min="10" max="120"
                     [value]="parsePx(selectedEl()!.style.fontSize)"
                     (input)="updateStyle(selectedEl()!.id, 'fontSize', $any($event.target).value + 'px')" />
                 </div>
                 <div class="d-prop">
-                  <label>Peso</label>
-                  <select class="d-input"
+                  <label for="invitation-designer-campo-33">Peso</label>
+                  <select id="invitation-designer-campo-33" class="d-input"
                     [value]="selectedEl()!.style.fontWeight"
                     (change)="updateStyle(selectedEl()!.id, 'fontWeight', $any($event.target).value)">
                     <option value="100">100 Thin</option>
@@ -1082,8 +1083,8 @@ function rgbaOpacity(rgba: string): number {
               </div>
 
               <div class="d-prop">
-                <label>Tipografía</label>
-                <select class="d-input d-font-select"
+                <label for="invitation-designer-campo-34">Tipografía</label>
+                <select id="invitation-designer-campo-34" class="d-input d-font-select"
                   [value]="selectedEl()!.style.fontFamily"
                   (change)="updateStyle(selectedEl()!.id, 'fontFamily', $any($event.target).value)">
                   @for (f of fonts; track f.value) {
@@ -1093,9 +1094,9 @@ function rgbaOpacity(rgba: string): number {
               </div>
 
               <div class="d-prop">
-                <label>Color de texto</label>
+                <label for="invitation-designer-campo-35">Color de texto</label>
                 <div class="color-row">
-                  <input type="color" class="color-swatch"
+                  <input id="invitation-designer-campo-35" type="color" class="color-swatch"
                     [value]="selectedEl()!.style.color"
                     (input)="updateStyle(selectedEl()!.id, 'color', $any($event.target).value)" />
                   <span class="color-val">{{ selectedEl()!.style.color }}</span>
@@ -1121,15 +1122,15 @@ function rgbaOpacity(rgba: string): number {
               </div>
 
               <div class="d-prop">
-                <label>Interlineado</label>
-                <input class="d-input" type="number" min="0.8" max="4" step="0.05"
+                <label for="invitation-designer-campo-36">Interlineado</label>
+                <input id="invitation-designer-campo-36" class="d-input" type="number" min="0.8" max="4" step="0.05"
                   [value]="selectedEl()!.style.lineHeight"
                   (input)="updateStyle(selectedEl()!.id, 'lineHeight', $any($event.target).value)" />
               </div>
 
               <div class="d-prop">
-                <label>Mayúsculas</label>
-                <select class="d-input"
+                <label for="invitation-designer-campo-37">Mayúsculas</label>
+                <select id="invitation-designer-campo-37" class="d-input"
                   [value]="selectedEl()!.style.textTransform"
                   (change)="updateStyle(selectedEl()!.id, 'textTransform', $any($event.target).value)">
                   <option value="none">Normal</option>
@@ -1141,8 +1142,8 @@ function rgbaOpacity(rgba: string): number {
 
               <div class="d-prop-row">
                 <div class="d-prop">
-                  <label>Estilo</label>
-                  <select class="d-input"
+                  <label for="invitation-designer-campo-38">Estilo</label>
+                  <select id="invitation-designer-campo-38" class="d-input"
                     [value]="selectedEl()!.style.fontStyle || 'normal'"
                     (change)="updateStyle(selectedEl()!.id, 'fontStyle', $any($event.target).value)">
                     <option value="normal">Normal</option>
@@ -1150,8 +1151,8 @@ function rgbaOpacity(rgba: string): number {
                   </select>
                 </div>
                 <div class="d-prop">
-                  <label>Decoración</label>
-                  <select class="d-input"
+                  <label for="invitation-designer-campo-39">Decoración</label>
+                  <select id="invitation-designer-campo-39" class="d-input"
                     [value]="selectedEl()!.style.textDecoration || 'none'"
                     (change)="updateStyle(selectedEl()!.id, 'textDecoration', $any($event.target).value)">
                     <option value="none">Ninguna</option>
@@ -1163,22 +1164,22 @@ function rgbaOpacity(rgba: string): number {
 
               <div class="d-prop-row">
                 <div class="d-prop">
-                  <label>Sep. palabras (px)</label>
-                  <input class="d-input" type="number" min="0" max="40" step="1"
+                  <label for="invitation-designer-campo-40">Sep. palabras (px)</label>
+                  <input id="invitation-designer-campo-40" class="d-input" type="number" min="0" max="40" step="1"
                     [value]="parsePx(selectedEl()!.style.wordSpacing || '0px')"
                     (input)="updateStyle(selectedEl()!.id, 'wordSpacing', $any($event.target).value + 'px')" />
                 </div>
                 <div class="d-prop">
-                  <label>Sep. letras (em)</label>
-                  <input class="d-input" type="number" min="-0.1" max="1" step="0.01"
+                  <label for="invitation-designer-campo-41">Sep. letras (em)</label>
+                  <input id="invitation-designer-campo-41" class="d-input" type="number" min="-0.1" max="1" step="0.01"
                     [value]="parseEm(selectedEl()!.style.letterSpacing)"
                     (input)="updateStyle(selectedEl()!.id, 'letterSpacing', $any($event.target).value + 'em')" />
                 </div>
               </div>
 
               <div class="d-prop">
-                <label>Sombra de texto</label>
-                <select class="d-input"
+                <label for="invitation-designer-campo-42">Sombra de texto</label>
+                <select id="invitation-designer-campo-42" class="d-input"
                   [value]="selectedEl()!.style.textShadow || 'none'"
                   (change)="updateStyle(selectedEl()!.id, 'textShadow', $any($event.target).value)">
                   <option value="none">Sin sombra</option>
@@ -1197,9 +1198,9 @@ function rgbaOpacity(rgba: string): number {
               <div class="d-divider"></div>
 
               <div class="d-prop">
-                <label>Fondo del texto</label>
+                <label for="invitation-designer-campo-43">Fondo del texto</label>
                 <div class="color-row">
-                  <input type="color" class="color-swatch"
+                  <input id="invitation-designer-campo-43" type="color" class="color-swatch"
                     [value]="bgHex(selectedEl()!.style.background)"
                     (input)="updateBgColor(selectedEl()!.id, $any($event.target).value)" />
                   <input class="d-input flex-1" type="number" min="0" max="1" step="0.05"
@@ -1210,15 +1211,15 @@ function rgbaOpacity(rgba: string): number {
               </div>
 
               <div class="d-prop">
-                <label>Radio borde (px o 9999 = pill)</label>
-                <input class="d-input" type="number" min="0" max="9999"
+                <label for="invitation-designer-campo-44">Radio borde (px o 9999 = pill)</label>
+                <input id="invitation-designer-campo-44" class="d-input" type="number" min="0" max="9999"
                   [value]="parsePx(selectedEl()!.style.borderRadius)"
                   (input)="updateStyle(selectedEl()!.id, 'borderRadius', $any($event.target).value + 'px')" />
               </div>
 
               <div class="d-prop">
-                <label>Padding (px)</label>
-                <input class="d-input" type="number" min="0" max="48"
+                <label for="invitation-designer-campo-45">Padding (px)</label>
+                <input id="invitation-designer-campo-45" class="d-input" type="number" min="0" max="48"
                   [value]="parsePx(selectedEl()!.style.padding)"
                   (input)="updateStyle(selectedEl()!.id, 'padding', $any($event.target).value + 'px')" />
               </div>
@@ -1229,14 +1230,14 @@ function rgbaOpacity(rgba: string): number {
           @if (selectedEl()!.type === 'image') {
             <div class="d-props">
               <div class="d-prop">
-                <label>Altura (px)</label>
-                <input class="d-input" type="number" min="20" max="400"
+                <label for="invitation-designer-campo-46">Altura (px)</label>
+                <input id="invitation-designer-campo-46" class="d-input" type="number" min="20" max="400"
                   [value]="selectedEl()!.imageHeight || 80"
                   (input)="updateEl(selectedEl()!.id, { imageHeight: +$any($event.target).value })" />
               </div>
               <div class="d-prop">
-                <label>Imagen URL</label>
-                <select class="d-input"
+                <label for="invitation-designer-campo-47">Imagen URL</label>
+                <select id="invitation-designer-campo-47" class="d-input"
                   [value]="selectedEl()!.imageUrl"
                   (change)="updateEl(selectedEl()!.id, { imageUrl: $any($event.target).value })">
                   <option value="">— Seleccionar —</option>
@@ -1254,21 +1255,21 @@ function rgbaOpacity(rgba: string): number {
             <div class="d-section-label">Posición y tamaño</div>
             <div class="d-prop-row">
               <div class="d-prop">
-                <label>X (%)</label>
-                <input class="d-input" type="number" min="0" max="99"
+                <label for="invitation-designer-campo-48">X (%)</label>
+                <input id="invitation-designer-campo-48" class="d-input" type="number" min="0" max="99"
                   [value]="Math.round(selectedEl()!.left)"
                   (input)="updateEl(selectedEl()!.id, { left: +$any($event.target).value })" />
               </div>
               <div class="d-prop">
-                <label>Y (%)</label>
-                <input class="d-input" type="number" min="0" max="99"
+                <label for="invitation-designer-campo-49">Y (%)</label>
+                <input id="invitation-designer-campo-49" class="d-input" type="number" min="0" max="99"
                   [value]="Math.round(selectedEl()!.top)"
                   (input)="updateEl(selectedEl()!.id, { top: +$any($event.target).value })" />
               </div>
             </div>
             <div class="d-prop">
-              <label>Ancho (%)</label>
-              <input class="d-input" type="number" min="1" max="100"
+              <label for="invitation-designer-campo-50">Ancho (%)</label>
+              <input id="invitation-designer-campo-50" class="d-input" type="number" min="1" max="100"
                 [value]="Math.round(selectedEl()!.width)"
                 (input)="updateEl(selectedEl()!.id, { width: +$any($event.target).value })" />
             </div>
@@ -1283,9 +1284,9 @@ function rgbaOpacity(rgba: string): number {
           <div class="d-props">
             <div class="d-section-label">Fondo del canvas</div>
             <div class="d-prop">
-              <label>Overlay (oscuridad)</label>
+              <label for="invitation-designer-campo-51">Overlay (oscuridad)</label>
               <div class="color-row">
-                <input type="color" class="color-swatch"
+                <input id="invitation-designer-campo-51" type="color" class="color-swatch"
                   [value]="design().background.overlay.color"
                   (input)="updateOverlayColor($any($event.target).value)" />
                 <input class="d-input flex-1" type="number" min="0" max="1" step="0.05"
@@ -1295,8 +1296,8 @@ function rgbaOpacity(rgba: string): number {
             </div>
             @if (design().background.type === 'color') {
               <div class="d-prop">
-                <label>Color de fondo</label>
-                <input type="color" class="color-swatch"
+                <label for="invitation-designer-campo-52">Color de fondo</label>
+                <input id="invitation-designer-campo-52" type="color" class="color-swatch"
                   [value]="design().background.color"
                   (input)="updateBgSolidColor($any($event.target).value)" />
               </div>
@@ -1314,7 +1315,7 @@ function rgbaOpacity(rgba: string): number {
       <!-- ── Music modal ── -->
       @if (showMusicModal()) {
         <div class="music-overlay" (click)="showMusicModal.set(false)">
-          <div class="music-modal" (click)="$event.stopPropagation()">
+          <div class="music-modal" role="dialog" aria-modal="true" aria-label="Música de la landing" (click)="$event.stopPropagation()" appDialogFocus (dialogEscape)="showMusicModal.set(false)">
             <div class="music-modal-header">
               <span><lucide-icon [img]="Music" [size]="18"></lucide-icon> Música de la landing</span>
               <button class="d-close-btn" (click)="showMusicModal.set(false)">
@@ -1346,15 +1347,15 @@ function rgbaOpacity(rgba: string): number {
           <div class="d-props">
             <div class="d-section-label">Fondo</div>
             <div class="d-prop">
-              <label>Overlay (oscuridad {{ overlayPct() }}%)</label>
-              <input class="d-range" type="range" min="0" max="0.8" step="0.05"
+              <label for="invitation-designer-campo-53">Overlay (oscuridad {{ overlayPct() }}%)</label>
+              <input id="invitation-designer-campo-53" class="d-range" type="range" min="0" max="0.8" step="0.05"
                 [value]="design().background.overlay.opacity"
                 (input)="updateOverlayOpacity(+$any($event.target).value)" />
             </div>
             @if (design().background.type === 'color') {
               <div class="d-prop">
-                <label>Color de fondo</label>
-                <input type="color" class="color-swatch-lg"
+                <label for="invitation-designer-campo-54">Color de fondo</label>
+                <input id="invitation-designer-campo-54" type="color" class="color-swatch-lg"
                   [value]="design().background.color"
                   (input)="updateBgSolidColor($any($event.target).value)" />
               </div>

@@ -7,6 +7,7 @@ import { ToastService } from '../../shared/toast';
 import { AuthService } from '../../auth/auth.service';
 import { BrandService } from '../../core/brand.service';
 import { environment } from '../../../environments/environment';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 export interface AgencyClient {
   _id: string;
@@ -39,7 +40,7 @@ const API = environment.apiUrl;
 @Component({
   selector: 'app-agency',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule, DatePipe],
+  imports: [DialogFocusDirective, FormsModule, LucideAngularModule, DatePipe],
   template: `
     <div class="page animate-fade-in">
       <header class="page-head">
@@ -127,7 +128,7 @@ const API = environment.apiUrl;
 
     @if (showNew()) {
       <div class="overlay" (click)="showNew.set(false)">
-        <div class="modal card" role="dialog" aria-modal="true" aria-labelledby="ag-new-title" (click)="$event.stopPropagation()">
+        <div class="modal card" role="dialog" aria-modal="true" aria-labelledby="ag-new-title" (click)="$event.stopPropagation()" appDialogFocus (dialogEscape)="showNew.set(false)">
           <header class="modal-head">
             <h2 id="ag-new-title">Nuevo cliente</h2>
             <button type="button" class="btn btn-ghost btn-icon" aria-label="Cerrar" (click)="showNew.set(false)"><lucide-icon [img]="X" [size]="18"></lucide-icon></button>

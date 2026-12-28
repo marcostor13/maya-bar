@@ -10,6 +10,7 @@ import { ToastService } from '../../shared/toast';
 import { ConfirmService } from '../../shared/confirm';
 import { FormPageComponent, snapshotOf } from '../../shared/form-page';
 import { environment } from '../../../environments/environment';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 const API = environment.apiUrl;
 
@@ -90,7 +91,7 @@ const lines = (text: string) =>
 @Component({
   selector: 'app-integrations',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule, FormPageComponent],
+  imports: [DialogFocusDirective, FormsModule, LucideAngularModule, FormPageComponent],
   template: `
     <div class="page animate-fade-in">
       <div class="page-header">
@@ -301,7 +302,7 @@ const lines = (text: string) =>
     }
 
     @if (newKey(); as k) {
-      <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="key-title">
+      <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="key-title" appDialogFocus>
         <div class="card key-modal">
           <div class="km-head">
             <h2 id="key-title">Guarda tu clave</h2>
@@ -343,7 +344,7 @@ const lines = (text: string) =>
     }
 
     @if (newSecret(); as sec) {
-      <div class="overlay overlay-top" role="dialog" aria-modal="true" aria-labelledby="secret-title" (keydown.escape)="newSecret.set(null)">
+      <div class="overlay overlay-top" role="dialog" aria-modal="true" aria-labelledby="secret-title" appDialogFocus>
         <div class="card key-modal">
           <div class="km-head">
             <h2 id="secret-title">Guarda el secreto de los avisos</h2>
@@ -368,7 +369,7 @@ const lines = (text: string) =>
     }
 
     @if (hooksFor(); as h) {
-      <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="hooks-title" (keydown.escape)="hooksFor.set(null)">
+      <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="hooks-title" appDialogFocus (dialogEscape)="hooksFor.set(null)">
         <div class="card key-modal">
           <div class="km-head">
             <h2 id="hooks-title">Avisos de {{ h.name }}</h2>
@@ -450,8 +451,8 @@ const lines = (text: string) =>
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .label { font-size: 12.5px; font-weight: 600; }
     .hint { margin: 0; font-size: 12.5px; color: var(--color-text-muted); line-height: 1.5; }
-    .hint.warn { color: var(--color-error); font-weight: 600; }
-    .form-error { margin: 0; font-size: 13px; color: var(--color-error); font-weight: 600; }
+    .hint.warn { color: var(--color-error-text); font-weight: 600; }
+    .form-error { margin: 0; font-size: 13px; color: var(--color-error-text); font-weight: 600; }
 
     .overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; z-index: 100; }
     /* El secreto rotado se abre encima del modal de avisos. */
@@ -473,7 +474,7 @@ const lines = (text: string) =>
     .hook-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); font-size: 13px; }
     .hook-event { flex: 1; min-width: 140px; }
     .hook-meta { font-size: 12px; color: var(--color-text-muted); }
-    .hook-error { flex-basis: 100%; font-size: 12px; color: var(--color-error); overflow-wrap: anywhere; }
+    .hook-error { flex-basis: 100%; font-size: 12px; color: var(--color-error-text); overflow-wrap: anywhere; }
 
     @media (max-width: 768px) {
       .page { padding: 20px 16px; }

@@ -119,8 +119,8 @@ const PROVIDERS: { id: PlatformProvider; label: string }[] = [
     .row { display: flex; gap: 8px; align-items: center; }
     .row .select { flex: 1; }
     .custom { margin-top: 4px; }
-    .result { margin: 0; font-size: 13px; color: var(--color-error); }
-    .result.ok { color: var(--color-success); }
+    .result { margin: 0; font-size: 13px; color: var(--color-error-text); }
+    .result.ok { color: var(--color-success-text); }
     .actions { display: flex; gap: 10px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
     .actions .muted { margin-right: auto; }
     @media (max-width: 640px) { .page { padding: 20px 16px; } .row { flex-direction: column; align-items: stretch; } }

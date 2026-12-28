@@ -38,14 +38,14 @@ import { CampaignChannel, CampaignMediaType } from '../../shared/models/campaign
             } @else {
               <video [src]="mediaUrl()" class="media-thumb" controls></video>
             }
-            <button class="btn btn-icon btn-ghost media-clear" type="button" (click)="clearMedia()">
+            <button class="btn btn-icon btn-ghost media-clear" type="button" (click)="clearMedia()" aria-label="Quitar archivo">
               <lucide-icon [img]="XCircle" [size]="18" [strokeWidth]="2.5"></lucide-icon>
             </button>
           </div>
         } @else if (mediaTab() === 'media') {
           <div style="display:flex;flex-direction:column;gap:10px">
             <label class="upload-zone" [class.uploading]="uploadingMedia()">
-              <input type="file" accept="image/*,video/*" (change)="onMediaFile($event)" style="display:none" />
+              <input type="file" accept="image/*,video/*" (change)="onMediaFile($event)" class="sr-only" />
               <lucide-icon [img]="Image" [size]="24" [strokeWidth]="1.5" style="color:var(--color-text-muted)"></lucide-icon>
               <span style="font-size:13px;color:var(--color-text-muted)">{{ uploadingMedia() ? 'Subiendo…' : 'Subir imagen o video' }}</span>
               <span style="font-size:11px;color:var(--color-text-muted)">JPG, PNG, MP4 · hasta 200 MB</span>
@@ -85,7 +85,7 @@ import { CampaignChannel, CampaignMediaType } from '../../shared/models/campaign
                 Grabar audio
               </button>
               <label class="upload-zone compact" [class.uploading]="uploadingMedia()">
-                <input type="file" accept="audio/*" (change)="onAudioFile($event)" style="display:none" />
+                <input type="file" accept="audio/*" (change)="onAudioFile($event)" class="sr-only" />
                 <lucide-icon [img]="Upload" [size]="18" [strokeWidth]="1.5" style="color:var(--color-text-muted)"></lucide-icon>
                 <span style="font-size:13px;color:var(--color-text-muted)">{{ uploadingMedia() ? 'Subiendo…' : 'O sube un archivo de audio' }}</span>
               </label>
@@ -98,13 +98,13 @@ import { CampaignChannel, CampaignMediaType } from '../../shared/models/campaign
             <div class="doc-preview-box">
               <lucide-icon [img]="FileText" [size]="28" style="color:var(--color-brand)"></lucide-icon>
               <span style="font-size:13px;word-break:break-all">{{ mediaUrl().split('/').pop() }}</span>
-              <button type="button" class="btn btn-ghost btn-sm" (click)="clearMedia()">
+              <button type="button" class="btn btn-ghost btn-sm" (click)="clearMedia()" aria-label="Quitar archivo">
                 <lucide-icon [img]="XCircle" [size]="13"></lucide-icon>
               </button>
             </div>
           } @else {
             <label class="upload-zone" [class.uploading]="uploadingMedia()" style="margin-top:8px">
-              <input type="file" (change)="onDocFile($event)" style="display:none" />
+              <input type="file" (change)="onDocFile($event)" class="sr-only" />
               <lucide-icon [img]="FileText" [size]="28" [strokeWidth]="1.5" style="color:var(--color-text-muted)"></lucide-icon>
               <span style="font-size:13px;color:var(--color-text-muted)">{{ uploadingMedia() ? 'Subiendo…' : 'Subir cualquier archivo' }}</span>
               <span style="font-size:11px;color:var(--color-text-muted)">PDF, Word, Excel, ZIP y más · hasta 200 MB</span>
@@ -125,13 +125,13 @@ import { CampaignChannel, CampaignMediaType } from '../../shared/models/campaign
             } @else {
               <video [src]="mediaUrl()" class="media-thumb" controls></video>
             }
-            <button class="btn btn-icon btn-ghost media-clear" type="button" (click)="clearMedia()">
+            <button class="btn btn-icon btn-ghost media-clear" type="button" (click)="clearMedia()" aria-label="Quitar archivo">
               <lucide-icon [img]="XCircle" [size]="18" [strokeWidth]="2.5"></lucide-icon>
             </button>
           </div>
         } @else {
           <label class="upload-zone" [class.uploading]="uploadingMedia()">
-            <input type="file" accept="image/*,video/*" (change)="onMediaFile($event)" style="display:none" />
+            <input type="file" accept="image/*,video/*" (change)="onMediaFile($event)" class="sr-only" />
             <lucide-icon [img]="Image" [size]="24" [strokeWidth]="1.5" style="color:var(--color-text-muted)"></lucide-icon>
             <span style="font-size:13px;color:var(--color-text-muted)">{{ uploadingMedia() ? 'Subiendo…' : 'Haz clic para subir imagen o video' }}</span>
             <span style="font-size:11px;color:var(--color-text-muted)">Imágenes hasta 10 MB · Videos hasta 200 MB</span>
@@ -189,7 +189,7 @@ import { CampaignChannel, CampaignMediaType } from '../../shared/models/campaign
       animation: blink 1s ease-in-out infinite; flex-shrink: 0;
     }
     @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
-    .rec-time { font-size: 14px; font-weight: 700; font-family: monospace; color: var(--color-error); flex: 1; }
+    .rec-time { font-size: 14px; font-weight: 700; font-family: monospace; color: var(--color-error-text); flex: 1; }
 
     /* Info note */
     .info-note {

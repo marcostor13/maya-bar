@@ -1,10 +1,13 @@
 import {
-  Component, DestroyRef, ElementRef, HostListener, OnInit, ViewChild, booleanAttribute, inject, input, output,
+  Component, DestroyRef, ElementRef, HostListener, OnInit, ViewChild, booleanAttribute, computed, effect, inject, input, output, signal, untracked,
 } from '@angular/core';
 import { Location } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
-import { LucideAngularModule, ArrowLeft } from 'lucide-angular';
+import { LucideAngularModule, ArrowLeft, X } from 'lucide-angular';
 import { ConfirmService } from './confirm';
+
+/** Ancho desde el que una ficha `side` cabe junto a la lista. */
+export const SIDE_MIN_PX = 1200;
 
 /** Parámetro de la URL que marca que hay un formulario abierto. */
 export const FORM_QUERY_PARAM = 'form';
@@ -17,21 +20,24 @@ export const FORM_QUERY_PARAM = 'form';
  * - Con `urlKey`, añade `?form=<urlKey>` a la URL: el botón atrás del
  *   navegador (o del móvil) cierra el formulario en vez de salir de la página.
  * - Con `dirty` en true, pregunta antes de cerrar y perder los cambios.
+ * - Con `side` (fichas de consulta), en pantallas anchas se abre al lado de la
+ *   lista en vez de taparla; por debajo de `SIDE_MIN_PX` sigue a pantalla completa.
  * - ESC y la flecha de volver emiten `closed`; guardar lo maneja la página.
  */
 @Component({
   selector: 'app-form-page',
   standalone: true,
   imports: [LucideAngularModule],
+  host: { '[class.side]': 'docked()' },
   template: `
-    <div class="form-page animate-fade-in" role="dialog" aria-modal="true" [attr.aria-labelledby]="titleId">
+    <div class="form-page animate-fade-in" [class.docked]="docked()" [attr.role]="docked() ? 'region' : 'dialog'" [attr.aria-modal]="docked() ? null : 'true'" [attr.aria-labelledby]="titleId">
       <header class="form-page-bar">
-        <button type="button" class="btn btn-ghost btn-icon back" (click)="requestClose()" [attr.aria-label]="'Volver a ' + backLabel()">
-          <lucide-icon [img]="ArrowLeft" [size]="20" [strokeWidth]="2.5"></lucide-icon>
+        <button type="button" class="btn btn-ghost btn-icon back" (click)="requestClose()" [attr.aria-label]="docked() ? 'Cerrar ficha' : 'Volver a ' + backLabel()">
+          <lucide-icon [img]="docked() ? X : ArrowLeft" [size]="20" [strokeWidth]="2.5"></lucide-icon>
         </button>
         <div class="titles">
-          <span class="crumb">{{ backLabel() }}</span>
-          <h1 [id]="titleId" tabindex="-1" #heading>{{ title() }}</h1>
+          @if (!docked()) { <span class="crumb">{{ backLabel() }}</span> }
+          <h1 [id]="titleId" tabindex="-1" [attr.aria-level]="docked() ? 2 : null" #heading>{{ title() }}</h1>
           @if (subtitle()) { <p class="sub">{{ subtitle() }}</p> }
         </div>
         <div class="bar-actions"><ng-content select="[formActions]" /></div>
@@ -51,6 +57,13 @@ export const FORM_QUERY_PARAM = 'form';
       padding-right: calc(40px + env(safe-area-inset-right, 0px));
       background: var(--color-white); border-bottom: 1px solid var(--color-border); flex-shrink: 0;
     }
+    /* Ficha al lado de la lista: la página le hace sitio con html.has-side-page. */
+    :host(.side) { inset: 0 0 0 auto; width: var(--side-page-w); z-index: 40; border-left: 1px solid var(--color-border); }
+    .docked { --form-cols: 1; }
+    .docked .form-page-bar { padding: 14px 20px; gap: 10px; }
+    .docked .back { order: 3; }
+    .docked h1 { font-size: 18px; }
+    .docked .form-page-body { padding: 20px 20px 32px; }
     .back { flex-shrink: 0; }
     .titles { flex: 1; min-width: 0; }
     .crumb { display: block; font-size: 12px; font-weight: 600; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: .4px; }
@@ -90,6 +103,7 @@ export class FormPageComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
 
   readonly ArrowLeft = ArrowLeft;
+  readonly X = X;
   private static seq = 0;
   readonly titleId = `form-page-title-${++FormPageComponent.seq}`;
 
@@ -102,13 +116,42 @@ export class FormPageComponent implements OnInit {
   /** Valor de `?form=` (p. ej. "nuevo" o el id). Sin él, la URL no cambia. */
   urlKey = input<string>('');
 
+  /** Ficha de consulta: al lado de la lista si la pantalla es ancha. */
+  side = input(false, { transform: booleanAttribute });
+
   closed = output<void>();
+
+  private wide = signal(typeof matchMedia === 'function' && matchMedia(`(min-width: ${SIDE_MIN_PX}px)`).matches);
+  docked = computed(() => this.side() && this.wide());
+
+  constructor() {
+    if (typeof matchMedia === 'function') {
+      const query = matchMedia(`(min-width: ${SIDE_MIN_PX}px)`);
+      const update = () => this.wide.set(query.matches);
+      query.addEventListener?.('change', update);
+      this.destroyRef.onDestroy(() => query.removeEventListener?.('change', update));
+    }
+    const root = document.documentElement;
+    effect(() => root.classList.toggle('has-side-page', this.docked()));
+    this.destroyRef.onDestroy(() => root.classList.remove('has-side-page'));
+    // Con la ficha al lado se puede elegir otro registro sin cerrarla: la URL y el foco lo siguen.
+    effect(() => {
+      const key = this.urlKey();
+      untracked(() => {
+        if (!this.pushedUrl || key === this.shownKey) return;
+        this.shownKey = key;
+        this.pushKey(true);
+        this.heading.nativeElement.focus();
+      });
+    });
+  }
 
   @ViewChild('heading', { static: true }) heading!: ElementRef<HTMLElement>;
 
   private location = inject(Location);
 
   private pushedUrl = false;
+  private shownKey = '';
   private closing = false;
   private asking = false;
   /** Formulario con `?form=` vigente: al abrir otro encima, le pasa la entrada. */
@@ -130,6 +173,7 @@ export class FormPageComponent implements OnInit {
       if (handOff) prev!.pushedUrl = false;
       FormPageComponent.urlOwner = this;
       this.pushedUrl = true;
+      this.shownKey = key;
       this.pushKey(handOff);
       // Atrás del navegador: el parámetro desaparece y se cierra el formulario
       // (preguntando si hay cambios). Solo cuenta cuando el parámetro ya
@@ -178,6 +222,8 @@ export class FormPageComponent implements OnInit {
   @HostListener('keydown.tab', ['$event'])
   @HostListener('keydown.shift.tab', ['$event'])
   onTab(event: Event) {
+    // Al lado de la lista no es modal: Tab pasa de una a otra.
+    if (this.docked()) return;
     const e = event as KeyboardEvent;
     const root = (this.hostEl.nativeElement as HTMLElement).querySelector('.form-page');
     if (!root) return;
@@ -205,6 +251,9 @@ export class FormPageComponent implements OnInit {
     // Se mira el DOM (y no el orden de los listeners) porque la página puede
     // haber cerrado ya su modal en este mismo evento sin repintar todavía.
     if (event.defaultPrevented || this.otherDialogOpen()) return;
+    // Con la lista a la vista, Escape en su buscador no debe cerrar la ficha.
+    const at = event.target as HTMLElement | null;
+    if (this.docked() && at?.matches?.('input, select, textarea') && !(this.hostEl.nativeElement as HTMLElement).contains(at)) return;
     event.stopImmediatePropagation();
     void this.requestClose();
   }

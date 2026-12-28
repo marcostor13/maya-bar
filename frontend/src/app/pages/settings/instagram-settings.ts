@@ -13,6 +13,7 @@ import { AccountsApiService } from '../../core/api/accounts-api.service';
 import { ChannelHealthBadgeComponent } from '../../shared/channel-health-badge';
 import { ChannelConnectWizardComponent } from '../../shared/channel-connect-wizard';
 import { IgAccount, IgStatus } from '../../shared/models/accounts.model';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 /**
  * Cuentas de Instagram de la empresa (HU116, HU118). Solo se conectan con
@@ -21,7 +22,7 @@ import { IgAccount, IgStatus } from '../../shared/models/accounts.model';
 @Component({
   selector: 'app-instagram-settings',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule, DatePipe, ChannelHealthBadgeComponent, ChannelConnectWizardComponent, IgIceBreakersComponent, ChannelAwayModalComponent],
+  imports: [DialogFocusDirective, FormsModule, LucideAngularModule, DatePipe, ChannelHealthBadgeComponent, ChannelConnectWizardComponent, IgIceBreakersComponent, ChannelAwayModalComponent],
   template: `
     <div class="section-card">
       <div class="section-header">
@@ -87,7 +88,7 @@ import { IgAccount, IgStatus } from '../../shared/models/accounts.model';
                     <lucide-icon [img]="Pencil" [size]="14"></lucide-icon>
                   </button>
                   <button class="btn btn-sm btn-ghost btn-icon" (click)="deleteIgAccount(acc)" title="Eliminar" aria-label="Eliminar">
-                    <lucide-icon [img]="Trash2" [size]="14" style="color: var(--color-error);"></lucide-icon>
+                    <lucide-icon [img]="Trash2" [size]="14" style="color: var(--color-error-text);"></lucide-icon>
                   </button>
                 </div>
               </div>
@@ -118,7 +119,7 @@ import { IgAccount, IgStatus } from '../../shared/models/accounts.model';
 
     @if (nameForm(); as f) {
       <div class="overlay" (click)="nameForm.set(null)">
-        <div class="name-modal animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="ig-name-title" (click)="$event.stopPropagation()">
+        <div class="name-modal animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="ig-name-title" (click)="$event.stopPropagation()" appDialogFocus (dialogEscape)="nameForm.set(null)">
           <h3 id="ig-name-title">Nombre de la cuenta</h3>
           <input class="input" [(ngModel)]="f.label" placeholder="Ej: Instagram de la tienda" aria-label="Nombre de la cuenta" />
           <div class="modal-actions">
@@ -163,9 +164,9 @@ import { IgAccount, IgStatus } from '../../shared/models/accounts.model';
     .account-label { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 700; font-size: 15px; color: var(--color-text-main); }
     .account-sub { font-size: 12px; color: var(--color-text-muted); }
     .acc-card-actions { display: flex; gap: 2px; flex-shrink: 0; }
-    .acc-status { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 12px; font-weight: 600; color: var(--color-error); }
-    .acc-status.ok { color: var(--color-success); }
-    .acc-alert { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; padding: 12px 14px; border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-error) 8%, transparent); color: var(--color-error); font-size: 13px; }
+    .acc-status { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 12px; font-weight: 600; color: var(--color-error-text); }
+    .acc-status.ok { color: var(--color-success-text); }
+    .acc-alert { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; padding: 12px 14px; border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-error) 8%, transparent); color: var(--color-error-text); font-size: 13px; }
     .acc-alert-text { flex: 1; color: var(--color-text-main); line-height: 1.45; }
     .acc-alert-detail { display: block; margin-top: 4px; font-size: 12px; color: var(--color-text-muted); word-break: break-word; }
     .acc-alert .btn { flex-shrink: 0; }

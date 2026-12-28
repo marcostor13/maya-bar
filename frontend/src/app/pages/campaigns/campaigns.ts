@@ -30,7 +30,7 @@ import { CampaignRecipientsComponent } from './campaign-recipients';
           </a>
           <button class="btn btn-primary btn-lg" (click)="openDrawer()">
             <lucide-icon [img]="Plus" [size]="18"></lucide-icon>
-            Nueva Campaña
+            Nueva campaña
           </button>
         </div>
       </div>
@@ -141,7 +141,7 @@ import { CampaignRecipientsComponent } from './campaign-recipients';
                           }
                         </div>
                       } @else {
-                        <span class="all-label">Todos los clientes</span>
+                        <span class="all-label">{{ c.targeting === 'all' ? 'Todos los clientes' : 'Sin elegir' }}</span>
                       }
                     </td>
                     <td data-label="Estado">
@@ -232,6 +232,7 @@ import { CampaignRecipientsComponent } from './campaign-recipients';
         [campaign]="editing()"
         [availableLists]="availableLists()"
         (saved)="onEditorSaved()"
+        (sendRequested)="onSendRequested($event)"
         (closed)="drawerOpen.set(false)" />
     }
 
@@ -273,7 +274,7 @@ import { CampaignRecipientsComponent } from './campaign-recipients';
     .status-sending { background: #FEF9C3; color: #854D0E; }
     .status-scheduled { background: var(--color-brand-light); color: var(--color-brand); }
     .status-sent    { background: #F0FDF4; color: #16A34A; }
-    .status-failed  { background: #FEF2F2; color: var(--color-error); }
+    .status-failed  { background: #FEF2F2; color: var(--color-error-text); }
 
     /* Filter bar */
     .filter-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
@@ -309,7 +310,7 @@ import { CampaignRecipientsComponent } from './campaign-recipients';
     .date-cell { font-size: 13px; color: var(--color-text-muted); white-space: nowrap; }
     .row-actions { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
     .action-delete { color: var(--color-text-muted) !important; }
-    .action-delete:hover { color: var(--color-error) !important; background: #FEF2F2 !important; }
+    .action-delete:hover { color: var(--color-error-text) !important; background: #FEF2F2 !important; }
 
     .media-indicator {
       display: inline-flex; align-items: center; justify-content: center;
@@ -319,7 +320,7 @@ import { CampaignRecipientsComponent } from './campaign-recipients';
     }
     .error-msg {
       display: inline-flex; align-items: center; gap: 4px;
-      font-size: 11px; color: var(--color-error); margin-top: 4px;
+      font-size: 11px; color: var(--color-error-text); margin-top: 4px;
       background: #FEF2F2; padding: 2px 8px; border-radius: var(--radius-pill);
       max-width: 200px; cursor: default;
     }
@@ -439,6 +440,11 @@ export class CampaignsComponent implements OnInit, OnDestroy {
   openDrawer(c?: Campaign) {
     this.editing.set(c ?? null);
     this.drawerOpen.set(true);
+  }
+
+  onSendRequested(c: Campaign) {
+    this.onEditorSaved();
+    void this.sendCampaign(c);
   }
 
   onEditorSaved() {
@@ -576,9 +582,8 @@ export class CampaignsComponent implements OnInit, OnDestroy {
     const ch = this.channelOf(c);
     const parts: string[] = [`\n\nDestinatarios: ${e.recipientCount}`];
     if (ch === 'cloudapi') {
-      const price = e.cloudApiPricePerMsg ?? 0.0625;
-      const total = (e.recipientCount * price).toFixed(2);
-      parts.push(`Costo estimado: ~$${total} USD · $${price.toFixed(4)} por conversación.`);
+      const usd = e.cloudApiUsd ?? 0;
+      parts.push(usd ? `Costo estimado de Meta: ~$${usd.toFixed(usd < 1 ? 4 : 2)} USD.` : 'Sin costo de Meta.');
       parts.push(`Tiempo: casi inmediato (Cloud API oficial).`);
     } else if (ch === 'email' || ch === 'sms') {
       if (ch === 'sms' && e.smsSegments && e.smsSegments > 1) {

@@ -93,7 +93,7 @@ const ADMIN_LOCKED = ['users', 'settings'];
                             <lucide-icon [img]="Lock" [size]="13"></lucide-icon>
                           </span>
                         } @else {
-                          <input type="checkbox" class="cell-check"
+                          <input type="checkbox" class="cell-check" [attr.aria-label]="m.label + ' para ' + r.label"
                             [checked]="has(r, m.key)" [disabled]="saving()"
                             (change)="toggleModule(r, m.key)" />
                         }
@@ -160,7 +160,7 @@ const ADMIN_LOCKED = ['users', 'settings'];
     .role-meta { display: inline-flex; align-items: center; gap: 5px; margin-top: 3px;
       font-size: 10px; color: var(--color-text-muted); }
     .role-del { background: none; border: none; cursor: pointer; padding: 1px;
-      color: var(--color-error); display: inline-flex; border-radius: 3px; }
+      color: var(--color-error-text); display: inline-flex; border-radius: 3px; }
     .role-del:hover { background: #FEF2F2; }
 
     .group-row td { background: var(--color-bg-app); font-size: 11px; font-weight: 700;

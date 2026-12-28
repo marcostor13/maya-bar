@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient } from '@angular/common/http';
 import { DOCUMENT } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   LucideAngularModule, MessagesSquare, Send, Plus, Image as ImageIcon, FileText,
   Mic, Square, Bot, Plug, Search, Check, CheckCheck, Clock, AlertCircle, X, Trash2, ArrowLeft,
@@ -191,7 +191,7 @@ const EMOJIS = [
 @Component({
   selector: 'app-inbox',
   standalone: true,
-  imports: [ConversationPanelComponent, DialogFocusDirective, LongPressDirective, FormsModule, RichText, LucideAngularModule, EmailComposeComponent, InboxActionsComponent, InboxFiltersComponent, ContactCareComponent, StoreOrdersComponent,
+  imports: [RouterLink, ConversationPanelComponent, DialogFocusDirective, LongPressDirective, FormsModule, RichText, LucideAngularModule, EmailComposeComponent, InboxActionsComponent, InboxFiltersComponent, ContactCareComponent, StoreOrdersComponent,
     BlockDialogComponent, SaleDialogComponent, InboxTrashComponent, InboxBlockedComponent, WaTemplatePickerComponent],
   host: { '(document:paste)': 'onPaste($event)', '(document:keydown)': 'onShortcut($event)' },
   template: `
@@ -1135,6 +1135,7 @@ const EMOJIS = [
                   [conversationId]="selected()!._id" (ownerChanged)="crmOwner.set($event)" />
               </div>
               <app-store-orders [customerId]="customerId" />
+              <a class="btn btn-sm btn-secondary" routerLink="/customers" [queryParams]="{ view: customerId }">Ver ficha completa</a>
             }
           </div>
 
@@ -1487,7 +1488,7 @@ const EMOJIS = [
       font-size: 13px; color: var(--color-text-muted);
     }
     .composer-blocked span { flex: 1; min-width: 0; }
-    .composer-blocked lucide-icon { flex-shrink: 0; color: var(--color-error); }
+    .composer-blocked lucide-icon { flex-shrink: 0; color: var(--color-error-text); }
     .cls-hint { margin: 0; font-size: 13px; color: var(--color-text-subtle); line-height: 1.5; }
 
     /* Menú "más opciones" de la lista */
@@ -2524,6 +2525,9 @@ export class InboxComponent implements OnInit, OnDestroy {
 
   ngOnInit() {
     this.watchWidth();
+    // Desde Inicio se entra ya filtrado: /inbox?filtro=unassigned.
+    const wanted = this.route.snapshot.queryParamMap.get('filtro');
+    if (wanted === 'unassigned' || wanted === 'unread' || wanted === 'mine') this.filter.set(wanted);
     this.loadAccounts();
     this.loadConversations();
     this.loadPermissions();

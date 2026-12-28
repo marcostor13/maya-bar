@@ -47,6 +47,7 @@ import {
   Upload,
   Users,
 } from 'lucide-angular';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 interface ListMini {
   _id: string;
@@ -98,7 +99,7 @@ const EMPTY_MAIL: EmailReply = { enabled: false };
 @Component({
   selector: 'app-forms',
   standalone: true,
-  imports: [ReactiveFormsModule, LucideAngularModule, FormPageComponent],
+  imports: [DialogFocusDirective, ReactiveFormsModule, LucideAngularModule, FormPageComponent],
   template: `
     <div class="page animate-fade-in">
 
@@ -280,7 +281,7 @@ const EMPTY_MAIL: EmailReply = { enabled: false };
                     <div class="field-card-grid">
                       <div class="mini-field">
                         <label class="mini-label">Tipo</label>
-                        <select class="select" [value]="f.type" (change)="setType($index, $any($event.target).value)">
+                        <select class="select" aria-label="Tipo de campo" [value]="f.type" (change)="setType($index, $any($event.target).value)">
                           @for (t of fieldTypes; track t.value) {
                             <option [value]="t.value">{{ t.label }}</option>
                           }
@@ -288,7 +289,7 @@ const EMPTY_MAIL: EmailReply = { enabled: false };
                       </div>
                       <div class="mini-field">
                         <label class="mini-label">Guardar en</label>
-                        <select class="select" [value]="f.mapTo" (change)="setMapTo($index, $any($event.target).value)">
+                        <select class="select" aria-label="Guardar en" [value]="f.mapTo" (change)="setMapTo($index, $any($event.target).value)">
                           @for (m of mapTargets; track m.value) {
                             <option [value]="m.value">{{ m.label }}</option>
                           }
@@ -296,7 +297,7 @@ const EMPTY_MAIL: EmailReply = { enabled: false };
                       </div>
                       <div class="mini-field">
                         <label class="mini-label">Clave (name=)</label>
-                        <input class="input input-sm" [value]="f.key" (input)="setKey($index, $any($event.target).value)" />
+                        <input class="input input-sm" aria-label="Clave" [value]="f.key" (input)="setKey($index, $any($event.target).value)" />
                       </div>
                       <div class="mini-field">
                         <label class="mini-label">Placeholder</label>
@@ -338,9 +339,9 @@ const EMPTY_MAIL: EmailReply = { enabled: false };
               <div class="section-title"><span>Al recibir un contacto</span></div>
 
               <div class="field">
-                <label class="field-label">Etiquetas a aplicar</label>
+                <label for="forms-campo-1" class="field-label">Etiquetas a aplicar</label>
                 <div class="custom-tag-row">
-                  <input #tagInput class="input input-sm" placeholder="Ej: landing-bf"
+                  <input id="forms-campo-1" #tagInput class="input input-sm" placeholder="Ej: landing-bf"
                     (keydown.enter)="$event.preventDefault(); addTag(tagInput)" />
                   <button type="button" class="btn btn-ghost btn-sm" (click)="addTag(tagInput)">
                     <lucide-icon [img]="Plus" [size]="14"></lucide-icon>
@@ -396,8 +397,8 @@ const EMPTY_MAIL: EmailReply = { enabled: false };
                     </p>
                   } @else {
                     <div class="field">
-                      <label class="field-label">Plantilla</label>
-                      <select class="select" [value]="autoWa().templateName || ''"
+                      <label for="forms-campo-2" class="field-label">Plantilla</label>
+                      <select id="forms-campo-2" class="select" [value]="autoWa().templateName || ''"
                         (change)="selectAutoTemplate($any($event.target).value)">
                         <option value="">— Elige una plantilla —</option>
                         @for (t of templates(); track t._id) {
@@ -439,7 +440,7 @@ const EMPTY_MAIL: EmailReply = { enabled: false };
                             </div>
                           } @else {
                             <label class="btn btn-secondary btn-sm auto-upload">
-                              <input type="file" hidden [accept]="autoHeaderAccept()"
+                              <input type="file" class="sr-only" [accept]="autoHeaderAccept()"
                                 (change)="onAutoHeaderFile($event)" [disabled]="uploadingAuto()" />
                               <lucide-icon [img]="Upload" [size]="13"></lucide-icon>
                               {{ uploadingAuto() ? 'Subiendo…' : 'Subir archivo' }}
@@ -468,14 +469,14 @@ const EMPTY_MAIL: EmailReply = { enabled: false };
               @if (autoMail().enabled) {
                 <div class="auto-box">
                   <div class="field">
-                    <label class="field-label">Asunto</label>
-                    <input class="input" [value]="autoMail().subject || ''"
+                    <label for="forms-campo-3" class="field-label">Asunto</label>
+                    <input id="forms-campo-3" class="input" [value]="autoMail().subject || ''"
                       placeholder="Gracias por registrarte, {nombre}"
                       (input)="setAutoMail('subject', $any($event.target).value)" />
                   </div>
                   <div class="field">
-                    <label class="field-label">Mensaje</label>
-                    <textarea class="textarea" rows="5" [value]="autoMail().body || ''"
+                    <label for="forms-campo-4" class="field-label">Mensaje</label>
+                    <textarea id="forms-campo-4" class="textarea" rows="5" [value]="autoMail().body || ''"
                       placeholder="Hola {nombre}, hemos recibido tus datos…"
                       (input)="setAutoMail('body', $any($event.target).value)"></textarea>
                     <span class="field-hint">
@@ -510,7 +511,7 @@ const EMPTY_MAIL: EmailReply = { enabled: false };
 
     <!-- ── Código de integración ── -->
     @if (embedForm(); as ef) {
-      <div class="overlay" (click)="embedForm.set(null)" role="dialog" aria-modal="true" aria-label="Código de integración">
+      <div class="overlay" (click)="embedForm.set(null)" role="dialog" aria-modal="true" aria-label="Código de integración" appDialogFocus (dialogEscape)="embedForm.set(null)">
         <div class="modal-card modal-wide" (click)="$event.stopPropagation()">
           <div class="modal-header">
             <div>
@@ -628,7 +629,7 @@ const EMPTY_MAIL: EmailReply = { enabled: false };
     .tags-cell { display:flex; gap:4px; flex-wrap:wrap; max-width:260px; }
     .tag-badge { font-size:11px; }
     .row-actions { display:flex; gap:4px; }
-    .btn.danger { color:var(--color-error); }
+    .btn.danger { color:var(--color-error-text); }
     .btn.danger:hover { background:#FEF2F2; }
 
     .empty-state { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:80px 40px; gap:16px; text-align:center; }
@@ -689,11 +690,11 @@ const EMPTY_MAIL: EmailReply = { enabled: false };
       color:var(--color-brand); background:var(--color-brand-light); border-radius:var(--radius-pill);
       padding:3px 9px; flex-shrink:0; }
     .auto-media { display:flex; align-items:center; gap:8px; font-size:12px; font-weight:600;
-      color:var(--color-success); }
+      color:var(--color-success-text); }
     .auto-upload { cursor:pointer; margin:0; }
     .muted.small { font-size:13px; color:var(--color-text-muted); margin:0; }
 
-    .form-error { color:var(--color-error); font-size:13px; font-weight:600; margin:16px 0 0; }
+    .form-error { color:var(--color-error-text); font-size:13px; font-weight:600; margin:16px 0 0; }
 
     /* ── Modal de integración ── */
     .modal-card { background:var(--color-white); border-radius:var(--radius-lg); width:calc(100% - 48px); max-width:480px; box-shadow:var(--shadow-lg); animation:fadeUp .2s ease; overflow:hidden; }

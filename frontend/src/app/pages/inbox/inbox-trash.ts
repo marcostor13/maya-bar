@@ -125,12 +125,12 @@ const CHANNEL_LABEL: Record<string, string> = {
     .pn-name { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .pn-meta { font-size: 12.5px; color: var(--color-text-muted); }
     .pn-row-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
-    .danger { color: var(--color-error); }
+    .danger { color: var(--color-error-text); }
     .pn-empty {
       display: flex; flex-direction: column; align-items: center; gap: 8px;
       padding: 32px 0; color: var(--color-text-muted); font-size: 14px; text-align: center;
     }
-    .pn-error { color: var(--color-error); }
+    .pn-error { color: var(--color-error-text); }
     @media (max-width: 640px) {
       .pn-overlay { align-items: flex-end; }
       .pn-modal {

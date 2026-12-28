@@ -5,6 +5,7 @@ import { ToastService } from './toast';
 import { NotificationsPanelComponent } from './notifications-panel';
 import { NativePushService } from '../core/push.service';
 import { PlatformService } from '../core/platform.service';
+import { DialogFocusDirective } from './dialog-focus';
 
 /**
  * Campana de notificaciones: activa/desactiva los avisos push del móvil y
@@ -16,7 +17,7 @@ import { PlatformService } from '../core/platform.service';
 @Component({
   selector: 'app-push-center',
   standalone: true,
-  imports: [LucideAngularModule, NotificationsPanelComponent],
+  imports: [DialogFocusDirective, LucideAngularModule, NotificationsPanelComponent],
   template: `
     <button
       class="bell-btn"
@@ -33,11 +34,11 @@ import { PlatformService } from '../core/platform.service';
 
     @if (open()) {
       <div class="overlay" (click)="open.set(false)">
-        <div class="sheet" (click)="$event.stopPropagation()">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dlg-push-center-1" (click)="$event.stopPropagation()" appDialogFocus (dialogEscape)="open.set(false)">
           <div class="sheet-grip" aria-hidden="true"></div>
           <div class="sheet-head">
             <div>
-              <h2>Notificaciones</h2>
+              <h2 id="dlg-push-center-1">Notificaciones</h2>
               <p class="sheet-sub">Avisos de chats, leads y formularios en tus dispositivos.</p>
             </div>
             <button class="btn-icon btn-ghost" (click)="open.set(false)" aria-label="Cerrar">

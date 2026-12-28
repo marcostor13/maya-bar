@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, Wallet, Settings2, X, Info, ExternalLink } from 'lucide-angular';
 import { ToastService } from '../../shared/toast';
 import { environment } from '../../../environments/environment';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 const API = environment.apiUrl;
 
@@ -40,7 +41,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 @Component({
   selector: 'app-message-costs-card',
   standalone: true,
-  imports: [LucideAngularModule, DecimalPipe, FormsModule],
+  imports: [DialogFocusDirective, LucideAngularModule, DecimalPipe, FormsModule],
   template: `
     <section class="card costs" aria-labelledby="mc-title">
       <div class="head">
@@ -104,7 +105,7 @@ const CATEGORY_LABELS: Record<string, string> = {
     </section>
 
     @if (settingsOpen()) {
-      <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="mc-set-title" (keydown.escape)="settingsOpen.set(false)">
+      <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="mc-set-title" appDialogFocus (dialogEscape)="settingsOpen.set(false)">
         <form class="card modal" (ngSubmit)="saveSettings()">
           <div class="head">
             <h2 id="mc-set-title">Tarifas de tus proveedores</h2>

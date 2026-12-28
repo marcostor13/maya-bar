@@ -24,6 +24,7 @@ import {
   outcomeFromResult,
   vibrationFor,
 } from './checkin-logic';
+import { DialogFocusDirective } from '../../../shared/dialog-focus';
 
 const SOUND_KEY = 'maya.checkin.sound';
 const UNDO_MS = 6000;
@@ -32,7 +33,7 @@ const RESULT_MS = 2000;
 @Component({
   selector: 'app-event-checkin-tab',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [DialogFocusDirective, LucideAngularModule],
   template: `
     <div class="p-6 animate-fade-in">
       <div class="checkin-toolbar">
@@ -102,7 +103,7 @@ const RESULT_MS = 2000;
 
     <!-- ── Escáner a pantalla completa ── -->
     @if (scannerOpen()) {
-      <div class="scanner-screen" role="dialog" aria-modal="true" aria-label="Escanear entradas">
+      <div class="scanner-screen" role="dialog" aria-modal="true" aria-label="Escanear entradas" appDialogFocus (dialogEscape)="closeScanner()">
         <div class="scanner-top">
           <div class="scanner-count"><strong>{{ checkedInCount() }}</strong> / {{ totalAttendees() }} presentes</div>
           <div class="scanner-tools">

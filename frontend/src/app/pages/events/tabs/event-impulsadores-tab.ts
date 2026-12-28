@@ -6,11 +6,12 @@ import { downloadCsv } from '../../../shared/csv';
 import { EventsApiService } from '../../../core/api/events-api.service';
 import { Impulsador } from '../../../shared/models/event.model';
 import { EventDetailStore } from '../event-detail.store';
+import { DialogFocusDirective } from '../../../shared/dialog-focus';
 
 @Component({
   selector: 'app-event-impulsadores-tab',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [DialogFocusDirective, LucideAngularModule],
   template: `
     <div class="p-6 animate-fade-in">
       <div class="imp-header">
@@ -90,26 +91,26 @@ import { EventDetailStore } from '../event-detail.store';
 
     <!-- ── Nuevo impulsador externo modal ── -->
     @if (showExternalForm()) {
-      <div class="overlay" (click)="closeExternalForm()" role="dialog" aria-modal="true">
+      <div class="overlay" (click)="closeExternalForm()" role="dialog" aria-modal="true" aria-labelledby="dlg-event-impulsadores-tab-1" appDialogFocus (dialogEscape)="closeExternalForm()">
         <div class="external-modal" (click)="$event.stopPropagation()">
           <div class="scanner-header">
-            <h3>Nuevo impulsador externo</h3>
+            <h3 id="dlg-event-impulsadores-tab-1">Nuevo impulsador externo</h3>
             <button class="btn btn-ghost btn-icon" (click)="closeExternalForm()" aria-label="Cerrar">
               <lucide-icon [img]="X" [size]="20" [strokeWidth]="2.5"></lucide-icon>
             </button>
           </div>
           <p class="text-muted-sm mb-5">Crea un impulsador sin cuenta en la plataforma. Solo necesitas su nombre para generar un link de invitación único.</p>
           <div class="field mb-4">
-            <label class="field-label">Nombre *</label>
-            <input class="input" [value]="externalForm.name" (input)="externalForm.name = $any($event.target).value" placeholder="Ej: Juan Pérez" autofocus />
+            <label for="event-impulsadores-tab-campo-1" class="field-label">Nombre *</label>
+            <input id="event-impulsadores-tab-campo-1" class="input" [value]="externalForm.name" (input)="externalForm.name = $any($event.target).value" placeholder="Ej: Juan Pérez" autofocus />
           </div>
           <div class="field mb-4">
-            <label class="field-label">Teléfono (opcional)</label>
-            <input class="input" [value]="externalForm.phone" (input)="externalForm.phone = $any($event.target).value" placeholder="+51 999 999 999" />
+            <label for="event-impulsadores-tab-campo-2" class="field-label">Teléfono (opcional)</label>
+            <input id="event-impulsadores-tab-campo-2" class="input" [value]="externalForm.phone" (input)="externalForm.phone = $any($event.target).value" placeholder="+51 999 999 999" />
           </div>
           <div class="field mb-5">
-            <label class="field-label">Email (opcional)</label>
-            <input class="input" type="email" [value]="externalForm.email" (input)="externalForm.email = $any($event.target).value" placeholder="correo@ejemplo.com" />
+            <label for="event-impulsadores-tab-campo-3" class="field-label">Email (opcional)</label>
+            <input id="event-impulsadores-tab-campo-3" class="input" type="email" [value]="externalForm.email" (input)="externalForm.email = $any($event.target).value" placeholder="correo@ejemplo.com" />
           </div>
           <div class="flex justify-end gap-2">
             <button class="btn btn-secondary" (click)="closeExternalForm()">Cancelar</button>
@@ -144,7 +145,7 @@ import { EventDetailStore } from '../event-detail.store';
     /* ── Btn icon xs ── */
     .btn-icon-xs { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border: none; background: none; border-radius: 8px; cursor: pointer; color: var(--color-text-muted); transition: all 0.15s; }
     .btn-icon-xs:hover:not(:disabled) { background: var(--color-bg-app); color: var(--color-text-main); }
-    .btn-icon-xs.danger:hover:not(:disabled) { background: #fee2e2; color: var(--color-error); }
+    .btn-icon-xs.danger:hover:not(:disabled) { background: #fee2e2; color: var(--color-error-text); }
     .btn-icon-xs:disabled { opacity: 0.3; cursor: not-allowed; }
 
     /* ── Impulsadores ── */

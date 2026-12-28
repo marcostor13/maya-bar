@@ -1,3 +1,4 @@
+import { closingBefore } from '../leads/closing';
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types, type PipelineStage } from 'mongoose';
@@ -133,7 +134,13 @@ export interface DashboardAnalytics {
     converted: number;
   };
   tags: Breakdown[];
-  alerts: { overdueTasks: number; unread: number; escalated: number };
+  alerts: {
+    overdueTasks: number;
+    unread: number;
+    escalated: number;
+    /** Abiertas cuyo cierre estimado ya pasó o cae en los próximos 7 días. */
+    closingSoon: number;
+  };
 }
 
 @Injectable()
@@ -227,6 +234,7 @@ export class DashboardAnalyticsService {
       overdue,
       unread,
       escalated,
+      closingSoon,
     ] = await Promise.all([
       this.messageSeries(tid, range, msgScope),
       this.messageTotals(tid, inPrev, msgScope),
@@ -345,18 +353,22 @@ export class DashboardAnalyticsService {
         status: 'open',
         nextActionAt: { $lt: new Date() },
       }),
+      // Lo pendiente no se filtra por canal: esconderlo diría «todo al día» sin serlo.
       this.convModel.countDocuments({
         tenantId: tid,
-        ...convScope,
         unreadCount: { $gt: 0 },
       }),
       this.convModel.countDocuments({
         tenantId: tid,
-        ...convScope,
         escalated: true,
         status: 'open',
         // Derivadas que nadie ha tomado todavía.
         takenOverBy: null,
+      }),
+      this.leadModel.countDocuments({
+        ...leadScope,
+        status: 'open',
+        expectedCloseDate: closingBefore(),
       }),
     ]);
 
@@ -524,7 +536,7 @@ export class DashboardAnalyticsService {
       },
       prospecting,
       tags: tags.map((t) => ({ key: t._id, label: t._id, count: t.count })),
-      alerts: { overdueTasks: overdue, unread, escalated },
+      alerts: { overdueTasks: overdue, unread, escalated, closingSoon },
     };
   }
 

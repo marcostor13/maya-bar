@@ -4,6 +4,7 @@ import { AccountsApiService } from '../../core/api/accounts-api.service';
 import { ToastService } from '../../shared/toast';
 import { ConfirmService } from '../../shared/confirm';
 import type { MsAccount, MsPendingPage } from '../../shared/models/accounts.model';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 /**
  * Selector de Páginas tras Facebook Login (HU118): solo se conectan las que
@@ -12,11 +13,11 @@ import type { MsAccount, MsPendingPage } from '../../shared/models/accounts.mode
 @Component({
   selector: 'app-ms-page-picker',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [DialogFocusDirective, LucideAngularModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="overlay" (click)="close()">
-      <div class="modal card animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="picker-title" (click)="$event.stopPropagation()">
+      <div class="modal card animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="picker-title" (click)="$event.stopPropagation()" appDialogFocus (dialogEscape)="close()">
         <button class="btn btn-ghost btn-icon btn-sm close" (click)="close()" aria-label="Cerrar">
           <lucide-icon [img]="X" [size]="16"></lucide-icon>
         </button>
@@ -74,7 +75,7 @@ import type { MsAccount, MsPendingPage } from '../../shared/models/accounts.mode
     h2 { font-family: var(--font-heading); font-size: 18px; margin: 0 0 2px; }
     .muted { color: var(--color-text-muted); font-size: 13px; margin: 0; }
     .center { display: flex; align-items: center; gap: 8px; justify-content: center; padding: 24px 0; }
-    .error { color: var(--color-error); font-size: 14px; }
+    .error { color: var(--color-error-text); font-size: 14px; }
     .pages { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
     .page { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); cursor: pointer; transition: border-color .15s, background .15s; }
     .page.selected { border-color: var(--color-brand); background: var(--color-brand-light); }
@@ -85,8 +86,8 @@ import type { MsAccount, MsPendingPage } from '../../shared/models/accounts.mode
     .name { font-weight: 600; font-size: 14px; color: var(--color-text-main); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .sub { font-size: 12px; color: var(--color-text-muted); }
     .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; }
-    .tag.ok { color: var(--color-success); }
-    .tag.warn { color: var(--color-warning); }
+    .tag.ok { color: var(--color-success-text); }
+    .tag.warn { color: var(--color-warning-text); }
     .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
     @keyframes spin { to { transform: rotate(360deg); } }
     .spin { animation: spin 1s linear infinite; display: inline-block; }

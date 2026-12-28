@@ -4,6 +4,7 @@ import { LucideAngularModule, X, Moon, Loader2 } from 'lucide-angular';
 import { AccountsApiService } from '../../core/api/accounts-api.service';
 import { ToastService } from '../../shared/toast';
 import type { AwayMessage } from '../../shared/models/accounts.model';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 /**
  * Respuesta fuera de horario de una cuenta de Instagram o Messenger (HU122):
@@ -12,11 +13,11 @@ import type { AwayMessage } from '../../shared/models/accounts.model';
 @Component({
   selector: 'app-channel-away-modal',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule],
+  imports: [DialogFocusDirective, FormsModule, LucideAngularModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="overlay" (click)="closed.emit()">
-      <div class="modal animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="away-title" (click)="$event.stopPropagation()">
+      <div class="modal animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="away-title" (click)="$event.stopPropagation()" appDialogFocus (dialogEscape)="closed.emit()">
         <button class="btn btn-ghost btn-icon btn-sm close" (click)="closed.emit()" aria-label="Cerrar">
           <lucide-icon [img]="X" [size]="16"></lucide-icon>
         </button>

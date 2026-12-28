@@ -5,6 +5,14 @@ La más reciente arriba. Cada carpeta contiene `hu.md`, `spec.md`, `plan.md`,
 
 | Fecha | Historia | Estado | Verificación |
 |---|---|---|---|
+| 2026-12-28 | [HU146 — Control automático de accesibilidad y diseño](2026-12-28-hu146-control-automatico-accesibilidad/cierre.md) | Terminada | 4 CUMPLE (autoverificados); una vuelta, hallazgos corregidos después |
+| 2026-12-28 | [HU145 — Campañas, plantillas y agentes más claros](2026-12-28-hu145-marketing-y-agentes/cierre.md) | Terminada | 3 CUMPLE · 2 CUMPLE (autoverificados); una vuelta, hallazgos corregidos después |
+| 2026-12-28 | [HU144 — Dashboard: primero lo que hay que atender](2026-12-28-hu144-dashboard-y-reportes/cierre.md) | Terminada | 2 CUMPLE · 2 CUMPLE (autoverificados); una vuelta, hallazgos corregidos después |
+| 2026-12-28 | [HU143 — Seguimiento usable en móvil y con teclado](2026-12-28-hu143-seguimiento-usable/cierre.md) | Terminada | 2 CUMPLE · 2 CUMPLE (autoverificados); una vuelta, hallazgos corregidos después |
+| 2026-12-28 | [HU142 — Configuración por secciones](2026-12-28-hu142-configuracion-por-secciones/cierre.md) | Terminada | 3 CUMPLE · 2 CUMPLE (autoverificados); una vuelta, hallazgos corregidos después |
+| 2026-12-28 | [HU141 — Clientes: lista y ficha](2026-12-28-hu141-clientes-lista-y-ficha/cierre.md) | Terminada | 3 CUMPLE · 2 CUMPLE (autoverificados); una vuelta, hallazgos corregidos después |
+| 2026-12-28 | [HU140 — Piezas compartidas accesibles](2026-12-28-hu140-piezas-compartidas-accesibles/cierre.md) | Terminada | 2 CUMPLE · 2 CUMPLE (autoverificados); una vuelta, hallazgos corregidos después |
+| 2026-12-28 | [HU139 — Menú simple y buscador global](2026-12-28-hu139-menu-simple/cierre.md) | Terminada | 4 CUMPLE · 3 CUMPLE (autoverificados); una vuelta, hallazgos corregidos después |
 | 2026-12-28 | [HU138 — Conversaciones: tres paneles, móvil limpio y accesible](2026-12-28-hu138-conversaciones-ux/cierre.md) | Terminada | 8 CUMPLE · 2 CUMPLE (autoverificados); hallazgos corregidos después, sin segunda vuelta |
 | 2026-12-24 | [HU137 — Agentes más precisos y baratos](2026-12-24-hu137-agentes-precisos-y-baratos/cierre.md) | Terminada | 6 CUMPLE · 4 PARCIAL (2.ª vuelta) · C11 autoverificado; los parciales se corrigieron después, sin 3.ª vuelta |
 | 2026-12-24 | [HU134 — Conectar WooCommerce desde Configuración](2026-12-24-hu134-conexion-woocommerce/cierre.md) | Terminada con pendiente del usuario | 7 CUMPLE · 2 PARCIAL · 1 [usuario]; C4 y C5 corregidos después, sin segunda vuelta |

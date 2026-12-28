@@ -113,6 +113,7 @@ test.describe('Llamadas de WhatsApp', () => {
 
   test('entrante: suena, se atiende, se cuelga y queda en el historial', async ({ page, request }) => {
     const failures = watchForFailures(page);
+    await page.getByRole('button', { name: 'Más de Conversaciones' }).click();
     await page.getByRole('link', { name: 'Llamadas' }).first().click();
     await expect(page).toHaveURL(/\/llamadas/);
     await expect(page.getByText('Todavía no hay llamadas')).toBeVisible();

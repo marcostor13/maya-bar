@@ -466,7 +466,7 @@ const DAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
     .page-header h1 { margin-bottom: 4px; font-size: 26px; font-family: var(--font-heading); }
     .subtitle { color: var(--color-text-muted); margin: 0; max-width: 760px; }
     .notice { padding: 14px 20px; margin-bottom: 16px; color: var(--color-text-muted); }
-    .notice.warn { color: var(--color-warning); }
+    .notice.warn { color: var(--color-warning-text); }
     .tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
     .tab { border: 1px solid var(--color-border); background: var(--color-surface); border-radius: 9999px; padding: 8px 18px; cursor: pointer; font: inherit; color: var(--color-text); }
     .tab.active { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary, #fff); }

@@ -1,7 +1,7 @@
+import { TemplateChannelsComponent } from './template-channels';
 import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import {
   LucideAngularModule, Plus, Pencil, Trash2, X, Copy, Sparkles, LayoutTemplate, Code, Blocks,
   MessageSquare, Mail,
@@ -14,6 +14,7 @@ import {
 } from '../../core/api/templates-api.service';
 import { EmailEditorComponent, EmailEditorDraft } from './email-editor';
 import { StarterTemplate, compileEmail, emptyDesign, normalizeDesign, starterTemplates } from './email-design';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 type ErrorLike = { error?: { message?: string } };
 
@@ -29,22 +30,18 @@ const TONES = [
 @Component({
   selector: 'app-email-templates',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule, DatePipe, RouterLink, EmailEditorComponent],
+  imports: [DialogFocusDirective, FormsModule, LucideAngularModule, DatePipe, EmailEditorComponent, TemplateChannelsComponent],
   template: `
     <div class="page animate-fade-in">
       <div class="page-header">
         <div>
-          <h1>Plantillas de email</h1>
+          <h1>Plantillas</h1>
           <p class="page-sub">
             Diseña correos con bloques, pega tu propio HTML o deja que la IA proponga uno.
             Luego úsalos en tus campañas masivas.
           </p>
         </div>
         <div class="header-actions">
-          <a class="btn btn-secondary" routerLink="/plantillas-texto">
-            <lucide-icon [img]="MessageSquare" [size]="16"></lucide-icon>
-            Plantillas de mensaje
-          </a>
           @if (canCreate()) {
             <button class="btn btn-secondary" (click)="openAi()">
               <lucide-icon [img]="Sparkles" [size]="16"></lucide-icon>
@@ -57,6 +54,8 @@ const TONES = [
           }
         </div>
       </div>
+
+      <app-template-channels />
 
       @if (canCreate()) {
         <h2 class="section">Empieza desde un diseño</h2>
@@ -129,7 +128,7 @@ const TONES = [
     </div>
 
     @if (aiOpen()) {
-      <div class="overlay" (click)="aiOpen.set(false)" role="dialog" aria-modal="true" aria-label="Crear plantilla con IA">
+      <div class="overlay" (click)="aiOpen.set(false)" role="dialog" aria-modal="true" aria-label="Crear plantilla con IA" appDialogFocus (dialogEscape)="aiOpen.set(false)">
         <div class="modal card" (click)="$event.stopPropagation()">
           <div class="modal-head">
             <h3><lucide-icon [img]="Sparkles" [size]="18"></lucide-icon> Crear con IA</h3>

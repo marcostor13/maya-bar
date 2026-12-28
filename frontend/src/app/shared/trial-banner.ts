@@ -48,12 +48,12 @@ const PERIOD_PARAM: Record<string, string> = { monthly: 'mensual', quarterly: 't
       font-size: 13px; font-weight: 500;
     }
     .trial.warn { border-color: var(--color-warning); }
-    .trial.warn lucide-icon { color: var(--color-warning); }
+    .trial.warn lucide-icon { color: var(--color-warning-text); }
     .trial.locked {
       border-color: var(--color-error);
       background: color-mix(in srgb, var(--color-error) 8%, var(--color-bg-light));
     }
-    .trial.locked lucide-icon { color: var(--color-error); }
+    .trial.locked lucide-icon { color: var(--color-error-text); }
     .msg { flex: 1; min-width: 180px; }
   `],
 })

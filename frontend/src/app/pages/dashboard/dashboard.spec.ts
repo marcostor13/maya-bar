@@ -38,10 +38,12 @@ function sample(): DashboardAnalytics {
 describe('DashboardComponent', () => {
   let fixture: ComponentFixture<DashboardComponent>;
   let http: HttpTestingController;
+  const el = () => fixture.nativeElement as HTMLElement;
+  const tabOf = (label: string) => [...el().querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((t) => t.textContent!.trim() === label)!;
   const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
   beforeEach(async () => {
-    try { localStorage.removeItem('dashboard.filters'); } catch { /* */ }
+    try { localStorage.removeItem('dashboard.filters'); localStorage.removeItem('dashboard.tab'); } catch { /* */ }
     await TestBed.configureTestingModule({
       imports: [DashboardComponent],
       providers: [
@@ -75,7 +77,37 @@ describe('DashboardComponent', () => {
     expect(text()).toContain('2 seguimientos vencidos');
     expect(text()).toContain('Contactos nuevos');
     expect(text()).toContain('Asistente');
+    // Como máximo 4 cifras; lo demás, en pestañas (HU144).
+    expect(el().querySelectorAll('.tile')).toHaveLength(4);
+    expect(text()).not.toContain('Embudo de oportunidades');
+    tabOf('Ventas').click();
+    fixture.detectChanges();
     expect(text()).toContain('Embudo de oportunidades');
+    expect(el().querySelector('[role="tabpanel"]')!.getAttribute('aria-labelledby')).toBe(tabOf('Ventas').id);
+  });
+
+  it('HU144 C1: lo que espera a una persona enlaza ya filtrado; sin nada, lo dice', () => {
+    const d = sample();
+    d.alerts = { overdueTasks: 1, unread: 0, escalated: 3, closingSoon: 2 };
+    http.expectOne((r) => r.url.endsWith('/dashboard/analytics')).flush(d);
+    fixture.detectChanges();
+    expect([...el().querySelectorAll('.attention a')].map((a) => a.getAttribute('href')))
+      .toEqual(['/inbox?filtro=unassigned', '/leads?overdue=1', '/leads?closing=1']);
+    fixture.componentInstance.data.set({ ...d, alerts: { overdueTasks: 0, unread: 0, escalated: 0, closingSoon: 0 } });
+    fixture.detectChanges();
+    expect(el().querySelector('.attention')!.textContent).toContain('Todo al día');
+  });
+
+  it('HU144 C3: sin actividad explica cómo empezar en vez de pintar gráficos', () => {
+    const d = sample();
+    for (const k of Object.keys(d.kpis) as (keyof typeof d.kpis)[]) d.kpis[k] = kpi(0);
+    d.pipeline.open = 0;
+    d.outcomes = { won: 0, lost: 0, lostSeries: [], lostReasons: [] };
+    http.expectOne((r) => r.url.endsWith('/dashboard/analytics')).flush(d);
+    fixture.detectChanges();
+    expect(text()).toContain('Conectar WhatsApp');
+    expect(el().querySelector('app-chart-card')).toBeNull();
+    expect(el().querySelector('[role="tablist"]')).toBeNull();
   });
 
   it('llamadas: total, perdidas y duración media (de segundos a minutos) con el módulo', () => {
@@ -84,6 +116,8 @@ describe('DashboardComponent', () => {
     d.kpis.callsMissed = kpi(3, 1);
     d.kpis.callAvgDuration = kpi(150, 90);
     http.expectOne((r) => r.url.endsWith('/dashboard/analytics')).flush(d);
+    fixture.detectChanges();
+    tabOf('Llamadas').click();
     fixture.detectChanges();
     const section = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.tiles-3 .tile')];
     expect(section.map((t) => t.querySelector('.tile-label')!.textContent!.trim()))
@@ -97,6 +131,7 @@ describe('DashboardComponent', () => {
     http.expectOne((r) => r.url.endsWith('/dashboard/analytics')).flush(sample());
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).querySelector('.tiles-3')).toBeNull();
+    expect(tabOf('Llamadas')).toBeUndefined();
   });
 
   it('cambiar filtros vuelve a pedir, guarda la preferencia y descarta respuestas viejas', () => {

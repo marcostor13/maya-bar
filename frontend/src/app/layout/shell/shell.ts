@@ -1,8 +1,8 @@
 import { TrialBannerComponent } from '../../shared/trial-banner';
-import { Component, inject, signal, computed, effect, DestroyRef, type Signal } from '@angular/core';
+import { Component, inject, signal, computed, effect, DestroyRef, ElementRef, HostListener, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DOCUMENT } from '@angular/common';
-import { NavigationEnd, RouterOutlet, RouterLink, RouterLinkActive, Router } from '@angular/router';
+import { NavigationEnd, RouterOutlet, RouterLink, Router } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { AuthService } from '../../auth/auth.service';
 import { PermissionsService } from '../../auth/permissions.service';
@@ -15,60 +15,34 @@ import { BackButtonService } from '../../core/back-button.service';
 import { NativePushService } from '../../core/push.service';
 import { DevicePermissionsService } from '../../core/device-permissions.service';
 import { CallOverlayComponent } from '../../shared/calls/call-overlay';
-import {
-  LucideAngularModule, Wallet, ClipboardCheck, BookOpenText, Building2, LayoutDashboard, BarChart3, Store, Users, LogOut, ChevronLeft, ChevronRight,
-  Zap, ContactRound, Megaphone, Settings, List, MapPin, Gauge, Bot, X, MessagesSquare,
-  LayoutTemplate,
-  MailPlus,
-  Link2,
-  MessageSquareText, FileText, Target, LayoutGrid, BanIcon, HeartHandshake, Workflow, Radar, Radio, Phone, Plug, type LucideIconData,
-} from 'lucide-angular';
-
-/** Una entrada del menú. La misma alimenta el lateral, la barra inferior y la hoja "Más". */
-interface NavItem {
-  key: string;
-  label: string;
-  /** Etiqueta corta para la barra inferior, donde no caben dos palabras. */
-  short?: string;
-  icon: LucideIconData;
-  route: string;
-  /** Módulo de permisos, cuando no coincide con `key` (varias entradas de un mismo módulo). */
-  module?: string;
-}
-
-interface NavGroup {
-  label: string;
-  items: NavItem[];
-}
-
-/**
- * Orden de preferencia para la barra inferior del móvil: se cogen las cuatro
- * primeras a las que el usuario tenga acceso y el resto va a "Más".
- */
-const TAB_PRIORITY: Record<string, string[]> = {
-  SUPERADMIN: ['tenants'],
-  IMPULSADOR: ['impulsador-panel', 'inbox', 'events', 'visits', 'my-guests', 'customers'],
-  DEFAULT: ['dashboard', 'inbox', 'customers', 'events', 'leads', 'campaigns', 'locals'],
-};
-
+import { LucideAngularModule, LogOut, ChevronDown, ChevronLeft, ChevronRight, LayoutGrid, Search, X } from 'lucide-angular';
 import { BrandService } from '../../core/brand.service';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
+import { ConfirmService } from '../../shared/confirm';
 import { ToastService } from '../../shared/toast';
+import { CommandPaletteComponent } from './command-palette';
+import { activeItem, buildNav, closeNavNotice, navNoticeVisible, type NavGroup } from './nav-model';
 
 @Component({
   selector: 'app-shell',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, LucideAngularModule, PushCenterComponent, CallOverlayComponent, TrialBannerComponent],
+  imports: [RouterOutlet, RouterLink, LucideAngularModule, PushCenterComponent, CallOverlayComponent, TrialBannerComponent, CommandPaletteComponent, DialogFocusDirective],
   template: `
     <div class="shell" [class.immersive]="immersive()">
+      <a class="skip-link" href="#contenido" (click)="skipToContent($event)">Saltar al contenido</a>
+
       <!-- ══ Cabecera móvil ══ -->
       <header class="mobile-topbar" [class.scrolled]="scrolled()">
         <div class="topbar-title">
           @if (brand.logo()) { <img [src]="brand.logo()" [alt]="brand.brand().appName" class="topbar-logo" /> }
-          <h1>{{ currentTitle() }}</h1>
+          <span class="topbar-name">{{ currentTitle() }}</span>
         </div>
         <div class="topbar-actions">
+          <button class="search-btn" type="button" (click)="openSearch()" aria-label="Buscar">
+            <lucide-icon [img]="Search" [size]="20" [strokeWidth]="2.2"></lucide-icon>
+          </button>
           <app-push-center />
-          <button class="avatar-btn" (click)="moreOpen.set(true)" aria-label="Menú y perfil">
+          <button class="avatar-btn" (click)="moreOpen.set(true)" [attr.aria-label]="initials() + ', menú y perfil'">
             {{ initials() }}
           </button>
         </div>
@@ -86,27 +60,60 @@ import { ToastService } from '../../shared/toast';
               }
             </div>
           }
-          <button class="collapse-btn" (click)="collapsed.set(!collapsed())" [title]="collapsed() ? 'Expandir' : 'Colapsar'">
+          <button class="collapse-btn" (click)="collapsed.set(!collapsed())" [attr.aria-expanded]="!collapsed()"
+            [attr.aria-label]="collapsed() ? 'Expandir el menú' : 'Contraer el menú'" [title]="collapsed() ? 'Expandir' : 'Contraer'">
             <lucide-icon [img]="collapsed() ? ChevronRight : ChevronLeft" [size]="20" [strokeWidth]="2.5"></lucide-icon>
           </button>
         </div>
 
-        <nav class="nav">
-          @for (group of navGroups(); track group.label) {
-            @if (!collapsed() && group.label) {
-              <span class="nav-label">{{ group.label }}</span>
-            }
-            @for (item of group.items; track item.key) {
-              <a class="nav-item" [routerLink]="item.route" routerLinkActive="active">
-                <span class="nav-icon"><lucide-icon [img]="item.icon" [size]="18" [strokeWidth]="2.5"></lucide-icon></span>
-                @if (!collapsed()) { <span class="nav-text">{{ item.label }}</span> }
-                @if (badgeFor(item) > 0) {
-                  <span class="nav-badge" [class.dot-only]="collapsed()">{{ badgeLabel(item) }}</span>
+        <button type="button" class="nav-search" (click)="openSearch()" [attr.aria-label]="collapsed() ? 'Buscar' : null" title="Buscar (Ctrl + K)">
+          <lucide-icon [img]="Search" [size]="17" [strokeWidth]="2.2"></lucide-icon>
+          @if (!collapsed()) { <span class="nav-text">Buscar</span><kbd aria-hidden="true">Ctrl K</kbd> }
+        </button>
+
+        <nav class="nav" aria-label="Menú principal">
+          @for (group of navGroups(); track group.key) {
+            @let open = openGroup() === group.key;
+            <div class="nav-row" [class.active]="activeGroup() === group.key" [class.current]="active()?.route === group.items[0].route">
+              <a class="nav-item" [routerLink]="group.items[0].route" (click)="openGroup.set(group.key)"
+                [attr.aria-current]="active()?.route === group.items[0].route && !(open && !collapsed() && subItems(group).includes(group.items[0])) ? 'page' : null" [title]="collapsed() ? group.label : ''">
+                <span class="nav-icon"><lucide-icon [img]="group.icon" [size]="18" [strokeWidth]="2.5"></lucide-icon></span>
+                <span [class]="collapsed() ? 'sr-only' : 'nav-text'">{{ group.label }}</span>
+                @if (unreadIn(group) > 0) {
+                  <span class="nav-badge" [class.dot-only]="collapsed()" aria-hidden="true">{{ count(unreadIn(group)) }}</span>
+                  <span class="sr-only">, {{ unreadIn(group) }} sin leer</span>
                 }
               </a>
+              @if (group.items.length > 1 && !collapsed()) {
+                <button type="button" class="nav-toggle" [class.open]="open" (click)="toggleGroup(group.key)" [attr.aria-expanded]="open"
+                  [attr.aria-label]="'Más de ' + group.label">
+                  <lucide-icon [img]="ChevronDown" [size]="16" [strokeWidth]="2.5"></lucide-icon>
+                </button>
+              }
+            </div>
+            @if (open && group.items.length > 1) {
+              <div class="nav-sub" role="group" [attr.aria-label]="group.label">
+                @for (item of subItems(group); track item.key) {
+                  <a class="nav-item sub" [class.active]="active()?.key === item.key" [routerLink]="item.route"
+                    [attr.aria-current]="active()?.key === item.key ? 'page' : null" [title]="collapsed() ? item.label : ''">
+                    @if (collapsed()) { <span class="nav-icon"><lucide-icon [img]="item.icon" [size]="16" [strokeWidth]="2.2"></lucide-icon></span> }
+                    <span [class]="collapsed() ? 'sr-only' : 'nav-text'">{{ item.label }}</span>
+                  </a>
+                }
+              </div>
             }
           }
         </nav>
+
+        @if (notice() && !collapsed()) {
+          <!-- Compacto: con cualquier grupo abierto, el menú tiene que caber entero. -->
+          <div class="nav-notice compact" role="note">
+            <span><strong>Menú agrupado.</strong> ¿No ves una página? Ctrl + K</span>
+            <button type="button" class="notice-close" (click)="dismissNotice()" aria-label="Cerrar aviso del menú">
+              <lucide-icon [img]="X" [size]="16"></lucide-icon>
+            </button>
+          </div>
+        }
 
         <div class="sidebar-footer">
           <div class="footer-top">
@@ -128,7 +135,7 @@ import { ToastService } from '../../shared/toast';
         </div>
       </aside>
 
-      <main class="main-content" (scroll)="onScroll($event)">
+      <main #main id="contenido" tabindex="-1" class="main-content" (scroll)="onScroll($event)">
         @if (showTrialBanner()) { <app-trial-banner /> }
         @if (auth.currentUser()?.homeTenantId) {
           <div class="acting-bar" role="status">
@@ -145,17 +152,17 @@ import { ToastService } from '../../shared/toast';
       @if (tabs().length > 0) {
         <nav class="tabbar" aria-label="Navegación principal">
           @for (item of tabs(); track item.key) {
-            <a class="tab" [routerLink]="item.route" routerLinkActive="active">
+            <a class="tab" [class.active]="activeGroup() === item.key" [routerLink]="item.items[0].route"
+              [attr.aria-current]="active()?.route === item.items[0].route ? 'page' : null">
               <span class="tab-icon">
                 <lucide-icon [img]="item.icon" [size]="21" [strokeWidth]="2.2"></lucide-icon>
-                @if (badgeFor(item) > 0) {
-                  <span class="tab-badge">{{ badgeLabel(item) }}</span>
-                }
+                @if (unreadIn(item) > 0) { <span class="tab-badge" aria-hidden="true">{{ count(unreadIn(item)) }}</span> }
               </span>
               <span class="tab-label">{{ item.short || item.label }}</span>
+              @if (unreadIn(item) > 0) { <span class="sr-only">, {{ unreadIn(item) }} sin leer</span> }
             </a>
           }
-          <button class="tab" [class.active]="moreOpen()" (click)="moreOpen.set(true)">
+          <button type="button" class="tab" [class.active]="moreOpen()" aria-haspopup="dialog" [attr.aria-expanded]="moreOpen()" (click)="moreOpen.set(true)">
             <span class="tab-icon">
               <lucide-icon [img]="LayoutGrid" [size]="21" [strokeWidth]="2.2"></lucide-icon>
               @if (hiddenBadge() > 0) { <span class="tab-badge">{{ hiddenBadge() }}</span> }
@@ -168,7 +175,8 @@ import { ToastService } from '../../shared/toast';
       <!-- ══ Hoja "Más" (móvil) ══ -->
       @if (moreOpen()) {
         <div class="more-overlay" (click)="moreOpen.set(false)">
-          <div class="bottom-sheet more-sheet" (click)="$event.stopPropagation()">
+          <div class="bottom-sheet more-sheet" role="dialog" aria-modal="true" aria-label="Menú" appDialogFocus
+            (dialogEscape)="moreOpen.set(false)" (click)="$event.stopPropagation()">
             <div class="sheet-grip" aria-hidden="true"></div>
             <div class="more-head">
               <div class="user-pill">
@@ -184,14 +192,22 @@ import { ToastService } from '../../shared/toast';
             </div>
 
             <div class="more-body">
-              @for (group of navGroups(); track group.label) {
-                @if (group.label) { <span class="more-label">{{ group.label }}</span> }
+              @if (notice()) {
+                <div class="nav-notice" role="note">
+                  <strong>El menú es más corto</strong>
+                  <span>Tus páginas siguen aquí, agrupadas. También puedes buscarlas con la lupa de arriba.</span>
+                  <button type="button" class="btn btn-secondary btn-sm" (click)="dismissNotice()">Entendido</button>
+                </div>
+              }
+              @for (group of sheetGroups(); track group.label) {
+                @if (group.label) { <h2 class="more-label">{{ group.label }}</h2> }
                 <div class="more-grid">
                   @for (item of group.items; track item.key) {
-                    <a class="more-item" [routerLink]="item.route" routerLinkActive="active" (click)="moreOpen.set(false)">
+                    <a class="more-item" [class.active]="active()?.key === item.key" [attr.aria-current]="active()?.key === item.key ? 'page' : null"
+                      [routerLink]="item.route" (click)="moreOpen.set(false)">
                       <span class="more-icon">
                         <lucide-icon [img]="item.icon" [size]="20" [strokeWidth]="2.2"></lucide-icon>
-                        @if (badgeFor(item) > 0) { <span class="more-badge">{{ badgeLabel(item) }}</span> }
+                        @if (item.key === 'inbox' && unread() > 0) { <span class="more-badge" aria-hidden="true">{{ count(unread()) }}</span> }
                       </span>
                       <span class="more-text">{{ item.label }}</span>
                     </a>
@@ -208,6 +224,10 @@ import { ToastService } from '../../shared/toast';
             </div>
           </div>
         </div>
+      }
+
+      @if (searchOpen()) {
+        <app-command-palette [groups]="navGroups()" [contacts]="!isSuperAdmin() && can('customers')" (closed)="searchOpen.set(false)" />
       }
     </div>
   `,
@@ -256,13 +276,13 @@ import { ToastService } from '../../shared/toast';
       display: flex;
       align-items: center;
     }
-    .topbar-logo, .topbar-title h1 {
+    .topbar-logo, .topbar-title .topbar-name {
       position: absolute;
       left: 0;
       transition: opacity var(--transition-fast), transform var(--transition-fast);
     }
     .topbar-logo { height: 26px; width: auto; object-fit: contain; }
-    .topbar-title h1 {
+    .topbar-title .topbar-name {
       margin: 0;
       max-width: 100%;
       font-family: var(--font-heading);
@@ -275,7 +295,13 @@ import { ToastService } from '../../shared/toast';
       transform: translateY(6px);
     }
     .mobile-topbar.scrolled .topbar-logo { opacity: 0; transform: translateY(-6px); }
-    .mobile-topbar.scrolled .topbar-title h1 { opacity: 1; transform: none; }
+    .mobile-topbar.scrolled .topbar-title .topbar-name { opacity: 1; transform: none; }
+
+    .skip-link { position: fixed; top: -60px; left: 16px; z-index: 400; padding: 12px 20px; border-radius: var(--radius-pill);
+      background: var(--color-text-main); color: var(--color-white); font-weight: 600; font-size: 14px; text-decoration: none; }
+    .skip-link:focus { top: 12px; }
+    .search-btn { width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--color-text-main);
+      display: flex; align-items: center; justify-content: center; cursor: pointer; }
 
     .topbar-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 
@@ -357,15 +383,36 @@ import { ToastService } from '../../shared/toast';
     .nav::-webkit-scrollbar { width: 4px; }
     .nav::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 4px; }
 
-    .nav-label {
-      display: block;
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.1em;
-      color: var(--color-text-muted);
-      padding: 16px 12px 8px;
-    }
+    .nav-search { display: flex; align-items: center; gap: 10px; margin: 14px 12px 0; padding: 0 14px; min-height: 42px; flex-shrink: 0;
+      border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-bg-app); color: var(--color-text-muted);
+      font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+    .nav-search:hover { color: var(--color-text-main); background: var(--color-white); }
+    .nav-search kbd { font: inherit; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 6px; border: 1px solid var(--color-border); background: var(--color-white); }
+    .sidebar.collapsed .nav-search { justify-content: center; padding: 0; }
+
+    .nav-row { display: flex; align-items: center; border-radius: var(--radius-pill); transition: background var(--transition-fast); }
+    .nav-row .nav-item { flex: 1; min-width: 0; }
+    .nav-row:hover { background: var(--color-bg-app); }
+    .nav-row.active .nav-item { color: var(--color-text-main); }
+    .nav-row.active .nav-icon { color: var(--color-brand); }
+    .nav-row.current { background: var(--color-brand-light); }
+    .nav-row.current .nav-item, .nav-row.current .nav-toggle { color: var(--color-brand-text); }
+    .nav-row .nav-item:hover { background: transparent; }
+    .nav-toggle { width: 36px; height: 36px; margin-right: 4px; flex-shrink: 0; border: 0; border-radius: 50%; background: transparent;
+      color: var(--color-text-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .nav-toggle:hover { color: var(--color-text-main); }
+    .nav-toggle lucide-icon { display: flex; transition: transform var(--transition-fast); }
+    .nav-toggle.open lucide-icon { transform: rotate(180deg); }
+    .nav-sub { display: flex; flex-direction: column; gap: 1px; padding-bottom: 4px; }
+    .nav-item.sub { padding: 8px 16px 8px 52px; font-size: 13.5px; font-weight: 500; }
+    .sidebar.collapsed .nav-item.sub { padding: 9px; }
+
+    .nav-notice { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 0 12px 12px; padding: 14px 16px; flex-shrink: 0;
+      border-radius: var(--radius-md); background: var(--color-brand-light); color: var(--color-text-main); font-size: 13px; line-height: 1.4; }
+    .nav-notice .btn { margin-top: 4px; }
+    .nav-notice.compact { flex-direction: row; align-items: center; margin-bottom: 8px; padding: 6px 6px 6px 14px; }
+    .nav-notice.compact span { flex: 1; }
+    .notice-close { display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0; border: 0; border-radius: var(--radius-pill); background: none; color: inherit; cursor: pointer; }
 
     .nav-item {
       display: flex;
@@ -497,6 +544,7 @@ import { ToastService } from '../../shared/toast';
       background: var(--color-bg-app);
       min-width: 0;
     }
+    .main-content:focus { outline: none; }
 
     /* ── Barra inferior ── */
     .tabbar { display: none; }
@@ -649,8 +697,8 @@ import { ToastService } from '../../shared/toast';
         text-transform: uppercase;
         letter-spacing: 0.1em;
         color: var(--color-text-muted);
+        margin: 0;
         padding: 16px 4px 10px;
-        opacity: 0.7;
       }
 
       .more-grid {
@@ -695,7 +743,7 @@ import { ToastService } from '../../shared/toast';
       .logout-wide {
         width: 100%;
         gap: 8px;
-        color: var(--color-error);
+        color: var(--color-error-text);
         min-height: 48px;
       }
     }
@@ -707,6 +755,7 @@ import { ToastService } from '../../shared/toast';
 })
 export class ShellComponent {
   auth = inject(AuthService);
+  private confirm = inject(ConfirmService);
   readonly brand = inject(BrandService);
   private toastSvc = inject(ToastService);
   /** Aviso de prueba/cobro (HU41): no aplica al superadmin. */
@@ -729,6 +778,8 @@ export class ShellComponent {
 
   // Icons
   readonly LogOut = LogOut;
+  readonly ChevronDown = ChevronDown;
+  readonly Search = Search;
   readonly ChevronLeft = ChevronLeft;
   readonly ChevronRight = ChevronRight;
   readonly LayoutGrid = LayoutGrid;
@@ -736,6 +787,11 @@ export class ShellComponent {
 
   collapsed = signal(false);
   moreOpen = signal(false);
+  searchOpen = signal(false);
+  /** Grupo desplegado del lateral: uno a la vez, para que el menú quepa entero. */
+  openGroup = signal<string | null>(null);
+  notice = signal(false);
+  private main = viewChild.required<ElementRef<HTMLElement>>('main');
   /** Pantalla completa (hilo de chat abierto en móvil): sin cabecera ni pestañas. */
   immersive = this.chrome.immersive;
   user = this.auth.currentUser;
@@ -790,6 +846,11 @@ export class ShellComponent {
       return true;
     });
 
+    // Al cambiar de página (también desde un enlace o el buscador) se despliega su grupo.
+    effect(() => { const key = this.activeGroup(); if (key) this.openGroup.set(key); });
+    // Solo a quien ya trabaja con el menú de grupos.
+    if (!this.isSuperAdmin() && !this.isImpulsador()) this.notice.set(navNoticeVisible(localStorage));
+
     // Los toasts viven fuera del shell y no pueden saber si la barra inferior
     // está pintada: se lo decimos por una clase en <html>.
     const root = this.document.documentElement;
@@ -819,139 +880,72 @@ export class ShellComponent {
   isSuperAdmin = computed(() => this.role() === 'SUPERADMIN');
   isImpulsador = computed(() => this.role() === 'IMPULSADOR');
 
-  /** Catálogo completo del menú; cada grupo ya viene filtrado por permisos. */
-  navGroups: Signal<NavGroup[]> = computed(() => {
-    const keep = (items: NavItem[]) => items.filter(i => this.can(i.module ?? i.key));
-    const groups: NavGroup[] = [];
+  /** Menú del usuario, ya filtrado por permisos. */
+  navGroups = computed<NavGroup[]>(() => buildNav(this.role(), m => this.can(m), !!this.brand.agency()));
 
-    if (this.isSuperAdmin()) {
-      return [{
-        label: 'PLATAFORMA',
-        items: [
-          { key: 'tenants', label: 'Empresas', icon: Building2, route: '/admin/tenants' },
-          { key: 'admin-users', label: 'Usuarios', icon: Users, route: '/admin/users' },
-          { key: 'admin-billing', label: 'Suscripciones', icon: Wallet, route: '/admin/billing' },
-          { key: 'admin-onboarding', label: 'Implementaciones', icon: ClipboardCheck, route: '/admin/onboarding' },
-          { key: 'admin-complaints', label: 'Reclamaciones', icon: BookOpenText, route: '/admin/reclamaciones' },
-          { key: 'admin-ai', label: 'IA de la plataforma', icon: Bot, route: '/admin/ai' },
-          { key: 'admin-seo', label: 'SEO y GEO', icon: Radar, route: '/admin/seo' },
-          { key: 'admin-content', label: 'Contenido automático', icon: Megaphone, route: '/admin/contenido' },
-      { key: 'admin-channels', label: 'Canales de Meta', icon: Radio, route: '/admin/channels' },
-        ],
-      }];
-    }
+  /** Página del menú en la que se está, y su grupo. */
+  active = computed(() => activeItem(this.navGroups(), this.url()));
+  activeGroup = computed(() => this.navGroups().find(g => g.items.some(i => i === this.active()))?.key ?? null);
 
-    if (this.isImpulsador()) {
-      const mine = keep([
-        { key: 'impulsador-panel', label: 'Mi Panel', short: 'Panel', icon: Gauge, route: '/impulsador' },
-        { key: 'visits', label: 'Visitas', icon: MapPin, route: '/visitas' },
-        { key: 'events', label: 'Eventos', icon: Zap, route: '/events' },
-        { key: 'my-guests', label: 'Mis Asistentes', short: 'Asistentes', icon: Users, route: '/mis-asistentes' },
-        { key: 'inbox', label: 'Conversaciones', short: 'Chats', icon: MessagesSquare, route: '/inbox' },
-        { key: 'calls', label: 'Llamadas', icon: Phone, route: '/llamadas' },
-      ]);
-      const clients = keep([
-        { key: 'customers', label: 'Contactos', icon: ContactRound, route: '/customers' },
-        { key: 'leads', label: 'Seguimiento', icon: Target, route: '/leads' },
-        { key: 'lists', label: 'Listas', icon: List, route: '/lists' },
-        { key: 'campaigns', label: 'Campañas', icon: Megaphone, route: '/campaigns' },
-        { key: 'recovery', module: 'campaigns', label: 'Recuperar clientes', short: 'Recuperar', icon: HeartHandshake, route: '/recuperacion' },
-      ]);
-      if (mine.length) groups.push({ label: 'MI ACTIVIDAD', items: mine });
-      if (clients.length) groups.push({ label: 'MIS CLIENTES', items: clients });
-      return groups;
-    }
-
-    const operations = keep([
-      { key: 'dashboard', label: 'Dashboard', short: 'Inicio', icon: LayoutDashboard, route: '/dashboard' },
-      { key: 'reports', module: 'dashboard', label: 'Reportes', icon: BarChart3, route: '/reportes' },
-      { key: 'locals', label: 'Mis Locales', short: 'Locales', icon: Store, route: '/locals' },
-      { key: 'events', label: 'Eventos', icon: Zap, route: '/events' },
-      { key: 'visits', label: 'Visitas', icon: MapPin, route: '/visitas' },
-    ]);
-    const clients = keep([
-      { key: 'customers', label: 'Clientes', icon: ContactRound, route: '/customers' },
-      { key: 'leads', label: 'Seguimiento', short: 'Leads', icon: Target, route: '/leads' },
-      { key: 'prospecting', module: 'leads', label: 'Prospección', short: 'Prospectar', icon: Radar, route: '/prospeccion' },
-      { key: 'lists', label: 'Listas', icon: List, route: '/lists' },
-      { key: 'forms', label: 'Formularios', short: 'Forms', icon: FileText, route: '/forms' },
-      { key: 'campaigns', label: 'Campañas', icon: Megaphone, route: '/campaigns' },
-      { key: 'automations', module: 'campaigns', label: 'Automatizaciones', short: 'Automatizar', icon: Workflow, route: '/automatizaciones' },
-      { key: 'recovery', module: 'campaigns', label: 'Recuperar clientes', short: 'Recuperar', icon: HeartHandshake, route: '/recuperacion' },
-      { key: 'links', module: 'campaigns', label: 'Links cortos', short: 'Links', icon: Link2, route: '/links' },
-      { key: 'email-templates', module: 'campaigns', label: 'Plantillas email', short: 'Emails', icon: MailPlus, route: '/plantillas-email' },
-      { key: 'message-templates', module: 'campaigns', label: 'Plantillas de texto', short: 'Textos', icon: MessageSquareText, route: '/plantillas-texto' },
-      { key: 'templates', label: 'Plantillas WhatsApp', short: 'Plantillas', icon: LayoutTemplate, route: '/plantillas' },
-      { key: 'ai-agents', label: 'Agentes IA', short: 'Agentes', icon: Bot, route: '/ai-agents' },
-      { key: 'inbox', label: 'Conversaciones', short: 'Chats', icon: MessagesSquare, route: '/inbox' },
-      { key: 'calls', label: 'Llamadas', icon: Phone, route: '/llamadas' },
-      { key: 'suppression', label: 'No contactar', short: 'Bajas', icon: BanIcon, route: '/no-contactar' },
-    ]);
-    const management = keep([
-      { key: 'users', label: 'Usuarios', icon: Users, route: '/users' },
-      { key: 'settings', label: 'Configuración', short: 'Ajustes', icon: Settings, route: '/settings' },
-      { key: 'integrations', label: 'Integraciones', short: 'API', icon: Plug, route: '/integraciones' },
-    ]);
-
-    // Panel de la agencia (HU72): lo ve su administrador, también dentro de un cliente.
-    if (this.brand.agency())
-      management.unshift({ key: 'agency', label: 'Agencia', icon: Building2, route: '/agencia' });
-    if (operations.length) groups.push({ label: 'OPERACIONES', items: operations });
-    if (clients.length) groups.push({ label: 'CLIENTES', items: clients });
-    if (management.length) groups.push({ label: 'GESTIÓN', items: management });
-    return groups;
-  });
-
-  private allItems = computed(() => this.navGroups().flatMap(g => g.items));
-
-  /** Las cuatro pestañas de la barra inferior, por orden de prioridad del rol. */
-  tabs = computed<NavItem[]>(() => {
-    const items = this.allItems();
-    if (items.length === 0) return [];
-    const priority =
-      TAB_PRIORITY[this.isSuperAdmin() ? 'SUPERADMIN' : this.isImpulsador() ? 'IMPULSADOR' : 'DEFAULT'];
-    const byKey = new Map(items.map(i => [i.key, i]));
-    const picked: NavItem[] = [];
-    for (const key of priority) {
-      const item = byKey.get(key);
-      if (item) picked.push(item);
-      if (picked.length === 4) break;
-    }
-    // Si el rol tiene módulos que no están en la lista de prioridad, se
-    // completa con los primeros del menú para no dejar huecos.
-    for (const item of items) {
-      if (picked.length === 4) break;
-      if (!picked.some(p => p.key === item.key)) picked.push(item);
-    }
-    return picked;
-  });
-
-  /** Insignia de la entrada: hoy solo Conversaciones tiene contador. */
-  badgeFor(item: NavItem): number {
-    return item.key === 'inbox' ? this.realtime.unread() : 0;
+  /** Las demás páginas del grupo: la primera ya la abre su nombre, salvo que se llame distinto. */
+  subItems(group: NavGroup) {
+    return group.items.filter((i, n) => n > 0 || i.label !== group.label);
   }
 
-  badgeLabel(item: NavItem): string {
-    const count = this.badgeFor(item);
-    return count > 99 ? '99+' : String(count);
+  toggleGroup(key: string) {
+    this.openGroup.update(k => (k === key ? null : key));
+  }
+
+  /** Las cuatro pestañas de la barra inferior son los cuatro primeros grupos. */
+  tabs = computed(() => this.navGroups().slice(0, 4));
+
+  /** «Más»: los grupos con título; las opciones sueltas, juntas al principio. */
+  sheetGroups = computed(() => {
+    const groups = this.navGroups();
+    const loose = groups.filter(g => g.items.length === 1).flatMap(g => g.items);
+    return [...(loose.length ? [{ label: '', items: loose }] : []), ...groups.filter(g => g.items.length > 1)];
+  });
+
+  unread = computed(() => this.realtime.unread());
+
+  unreadIn(group: NavGroup): number {
+    return group.items.some(i => i.key === 'inbox') ? this.unread() : 0;
+  }
+
+  count(n: number): string {
+    return n > 99 ? '99+' : String(n);
   }
 
   /** Avisos que quedan fuera de la barra inferior: los recoge el botón "Más". */
-  hiddenBadge = computed(() => {
-    const visible = new Set(this.tabs().map(t => t.key));
-    return this.allItems()
-      .filter(i => !visible.has(i.key))
-      .reduce((total, item) => total + this.badgeFor(item), 0);
-  });
+  hiddenBadge = computed(() => this.navGroups().slice(4).reduce((total, g) => total + this.unreadIn(g), 0));
 
   /** Título de la pantalla actual para la cabecera móvil. */
-  currentTitle = computed(() => {
-    const path = this.url().split('?')[0];
-    const match = this.allItems()
-      .filter(i => path === i.route || path.startsWith(`${i.route}/`))
-      .sort((a, b) => b.route.length - a.route.length)[0];
-    return match?.label ?? 'Maya CRM';
-  });
+  currentTitle = computed(() => this.active()?.label ?? 'Maya CRM');
+
+  openSearch() {
+    this.moreOpen.set(false);
+    this.searchOpen.set(true);
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  onShortcut(e: KeyboardEvent) {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'k') return;
+    e.preventDefault();
+    // Con otro diálogo abierto no se apila: podría haber algo a medio escribir.
+    if (this.searchOpen()) this.searchOpen.set(false);
+    else if (!this.document.querySelector('[aria-modal="true"]')) this.openSearch();
+  }
+
+  dismissNotice() {
+    closeNavNotice(localStorage);
+    this.notice.set(false);
+  }
+
+  /** Con `<base href>` un ancla recargaría la raíz: se mueve el foco a mano. */
+  skipToContent(e: Event) {
+    e.preventDefault();
+    this.main().nativeElement.focus();
+  }
 
   onScroll(event: Event) {
     this.scrolled.set((event.target as HTMLElement).scrollTop > 24);
@@ -964,7 +958,13 @@ export class ShellComponent {
     return src.substring(0, 2).toUpperCase();
   }
 
-  logout() {
+  async logout() {
+    // Lo mismo que protege al recargar: quien tenga cambios sin guardar cancela el aviso.
+    const unsaved = !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    if (unsaved && !(await this.confirm.confirm({
+      title: 'Cambios sin guardar', message: 'Si cierras sesión ahora se pierde lo que cambiaste.',
+      confirmText: 'Salir sin guardar', cancelText: 'Seguir editando', danger: true,
+    }))) return;
     this.realtime.disconnect();
     // Antes de soltar el token: la baja del dispositivo va autenticada, y sin
     // ella quien sale seguiría recibiendo los avisos de la empresa en su móvil.

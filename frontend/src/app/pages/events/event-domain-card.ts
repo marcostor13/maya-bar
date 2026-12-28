@@ -121,7 +121,7 @@ const STATUS: Record<LandingDomainRow['status'], { label: string; badge: string 
           </table>
           <p class="muted">Si usas Cloudflare, deja el registro <strong>sin proxy (nube gris)</strong>. Cuando el DNS propague pulsa «Verificar»: el certificado tarda unos minutos. El evento debe estar publicado.</p>
           <p class="muted brand-hint">El logo y el favicon con que se ve la landing son los de tu empresa:
-            se configuran en <a routerLink="/settings">Configuración → Marca de la empresa</a>.</p>
+            se configuran en <a routerLink="/settings/marca">Configuración → Marca de la empresa</a>.</p>
           @if (info() && !info()!.selfService) {
             <p class="muted">En este servidor el alta no es automática: avisa a soporte cuando el DNS esté listo.</p>
           }

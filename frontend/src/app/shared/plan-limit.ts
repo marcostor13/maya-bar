@@ -8,6 +8,7 @@ import { catchError, throwError } from 'rxjs';
 import { LucideAngularModule, Sparkles } from 'lucide-angular';
 import { BillingStatusService } from './billing-status.service';
 import { AuthService } from '../auth/auth.service';
+import { DialogFocusDirective } from './dialog-focus';
 
 /** Códigos 402 del backend que se resuelven pagando (HU41, HU42, HU43). */
 export const BILLING_CODES = ['PLAN_LIMIT', 'PLAN_FEATURE', 'AI_CREDITS', 'SUBSCRIPTION_REQUIRED'] as const;
@@ -70,11 +71,11 @@ const TITLES: Record<BillingCode, string> = {
 @Component({
   selector: 'app-plan-limit',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [DialogFocusDirective, LucideAngularModule],
   template: `
     @if (service.state(); as s) {
       <div class="overlay" (click)="service.close()">
-        <div class="card plan-card animate-scale-in" role="dialog" aria-modal="true" aria-labelledby="pl-title" (click)="$event.stopPropagation()">
+        <div class="card plan-card animate-scale-in" role="dialog" aria-modal="true" aria-labelledby="pl-title" (click)="$event.stopPropagation()" appDialogFocus (dialogEscape)="service.close()">
           <div class="icon"><lucide-icon [img]="Sparkles" [size]="22" [strokeWidth]="2.2" /></div>
           <h3 id="pl-title">{{ title(s.code) }}</h3>
           <p>{{ s.message }}</p>

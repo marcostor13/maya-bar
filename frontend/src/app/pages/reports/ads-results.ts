@@ -121,7 +121,7 @@ const CHANNEL_LABEL: Record<string, string> = { whatsapp: 'WhatsApp', instagram:
     .ad-name { font-weight: 600; text-align: left; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     tfoot th, tfoot td { font-weight: 700; border-top: 1px solid var(--color-border); }
     .ads-empty { margin: 0; }
-    .ads-error { margin: 0; color: var(--color-error); font-size: 13px; }
+    .ads-error { margin: 0; color: var(--color-error-text); font-size: 13px; }
   `],
 })
 export class AdsResultsComponent implements OnInit {
