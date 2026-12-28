@@ -65,6 +65,8 @@ export interface AudiencePreview {
   reachable: number;
   blocked: number;
   missing: number;
+  /** Solo WhatsApp: total de Meta por categoría de plantilla, según el país de cada teléfono. */
+  waUsd?: Record<'MARKETING' | 'UTILITY' | 'AUTHENTICATION', number>;
 }
 export type CampaignMediaType = 'image' | 'video' | 'audio' | 'document';
 
@@ -83,6 +85,7 @@ export interface CampaignEstimate {
   sentToday: number;
   remaining: number;
   cloudApiPricePerMsg?: number;
+  cloudApiUsd?: number;
   /** Solo SMS: partes en que se divide el mensaje. */
   smsSegments?: number;
 }

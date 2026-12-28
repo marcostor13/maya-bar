@@ -30,6 +30,7 @@ import {
   Download,
   MoreHorizontal,
 } from 'lucide-angular';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 const LOCAL_KEY = 'maya.events.localId';
 
@@ -42,7 +43,7 @@ const FILTERS: { key: EventsFilter; label: string }[] = [
 @Component({
   selector: 'app-events',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [DialogFocusDirective, LucideAngularModule],
   template: `
     <div class="page animate-fade-in">
 
@@ -203,7 +204,7 @@ const FILTERS: { key: EventsFilter; label: string }[] = [
 
     <!-- ── Compartir (cuando no hay menú nativo) ── -->
     @if (qrModalOpen() && qrEvent()) {
-      <div class="overlay" (click)="qrModalOpen.set(false)" role="dialog" aria-modal="true" aria-labelledby="share-title">
+      <div class="overlay" (click)="qrModalOpen.set(false)" role="dialog" aria-modal="true" aria-labelledby="share-title" appDialogFocus (dialogEscape)="qrModalOpen.set(false)">
         <div class="qr-modal card animate-fade-in" (click)="$event.stopPropagation()">
           <div class="qr-modal-header">
             <div>
@@ -298,7 +299,7 @@ const FILTERS: { key: EventsFilter; label: string }[] = [
     .menu { position:absolute; right:0; bottom:calc(100% + 6px); z-index:20; min-width:200px; padding:6px; display:flex; flex-direction:column; box-shadow:var(--shadow-lg); }
     .menu-item { display:flex; align-items:center; gap:10px; min-height:44px; padding:0 12px; border:none; background:none; border-radius:12px; font:500 14px var(--font-base); color:var(--color-text-main); cursor:pointer; text-decoration:none; text-align:left; }
     .menu-item:hover, .menu-item:focus-visible { background:var(--color-bg-app); }
-    .menu-item.danger { color:var(--color-error); }
+    .menu-item.danger { color:var(--color-error-text); }
 
     /* ── Empty state ── */
     .empty-state { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:80px 40px; gap:16px; text-align:center; }

@@ -141,12 +141,12 @@ const CHANNELS: { key: Channel; label: string; placeholder: string }[] = [
     .pn-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
     .pn-name { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .pn-meta { font-size: 12.5px; color: var(--color-text-muted); }
-    .bl-onchannel { color: var(--color-success); font-weight: 600; }
+    .bl-onchannel { color: var(--color-success-text); font-weight: 600; }
     .pn-empty {
       display: flex; flex-direction: column; align-items: center; gap: 8px;
       padding: 32px 0; color: var(--color-text-muted); font-size: 14px; text-align: center;
     }
-    .pn-error { color: var(--color-error); }
+    .pn-error { color: var(--color-error-text); }
     @media (max-width: 640px) {
       .pn-overlay { align-items: flex-end; }
       .pn-modal {

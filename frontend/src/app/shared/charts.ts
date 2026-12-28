@@ -606,7 +606,7 @@ export class RingComponent {
         <ng-content select="[card-actions]" />
         @if (table()) {
           <button type="button" class="toggle" (click)="showTable.set(!showTable())"
-                  [attr.aria-pressed]="showTable()" [title]="showTable() ? 'Ver gráfico' : 'Ver como tabla'">
+                  [attr.aria-pressed]="showTable()" [title]="showTable() ? 'Ver gráfico' : 'Ver como tabla'" [attr.aria-label]="'Ver como tabla: ' + heading()">
             <lucide-icon [img]="showTable() ? ChartColumn : Table2" [size]="16" [strokeWidth]="2.2" />
           </button>
         }

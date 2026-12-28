@@ -198,7 +198,7 @@ function guess(columns: string[], patterns: RegExp): string {
 
               @if (source() === 'file') {
                 <label class="upload" [class.busy]="parsing()">
-                  <input type="file" accept=".xlsx,.xlsm,.csv,.txt" hidden (change)="onFile($event)" [disabled]="parsing()" />
+                  <input type="file" accept=".xlsx,.xlsm,.csv,.txt" class="sr-only" (change)="onFile($event)" [disabled]="parsing()" />
                   <lucide-icon [img]="parsing() ? RefreshCw : Upload" [size]="20" [class.spin]="parsing()"></lucide-icon>
                   <span>{{ parsing() ? 'Leyendo archivo…' : (file() ? fileName() + ' · ' + file()!.total + ' filas' : 'Elige un archivo .xlsx o .csv') }}</span>
                 </label>
@@ -324,7 +324,7 @@ function guess(columns: string[], patterns: RegExp): string {
     .field { display:flex; flex-direction:column; gap:8px; }
     .label { font-size:13px; font-weight:600; color:var(--color-text-main); }
     .hint { margin:0; font-size:12px; color:var(--color-text-muted); }
-    .hint.warn { color:var(--color-warning); }
+    .hint.warn { color:var(--color-warning-text); }
     .hint a { color:var(--color-brand); }
     .center { text-align:center; }
     .chips { display:flex; gap:8px; flex-wrap:wrap; }

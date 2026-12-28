@@ -31,7 +31,7 @@ const PROVIDER_LABEL: Record<string, string> = {
     .notice { display: flex; gap: 10px; align-items: flex-start; padding: 14px 16px; margin-bottom: 16px;
       border-radius: var(--radius-lg); background: var(--color-brand-light); color: var(--color-text-main); font-size: 13px; }
     .notice p { margin: 0; line-height: 1.5; }
-    .notice lucide-icon { color: var(--color-ai); flex-shrink: 0; margin-top: 1px; }
+    .notice lucide-icon { color: var(--color-ai-text); flex-shrink: 0; margin-top: 1px; }
   `],
 })
 export class PlatformAiNoticeComponent implements OnInit {

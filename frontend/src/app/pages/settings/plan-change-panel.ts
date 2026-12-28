@@ -7,6 +7,7 @@ import { LucideAngularModule, ArrowUp, ArrowDown, X, RotateCcw } from 'lucide-an
 import { environment } from '../../../environments/environment';
 import { ToastService } from '../../shared/toast';
 import { ConfirmService } from '../../shared/confirm';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 export interface PlanOption {
   plan: string; name: string; direction: 'up' | 'down'; price: number | null;
@@ -30,7 +31,7 @@ const LABELS: Record<string, string> = {
   selector: 'app-plan-change-panel',
   standalone: true,
   host: { '(document:keydown.escape)': 'closeModals()' },
-  imports: [FormsModule, DatePipe, LucideAngularModule, RouterLink],
+  imports: [DialogFocusDirective, FormsModule, DatePipe, LucideAngularModule, RouterLink],
   template: `
     @if (opts(); as o) {
       @if (o.paid) {
@@ -83,7 +84,7 @@ const LABELS: Record<string, string> = {
 
     @if (downgradeTo(); as d) {
       <div class="overlay" (click)="downgradeTo.set(null)">
-        <div class="card modal" role="dialog" aria-modal="true" aria-labelledby="down-title" (click)="$event.stopPropagation()">
+        <div class="card modal" role="dialog" aria-modal="true" aria-labelledby="down-title" (click)="$event.stopPropagation()" appDialogFocus (dialogEscape)="downgradeTo.set(null)">
           <div class="modal-head">
             <h3 id="down-title">Bajar al plan {{ d.name }}</h3>
             <button class="btn btn-ghost btn-icon" type="button" aria-label="Cerrar" (click)="downgradeTo.set(null)"><lucide-icon [img]="X" [size]="18" /></button>
@@ -116,7 +117,7 @@ const LABELS: Record<string, string> = {
 
     @if (cancelOpen()) {
       <div class="overlay" (click)="cancelOpen.set(false)">
-        <div class="card modal" role="dialog" aria-modal="true" aria-labelledby="cancel-title" (click)="$event.stopPropagation()">
+        <div class="card modal" role="dialog" aria-modal="true" aria-labelledby="cancel-title" (click)="$event.stopPropagation()" appDialogFocus (dialogEscape)="cancelOpen.set(false)">
           <div class="modal-head">
             <h3 id="cancel-title">Cancelar mi plan</h3>
             <button class="btn btn-ghost btn-icon" type="button" aria-label="Cerrar" (click)="cancelOpen.set(false)"><lucide-icon [img]="X" [size]="18" /></button>
@@ -136,7 +137,7 @@ const LABELS: Record<string, string> = {
   `,
   styles: [`
     .note { font-size: 14px; margin: 12px 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .note.warn { color: var(--color-warning); }
+    .note.warn { color: var(--color-warning-text); }
     .options { display: grid; gap: 12px; margin-top: 16px; }
     .option { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
       padding: 14px 16px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }

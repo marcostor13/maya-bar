@@ -62,7 +62,7 @@ const SERVICES_KEY = 'prospecting.services';
                 @if (!i.places && !i.serper) { Sin Google Places ni Serper, las empresas salen de OpenStreetMap (gratis). }
               }
             </div>
-            <a class="btn btn-sm btn-secondary" routerLink="/settings"><lucide-icon [img]="Settings" [size]="14"></lucide-icon> Configurar</a>
+            <a class="btn btn-sm btn-secondary" routerLink="/settings/prospeccion"><lucide-icon [img]="Settings" [size]="14"></lucide-icon> Configurar</a>
           </div>
         }
       }
@@ -286,9 +286,9 @@ const SERVICES_KEY = 'prospecting.services';
     .page-subtitle { font-size: 14px; color: var(--color-text-muted); margin: 0; }
 
     .notice { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-warning) 10%, var(--color-white)); color: var(--color-text-main); font-size: 13.5px; margin-bottom: 20px; }
-    .notice lucide-icon { color: var(--color-warning); flex-shrink: 0; }
+    .notice lucide-icon { color: var(--color-warning-text); flex-shrink: 0; }
     .notice.danger { background: color-mix(in srgb, var(--color-error) 8%, var(--color-white)); }
-    .notice.danger lucide-icon { color: var(--color-error); }
+    .notice.danger lucide-icon { color: var(--color-error-text); }
     .notice > div { flex: 1; min-width: 0; }
 
     .view-tabs { display: inline-flex; gap: 4px; padding: 4px; background: var(--color-white); border-radius: var(--radius-pill); box-shadow: var(--shadow-sm); margin-bottom: 20px; }
@@ -310,10 +310,10 @@ const SERVICES_KEY = 'prospecting.services';
     .card:hover, .card:focus-visible { transform: translateY(-4px); box-shadow: var(--shadow-lg); outline: none; }
     .card-top { display: flex; justify-content: space-between; align-items: center; }
     .del { color: var(--color-text-muted) !important; }
-    .del:hover { color: var(--color-error) !important; }
+    .del:hover { color: var(--color-error-text) !important; }
     .card-title { font: 600 18px var(--font-heading); margin: 14px 0 4px; overflow-wrap: anywhere; }
     .card-text { font-size: 13px; color: var(--color-text-muted); margin: 0; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-    .card-text.error { color: var(--color-error); }
+    .card-text.error { color: var(--color-error-text); }
     .stats { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 16px; font-size: 13px; color: var(--color-text-muted); }
     .stats span { display: inline-flex; align-items: center; gap: 5px; }
     .card-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: auto; padding-top: 18px; }
@@ -333,9 +333,9 @@ const SERVICES_KEY = 'prospecting.services';
     .name { font-weight: 600; overflow-wrap: anywhere; }
     .sub { font-size: 12px; color: var(--color-text-muted); overflow-wrap: anywhere; }
     .fit { display: inline-grid; place-items: center; min-width: 34px; height: 26px; padding: 0 8px; border-radius: var(--radius-pill); font-weight: 700; font-size: 12.5px; }
-    .fit[data-level="high"] { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 12%, transparent); }
-    .fit[data-level="mid"] { color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 12%, transparent); }
-    .fit[data-level="low"] { color: var(--color-error); background: color-mix(in srgb, var(--color-error) 10%, transparent); }
+    .fit[data-level="high"] { color: var(--color-success-text); background: color-mix(in srgb, var(--color-success) 12%, transparent); }
+    .fit[data-level="mid"] { color: var(--color-warning-text); background: color-mix(in srgb, var(--color-warning) 12%, transparent); }
+    .fit[data-level="low"] { color: var(--color-error-text); background: color-mix(in srgb, var(--color-error) 10%, transparent); }
     .empty-row { text-align: center; color: var(--color-text-muted); padding: 32px; }
 
     /* Nueva búsqueda a pantalla completa: servicios y cliente | filtros */
@@ -369,7 +369,7 @@ const SERVICES_KEY = 'prospecting.services';
     @media (max-width: 768px) {
       .page { padding: 20px 16px; }
       .page-header { flex-direction: column; }
-      .head-actions { width: 100%; }
+      .head-actions { width: 100%; flex-wrap: wrap; }
       .page-header .btn { flex: 1; justify-content: center; }
       .field.narrow { flex: 1; }
       .channel-grid { grid-template-columns: 1fr; }

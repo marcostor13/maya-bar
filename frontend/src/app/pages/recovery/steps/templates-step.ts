@@ -135,7 +135,7 @@ type TemplateState = 'approved' | 'pending' | 'rejected' | 'error' | 'changed' |
     .overall { display: flex; align-items: center; gap: 20px; margin: 20px 0 16px; flex-wrap: wrap; }
     .overall-stat { font-size: 13px; color: var(--color-text-muted); display: flex; align-items: baseline; gap: 6px; }
     .overall .n { font-family: var(--font-heading); font-size: 24px; font-weight: 700; }
-    .n.ok { color: var(--color-success); } .n.wait { color: #B45309; } .n.bad { color: var(--color-error); }
+    .n.ok { color: var(--color-success-text); } .n.wait { color: #B45309; } .n.bad { color: var(--color-error-text); }
     .overall .spacer { flex: 1; }
 
     .tpl { position: relative; overflow: hidden; }
@@ -149,8 +149,8 @@ type TemplateState = 'approved' | 'pending' | 'rejected' | 'error' | 'changed' |
     .st-ok { background: #ECFDF5; color: #047857; }
     .st-wait { background: #FFFBEB; color: #B45309; }
     .st-warn { background: #FFF7ED; color: #C2410C; }
-    .st-bad { background: #FEF2F2; color: var(--color-error); }
-    .field-error { font-size: 12px; color: var(--color-error); }
+    .st-bad { background: #FEF2F2; color: var(--color-error-text); }
+    .field-error { font-size: 12px; color: var(--color-error-text); }
 
     @media (max-width: 768px) {
       .tpl-head { flex-wrap: wrap; }

@@ -1,3 +1,4 @@
+import { closingBefore } from './closing';
 import {
   Injectable,
   BadRequestException,
@@ -87,6 +88,8 @@ export interface LeadFilters {
   tag?: string;
   /** Solo las que tienen una tarea vencida. */
   overdue?: boolean;
+  /** Abiertas por cerrar esta semana (o con el cierre estimado ya pasado). */
+  closing?: boolean;
   /** Temperatura del puntaje (HU70): hot, warm o cold. */
   heat?: string;
   /** `score`: las de mayor puntaje primero. */
@@ -163,7 +166,15 @@ export class LeadsService {
     if (filters.tag) query.tags = filters.tag;
     if (filters.ownerId && Types.ObjectId.isValid(filters.ownerId))
       query.ownerId = new Types.ObjectId(filters.ownerId);
-    if (filters.overdue) query.nextActionAt = { $lt: new Date() };
+    if (filters.overdue) {
+      // Una oportunidad cerrada ya no tiene nada vencido.
+      query.status = 'open';
+      query.nextActionAt = { $lt: new Date() };
+    }
+    if (filters.closing) {
+      query.status = 'open';
+      query.expectedCloseDate = closingBefore();
+    }
     if (filters.q?.trim()) {
       const rx = new RegExp(
         filters.q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),

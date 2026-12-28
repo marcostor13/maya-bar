@@ -254,10 +254,10 @@ import {
     .acc-label { font-weight: 700; font-size: 15px; display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .acc-sub { font-size: 12.5px; color: var(--color-text-muted); overflow-wrap: anywhere; }
     .acc-actions { display: flex; gap: 2px; flex-shrink: 0; }
-    .danger { color: var(--color-error) !important; }
+    .danger { color: var(--color-error-text) !important; }
     .acc-status { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 10px; font-size: 12.5px; font-weight: 600; }
-    .acc-status[data-status="connected"] { color: var(--color-success); }
-    .acc-status[data-status="error"] { color: var(--color-error); }
+    .acc-status[data-status="connected"] { color: var(--color-success-text); }
+    .acc-status[data-status="error"] { color: var(--color-error-text); }
     .acc-status[data-status="connecting"], .acc-status[data-status="paused"] { color: var(--color-text-muted); }
     .muted { font-weight: 400; color: var(--color-text-muted); }
     .reconnect { margin-top: 10px; }

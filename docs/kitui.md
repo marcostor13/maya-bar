@@ -180,3 +180,64 @@ quedan para formularios simples (≤ 5 campos) y confirmaciones.
 - **Foco visible:** es global. No lo quites con `outline: none`.
 - **Solo para lectores de pantalla:** clase `.sr-only`.
 - **Patrón lista + hilo + detalles:** `pages/inbox/conversation-panel.ts`. Columna si cabe, encima si no, pantalla completa en móvil.
+
+## 12. Piezas compartidas
+
+Úsalas antes de escribir la tuya. Están en `src/app/shared/ui.ts` y `src/app/shared/filter-bar.ts`.
+
+**Cabecera de página** — un `<h1>`, una línea de ayuda (oculta en móvil) y acciones. Máximo una acción primaria; lo ocasional va en un menú «Más».
+
+```html
+<app-page-header title="Clientes" subtitle="Todas tus personas en un sitio.">
+  <button actions class="btn btn-primary">Nuevo contacto</button>
+</app-page-header>
+```
+
+**Búsqueda y filtros** — la búsqueda siempre a la vista; el resto, en el panel «Filtros», con una píldora por cada filtro aplicado.
+
+```html
+<app-filter-bar [(query)]="query" placeholder="Buscar cliente" [chips]="chips()" [total]="rows().length"
+  (removed)="removeFilter($event)" (cleared)="clearFilters()">
+  <app-field filters label="Origen"><select class="select">…</select></app-field>
+</app-filter-bar>
+```
+
+**Estado vacío** — qué falta y qué hacer.
+
+```html
+<app-empty-state [icon]="Users" title="Aún no hay clientes" text="Crea el primero o importa un archivo.">
+  <button class="btn btn-primary">Nuevo contacto</button>
+</app-empty-state>
+```
+
+**Campo** — une etiqueta, ayuda y error al control que lleva dentro (`aria-describedby`, `aria-invalid`).
+
+```html
+<app-field label="Correo" hint="Para enviarle campañas" [error]="emailError()" [required]="true">
+  <input class="input" type="email" />
+</app-field>
+```
+
+**Menú** — las páginas se declaran en `layout/shell/nav-model.ts`; de ahí salen el lateral, la barra del móvil y el buscador (Ctrl + K). Añade en `words` los sinónimos con los que alguien la buscaría.
+
+Una página con filtros que tienen ruta propia (Plantillas) es **una** entrada con `also: [...]`, no varias.
+
+**Ficha al lado de la lista** — `<app-form-page [side]="true">`: a partir de 1200 px se abre junto a la lista, que sigue usable; por debajo, a pantalla completa. Solo para consultar un registro; crear y editar siguen a pantalla completa (§10).
+
+**Menú «Más»** — acciones ocasionales. Flechas para recorrerlo, Escape para cerrarlo.
+
+```html
+<app-action-menu name="Más acciones" label="Más">
+  <button role="menuitem" (click)="export()">Exportar</button>
+</app-action-menu>
+```
+
+**Sección de Configuración** — se declara en `pages/settings/settings-sections.ts`; de ahí salen la ruta, la lista y el buscador global. Si tiene formulario, expón `hasUnsavedChanges()`.
+
+## 13. Control automático
+
+`frontend/e2e/a11y.e2e.ts` revisa todas las páginas del menú, Configuración y los formularios principales a 1440 y 390 px: axe (WCAG 2.2 AA), controles cortados y desplazamiento horizontal. Una página nueva del menú entra sola; un diálogo o formulario importante se añade a `screens`.
+
+Los pendientes están en `e2e/a11y-pendientes.json` y solo pueden bajar. Si la prueba falla, corrige la pantalla; no amplíes la lista. Al resolver uno, bórralo o ejecuta `A11Y_UPDATE=1 npx playwright test a11y`, que solo quita lo resuelto.
+
+Para subir archivos o elegir tarjetas, el `input` va dentro de su `label` con `class="sr-only"`. Con `hidden` o `display:none` no se llega con el teclado, y axe no lo avisa.

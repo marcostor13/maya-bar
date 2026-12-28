@@ -131,7 +131,7 @@ function at(daysFromToday: number, hour: number, minute = 0): Date {
                     <small class="qa-hint">
                       <lucide-icon [img]="Video" [size]="13" [strokeWidth]="2.3"></lucide-icon>
                       Conecta Google Calendar o Microsoft Teams en
-                      <a routerLink="/settings" (click)="close()">Configuración</a> para crear el enlace de la reunión.
+                      <a routerLink="/settings/calendario" (click)="close()">Configuración</a> para crear el enlace de la reunión.
                     </small>
                   }
                 </label>
@@ -282,7 +282,7 @@ function at(daysFromToday: number, hour: number, minute = 0): Date {
     .qa-chip:hover { border-color: var(--color-brand); background: var(--color-brand-light); }
     .qa-chip.pending { background: var(--color-bg-light); }
     .qa-chip.overdue { border-color: var(--color-error); color: var(--color-error-text); }
-    .qa-chip.overdue lucide-icon { color: var(--color-error); }
+    .qa-chip.overdue lucide-icon { color: var(--color-error-text); }
     .qa-count {
       background: var(--color-brand); color: var(--color-white); border-radius: var(--radius-pill);
       font-size: 11.5px; font-weight: 700; padding: 1px 7px;

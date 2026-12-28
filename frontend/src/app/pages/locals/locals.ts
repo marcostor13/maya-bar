@@ -95,15 +95,15 @@ const API = environment.apiUrl;
         <form id="local-form" class="form-card" [formGroup]="localForm" (ngSubmit)="save()">
           <div class="fields-row">
             <div class="field">
-              <label>Nombre *</label>
-              <input class="input" formControlName="name" placeholder="Nombre del local" autofocus />
+              <label for="locals-campo-1">Nombre *</label>
+              <input id="locals-campo-1" class="input" formControlName="name" placeholder="Nombre del local" autofocus />
               @if (showFieldError('name')) {
                 <span class="field-hint-error">El nombre es obligatorio.</span>
               }
             </div>
             <div class="field">
-              <label>Tipo</label>
-              <select class="input" formControlName="type">
+              <label for="locals-campo-2">Tipo</label>
+              <select id="locals-campo-2" class="input" formControlName="type">
                 <option value="restaurant">Restaurante</option>
                 <option value="bar">Bar</option>
                 <option value="cafe">Café</option>
@@ -113,17 +113,17 @@ const API = environment.apiUrl;
             </div>
           </div>
           <div class="field">
-            <label>Dirección</label>
-            <input class="input" formControlName="address" placeholder="Dirección completa" />
+            <label for="locals-campo-3">Dirección</label>
+            <input id="locals-campo-3" class="input" formControlName="address" placeholder="Dirección completa" />
           </div>
           <div class="fields-row">
             <div class="field">
-              <label>Teléfono</label>
-              <input class="input" formControlName="phone" />
+              <label for="locals-campo-4">Teléfono</label>
+              <input id="locals-campo-4" class="input" formControlName="phone" />
             </div>
             <div class="field">
-              <label>Mesas</label>
-              <input class="input" type="number" formControlName="tableCount" min="1" />
+              <label for="locals-campo-5">Mesas</label>
+              <input id="locals-campo-5" class="input" type="number" formControlName="tableCount" min="1" />
             </div>
           </div>
         </form>
@@ -172,8 +172,8 @@ const API = environment.apiUrl;
       display: inline-block; padding: 3px 8px; border-radius: 20px;
       font-size: 11px; font-weight: 600;
     }
-    .badge-type { background: #EFF6FF; color: var(--color-ai); }
-    .badge-active { background: #F0FDF4; color: var(--color-success); }
+    .badge-type { background: #EFF6FF; color: var(--color-ai-text); }
+    .badge-active { background: #F0FDF4; color: var(--color-success-text); }
     .badge-inactive { background: #F8FAFC; color: var(--color-text-muted); }
 
     .row-actions { display: flex; gap: 4px; }
@@ -184,7 +184,7 @@ const API = environment.apiUrl;
       display: flex; align-items: center; justify-content: center;
     }
     .btn-icon:hover { background: var(--color-bg-light); color: var(--color-text-main); }
-    .btn-icon-danger:hover { background: #FEF2F2; color: var(--color-error); border-color: #FECACA; }
+    .btn-icon-danger:hover { background: #FEF2F2; color: var(--color-error-text); border-color: #FECACA; }
 
     /* ── Empty state ── */
     .empty-state { text-align: center; padding: 60px 40px; }
@@ -205,7 +205,7 @@ const API = environment.apiUrl;
     }
     .field-hint-error {
       display: block; margin-top: 6px;
-      font-size: 12px; color: var(--color-error);
+      font-size: 12px; color: var(--color-error-text);
     }
     .fields-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 

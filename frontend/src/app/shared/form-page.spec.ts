@@ -136,3 +136,56 @@ describe('FormPageComponent', () => {
     expect(host.open()).toBe(true);
   });
 });
+
+@Component({
+  standalone: true,
+  imports: [FormPageComponent],
+  template: `
+    <input class="buscar" />
+    @if (open()) { <app-form-page side [title]="id()" [urlKey]="id()" (closed)="open.set(false)"><a href="#">x</a></app-form-page> }
+  `,
+})
+class SideHost { open = signal(true); id = signal('uno'); }
+
+describe('FormPageComponent al lado de la lista (HU141)', () => {
+  const original = window.matchMedia;
+  const width = (wide: boolean) => {
+    window.matchMedia = (() => ({ matches: wide, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
+  };
+  const create = () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const f = TestBed.createComponent(SideHost);
+    document.body.appendChild(f.nativeElement);
+    f.detectChanges();
+    return f;
+  };
+  afterEach(() => { window.matchMedia = original; });
+
+  it('con sitio no es modal, la página le hace hueco y Escape en el buscador no la cierra', () => {
+    width(true);
+    const f = create();
+    const page = f.nativeElement.querySelector('.form-page') as HTMLElement;
+    expect(page.getAttribute('role')).toBe('region');
+    expect(page.hasAttribute('aria-modal')).toBe(false);
+    expect(page.querySelector('h1')!.getAttribute('aria-level')).toBe('2');
+    expect(document.documentElement.classList).toContain('has-side-page');
+
+    f.nativeElement.querySelector('.buscar').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(f.componentInstance.open()).toBe(true);
+
+    f.componentInstance.open.set(false);
+    f.detectChanges();
+    expect(document.documentElement.classList).not.toContain('has-side-page');
+    f.nativeElement.remove();
+  });
+
+  it('sin sitio sigue a pantalla completa y modal', () => {
+    width(false);
+    const f = create();
+    const page = f.nativeElement.querySelector('.form-page') as HTMLElement;
+    expect(page.getAttribute('role')).toBe('dialog');
+    expect(page.getAttribute('aria-modal')).toBe('true');
+    expect(document.documentElement.classList).not.toContain('has-side-page');
+    f.nativeElement.remove();
+  });
+});

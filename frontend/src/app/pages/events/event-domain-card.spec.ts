@@ -129,7 +129,7 @@ describe('EventDomainCardComponent (HU25)', () => {
   it('HU26 C10: indica que el logo y el favicon se configuran en Configuración', () => {
     flushList([]);
     const link = el().querySelector('.brand-hint a') as HTMLAnchorElement;
-    expect(link.getAttribute('href')).toBe('/settings');
+    expect(link.getAttribute('href')).toBe('/settings/marca');
     expect(link.textContent).toContain('Marca de la empresa');
   });
 

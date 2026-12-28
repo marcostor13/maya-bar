@@ -212,7 +212,7 @@ interface Row {
     .hero { display: flex; gap: 18px; align-items: center; background: linear-gradient(135deg, #FFF0F3, #F5F3FF); box-shadow: none; }
     .hero-done { background: linear-gradient(135deg, #ECFDF5, #F0FDFA); }
     .hero-icon { width: 60px; height: 60px; border-radius: 20px; background: #fff; display: grid; place-items: center; color: var(--color-brand); box-shadow: var(--shadow-md); flex-shrink: 0; }
-    .hero-done .hero-icon { color: var(--color-success); }
+    .hero-done .hero-icon { color: var(--color-success-text); }
 
     .seg { position: relative; overflow: hidden; }
     .seg::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--seg); }
@@ -247,11 +247,11 @@ interface Row {
     .progress.big { height: 12px; margin-top: 18px; }
     .legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: var(--color-text-muted); margin-top: 10px; }
     .legend b { color: var(--color-text-main); }
-    .legend .bad b { color: var(--color-error); }
+    .legend .bad b { color: var(--color-error-text); }
     .legend .spacer { flex: 1; }
     .st-scheduled { background: #EFF6FF; color: #1D4ED8; }
     .st-sending { background: #FFFBEB; color: #B45309; }
-    .st-paused { background: #FEF2F2; color: var(--color-error); }
+    .st-paused { background: #FEF2F2; color: var(--color-error-text); }
     .st-done { background: #ECFDF5; color: #047857; }
     .st-idle { background: var(--color-bg-app); color: var(--color-text-muted); }
     .seg .alert { margin-top: 14px; }

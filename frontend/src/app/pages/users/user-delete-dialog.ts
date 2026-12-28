@@ -5,6 +5,7 @@ import { LucideAngularModule, Trash2, X } from 'lucide-angular';
 import { ToastService } from '../../shared/toast';
 import { USER_DIALOG_STYLES } from './user-dialog.styles';
 import type { ManagedUser } from './reset-access-dialog';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 /** Lo que devuelve `GET .../:id/impact`. */
 interface DeletionImpact {
@@ -19,9 +20,9 @@ interface DeletionImpact {
 @Component({
   selector: 'app-user-delete-dialog',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule],
+  imports: [DialogFocusDirective, FormsModule, LucideAngularModule],
   template: `
-    <div class="ud-overlay" (click)="close()" role="dialog" aria-modal="true" aria-labelledby="del-title">
+    <div class="ud-overlay" (click)="close()" role="dialog" aria-modal="true" aria-labelledby="del-title" appDialogFocus (dialogEscape)="close()">
       <div class="ud-modal" (click)="$event.stopPropagation()">
         <div class="ud-head">
           <h2 id="del-title">

@@ -8,6 +8,7 @@ import { ToastService } from '../../shared/toast';
 import { ConfirmService } from '../../shared/confirm';
 import { FormPageComponent } from '../../shared/form-page';
 import { environment } from '../../../environments/environment';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 const API = environment.apiUrl;
 
@@ -40,7 +41,7 @@ const SWATCHES = [
 @Component({
   selector: 'app-lead-stages-config',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule, FormPageComponent],
+  imports: [DialogFocusDirective, FormsModule, LucideAngularModule, FormPageComponent],
   template: `
     <!-- Cada cambio se guarda al momento: no hay "cambios sin guardar". -->
     <app-form-page
@@ -121,9 +122,9 @@ const SWATCHES = [
 
     <!-- Borrar una etapa con oportunidades: hay que elegir adónde pasan. -->
     @if (deleting(); as d) {
-      <div class="overlay top" (click)="deleting.set(null)" role="dialog" aria-modal="true">
+      <div class="overlay top" (click)="deleting.set(null)" role="dialog" aria-modal="true" aria-labelledby="dlg-lead-stages-config-1" appDialogFocus (dialogEscape)="deleting.set(null)">
         <div class="modal-card" (click)="$event.stopPropagation()">
-          <h3>Eliminar "{{ d.label }}"</h3>
+          <h3 id="dlg-lead-stages-config-1">Eliminar "{{ d.label }}"</h3>
           <p class="hint">
             {{ filtered() || countOf(d.key) === null
               ? 'Las oportunidades que tenga esta etapa se moverán a la que elijas.'
@@ -162,7 +163,7 @@ const SWATCHES = [
     .prob-input { width: 84px; padding: 6px 6px 6px 12px; text-align: center; }
     .row-meta .badge, .prob { flex-shrink: 0; }
     .count { flex: 1; min-width: 0; font-size: 12px; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .danger { margin-left: auto; color: var(--color-error); }
+    .danger { margin-left: auto; color: var(--color-error-text); }
 
     .swatch { width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--color-white); box-shadow: var(--shadow-sm); cursor: pointer; flex-shrink: 0;
       display: inline-flex; align-items: center; justify-content: center; color: var(--color-white); padding: 0; transition: transform var(--transition-fast); }

@@ -7,6 +7,7 @@ import {
 import { ToastService } from '../../shared/toast';
 import { ConfirmService } from '../../shared/confirm';
 import { environment } from '../../../environments/environment';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 const API = environment.apiUrl;
 
@@ -30,7 +31,7 @@ const SOURCE_LABELS: Record<string, string> = {
 @Component({
   selector: 'app-suppression',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule],
+  imports: [DialogFocusDirective, FormsModule, LucideAngularModule],
   template: `
     <div class="page animate-fade-in">
       <div class="page-header">
@@ -115,11 +116,11 @@ const SOURCE_LABELS: Record<string, string> = {
     </div>
 
     @if (formOpen()) {
-      <div class="overlay" (click)="closeForm()" role="dialog" aria-modal="true">
+      <div class="overlay" (click)="closeForm()" role="dialog" aria-modal="true" aria-labelledby="dlg-suppression-1" appDialogFocus (dialogEscape)="closeForm()">
         <div class="card form-modal" (click)="$event.stopPropagation()">
           <div class="fm-head">
             <div>
-              <h2>Añadir a no contactar</h2>
+              <h2 id="dlg-suppression-1">Añadir a no contactar</h2>
               <p class="fm-sub">Basta con el teléfono o el email.</p>
             </div>
             <button class="btn-icon btn-ghost" (click)="closeForm()" aria-label="Cerrar">
@@ -129,22 +130,22 @@ const SOURCE_LABELS: Record<string, string> = {
 
           <div class="fm-body">
             <div class="fm-field">
-              <label class="fm-label">Nombre</label>
-              <input class="input" [(ngModel)]="form.name" placeholder="Opcional, para reconocerlo" />
+              <label for="suppression-campo-1" class="fm-label">Nombre</label>
+              <input id="suppression-campo-1" class="input" [(ngModel)]="form.name" placeholder="Opcional, para reconocerlo" />
             </div>
             <div class="fm-row">
               <div class="fm-field">
-                <label class="fm-label">Teléfono</label>
-                <input class="input" [(ngModel)]="form.phone" placeholder="51999888777" />
+                <label for="suppression-campo-2" class="fm-label">Teléfono</label>
+                <input id="suppression-campo-2" class="input" [(ngModel)]="form.phone" placeholder="51999888777" />
               </div>
               <div class="fm-field">
-                <label class="fm-label">Email</label>
-                <input class="input" [(ngModel)]="form.email" placeholder="cliente@correo.com" />
+                <label for="suppression-campo-3" class="fm-label">Email</label>
+                <input id="suppression-campo-3" class="input" [(ngModel)]="form.email" placeholder="cliente@correo.com" />
               </div>
             </div>
             <div class="fm-field">
-              <label class="fm-label">Motivo</label>
-              <input class="input" [(ngModel)]="form.reason" placeholder="Pidió no recibir promociones" />
+              <label for="suppression-campo-4" class="fm-label">Motivo</label>
+              <input id="suppression-campo-4" class="input" [(ngModel)]="form.reason" placeholder="Pidió no recibir promociones" />
             </div>
             @if (formError()) { <p class="fm-error">{{ formError() }}</p> }
           </div>
@@ -220,7 +221,7 @@ const SOURCE_LABELS: Record<string, string> = {
     .fm-field { display: flex; flex-direction: column; gap: 6px; }
     .fm-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .fm-label { font-size: 12px; font-weight: 600; }
-    .fm-error { margin: 0; font-size: 13px; color: var(--color-error); font-weight: 600; }
+    .fm-error { margin: 0; font-size: 13px; color: var(--color-error-text); font-weight: 600; }
     .fm-actions { display: flex; justify-content: flex-end; gap: 10px; }
 
     @media (max-width: 768px) {

@@ -30,7 +30,7 @@ interface MpStatus { available: boolean; connected: boolean; feePct: number }
         @if (status() && !status()!.connected) {
           <p class="warn" role="alert">
             <lucide-icon [img]="AlertTriangle" [size]="16" [strokeWidth]="2.4"></lucide-icon>
-            Conecta tu cuenta de Mercado Pago en <a routerLink="/settings" fragment="cfg-event-payments">Configuración → Cobro de entradas</a> para empezar a vender.
+            Conecta tu cuenta de Mercado Pago en <a routerLink="/settings/cobros">Configuración → Cobro de entradas</a> para empezar a vender.
           </p>
         }
         @for (t of store.ticketTypes(); track $index; let i = $index) {
@@ -72,7 +72,7 @@ interface MpStatus { available: boolean; connected: boolean; feePct: number }
     .tk-head h3 { font-family: var(--font-heading); font-size: 16px; margin: 0; flex: 1; }
     .switch { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
     .hint { font-size: 12px; color: var(--color-text-muted); margin: 0; }
-    .warn { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--color-warning); margin: 0; }
+    .warn { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--color-warning-text); margin: 0; }
     .warn a { color: var(--color-brand); }
     .tk-row { display: grid; grid-template-columns: 2fr 1fr 1fr 1.2fr auto; gap: 12px; align-items: end; }
     .field { display: flex; flex-direction: column; gap: 6px; }

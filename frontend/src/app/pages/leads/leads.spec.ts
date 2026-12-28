@@ -200,6 +200,22 @@ describe('LeadsComponent — reparto', () => {
       localStorage.removeItem('maya.leads.view');
     });
 
+    it('HU143 C2: en móvil marca una sola etapa y el selector la cambia', async () => {
+      await setup([lead('a', { _id: ME, name: 'Yo Mismo', email: 'me@x.pe' })]);
+      const c = fixture.componentInstance;
+      const shown = () => [...el().querySelectorAll('.column.shown')].map((x) => x.getAttribute('aria-label'));
+      expect(shown()).toHaveLength(1);
+      const first = c.columns()[0];
+      c.columns.set([first, { ...first, stage: 'propuesta', label: 'Propuesta', leads: [], count: 0 }] as never);
+      fixture.detectChanges();
+      expect(shown()).toEqual([first.label]);
+      const picker = el().querySelector<HTMLSelectElement>('#leads-stage')!;
+      picker.value = 'propuesta';
+      picker.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(shown()).toEqual(['Propuesta']);
+    });
+
     it('C2: "Mover" abre la hoja de etapas y mueve sin arrastrar', async () => {
       await setup([lead('a', { _id: ME, name: 'Yo Mismo', email: 'me@x.pe' })]);
       (el().querySelector('.move-btn') as HTMLButtonElement).click();

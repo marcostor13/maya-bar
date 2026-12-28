@@ -469,7 +469,7 @@ const NETWORK_LABEL: Record<string, string> = {
     .callout p { margin: 4px 0 0; line-height: 1.55; }
     .callout.ai { background: color-mix(in srgb, var(--color-ai) 8%, var(--color-white)); }
     .alert { display: flex; gap: 10px; align-items: flex-start; padding: 12px 16px; border-radius: var(--radius-md); font-size: 13px; }
-    .alert-danger { background: color-mix(in srgb, var(--color-error) 8%, var(--color-white)); color: var(--color-error); }
+    .alert-danger { background: color-mix(in srgb, var(--color-error) 8%, var(--color-white)); color: var(--color-error-text); }
 
     .empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 36px 16px; color: var(--color-text-muted); }
     .empty p { margin: 0; max-width: 380px; font-size: 14px; line-height: 1.55; }
@@ -479,16 +479,16 @@ const NETWORK_LABEL: Record<string, string> = {
 
     .steps { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; }
     .steps li { display: grid; grid-template-columns: 18px auto 1fr; gap: 8px; align-items: center; font-size: 13px; }
-    .steps li[data-status="ok"] { color: var(--color-success); }
+    .steps li[data-status="ok"] { color: var(--color-success-text); }
     .steps li[data-status="skipped"] { color: var(--color-text-muted); }
-    .steps li[data-status="failed"] { color: var(--color-error); }
-    .steps li[data-status="running"] { color: var(--color-ai); }
+    .steps li[data-status="failed"] { color: var(--color-error-text); }
+    .steps li[data-status="running"] { color: var(--color-ai-text); }
     .step-label { font-weight: 600; color: var(--color-text-main); }
     .step-detail { color: var(--color-text-muted); font-size: 12.5px; overflow-wrap: anywhere; min-width: 0; }
 
     .checks { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-    .check { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--color-error) 8%, var(--color-white)); color: var(--color-error); }
-    .check.ok { background: color-mix(in srgb, var(--color-success) 10%, var(--color-white)); color: var(--color-success); }
+    .check { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--color-error) 8%, var(--color-white)); color: var(--color-error-text); }
+    .check.ok { background: color-mix(in srgb, var(--color-success) 10%, var(--color-white)); color: var(--color-success-text); }
     .tags, .links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
     .tag, .link-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 5px 10px; border-radius: var(--radius-pill); background: var(--color-bg-app); border: 1px solid var(--color-border); max-width: 100%; overflow-wrap: anywhere; }
     .link-chip { text-decoration: none; font-weight: 600; }
@@ -503,7 +503,7 @@ const NETWORK_LABEL: Record<string, string> = {
     .metrics { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11.5px; color: var(--color-text-muted); }
     .metrics b { color: var(--color-text-main); }
     blockquote { margin: 8px 0 0; padding: 10px 14px; background: var(--color-bg-light); border-radius: var(--radius-sm); font-size: 13px; line-height: 1.5; }
-    .stars { font-weight: 700; color: var(--color-warning); }
+    .stars { font-weight: 700; color: var(--color-warning-text); }
 
     .people { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }
     .people li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
@@ -533,7 +533,7 @@ const NETWORK_LABEL: Record<string, string> = {
     .msg-text { margin: 6px 0 0; white-space: pre-wrap; font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; }
     .row-end { display: flex; justify-content: flex-end; margin-top: 8px; }
     .danger-zone { border-top: 1px solid var(--color-border); padding-top: 14px; }
-    .danger { color: var(--color-error) !important; }
+    .danger { color: var(--color-error-text) !important; }
 
     @media (max-width: 768px) {
       .facts, .grid-2, .ps-grid { grid-template-columns: 1fr; }

@@ -25,6 +25,7 @@ import { SmsService } from '../sms/sms.service';
 import { ResendService } from '../resend/resend.service';
 import { LinksService, normalizeDestination } from '../links/links.service';
 import { smsSegments } from '../shared/sms-segments';
+import { waCost } from '../dashboard/message-pricing';
 import { Campaign } from './campaign.schema';
 import { SuppressionService } from '../suppression/suppression.service';
 import { Customer } from '../customers/customer.schema';
@@ -36,6 +37,12 @@ import {
   UpdateCampaignDto,
 } from './dto/campaign.dto';
 import { AiService } from '../ai/ai.service';
+
+/** Costo de mandar una plantilla a esos teléfonos, según el país de cada uno. */
+function templatesUsd(phones: (string | undefined)[], category: string) {
+  const usd = phones.reduce((s, p) => s + waCost(p, category, 'regular'), 0);
+  return Math.round(usd * 10000) / 10000;
+}
 
 @Injectable()
 export class CampaignsService implements OnModuleInit {
@@ -291,6 +298,7 @@ export class CampaignsService implements OnModuleInit {
     reachable: number;
     blocked: number;
     missing: number;
+    waUsd?: Record<'MARKETING' | 'UTILITY' | 'AUTHENTICATION', number>;
   }> {
     const audience = await this.resolveAudience(
       {
@@ -308,14 +316,22 @@ export class CampaignsService implements OnModuleInit {
       tenantId,
       unique,
     );
-    const reachable = allowed.filter((c) =>
+    const reached = allowed.filter((c) =>
       dto.type === 'email' ? !!c.email : !!c.phone,
-    ).length;
+    );
+    const phones = reached.map((c) => c.phone);
     return {
       total: unique.length,
-      reachable,
+      reachable: reached.length,
       blocked,
-      missing: allowed.length - reachable,
+      missing: allowed.length - reached.length,
+      ...(dto.type === 'whatsapp' && {
+        waUsd: {
+          MARKETING: templatesUsd(phones, 'marketing'),
+          UTILITY: templatesUsd(phones, 'utility'),
+          AUTHENTICATION: templatesUsd(phones, 'authentication'),
+        },
+      }),
     };
   }
 
@@ -535,6 +551,8 @@ export class CampaignsService implements OnModuleInit {
     sentToday: number;
     remaining: number;
     cloudApiPricePerMsg?: number;
+    /** Total de Meta según el país de cada destinatario; 0 sin plantilla. */
+    cloudApiUsd?: number;
     /** Solo SMS: partes en que se divide el mensaje (sin variables resueltas). */
     smsSegments?: number;
   }> {
@@ -583,6 +601,17 @@ export class CampaignsService implements OnModuleInit {
       sentToday: 0,
       remaining: recipientCount,
       cloudApiPricePerMsg: 0.0625,
+      cloudApiUsd: campaign.templateName
+        ? templatesUsd(
+            withPhone.map((c) => c.phone),
+            (
+              (await this.templates.categoryOf(
+                tenantId,
+                campaign.templateName,
+              )) ?? 'MARKETING'
+            ).toLowerCase(),
+          )
+        : 0,
     };
   }
 
@@ -595,6 +624,20 @@ export class CampaignsService implements OnModuleInit {
       throw new BadRequestException('La campaña ya fue enviada');
     if (campaign.status === 'sending' || campaign.status === 'scheduled')
       throw new BadRequestException('La campaña ya está en proceso de envío');
+
+    // Un borrador puede estar a medias; lo que se envía, no.
+    if (
+      campaign.type === 'whatsapp' &&
+      !campaign.templateName &&
+      !campaign.mediaUrl &&
+      !campaign.body?.trim()
+    )
+      throw new BadRequestException('Escribe el mensaje o elige una plantilla');
+    // «Por listas» o «por etiquetas» sin elegir ninguna no significa «a todos».
+    if (campaign.targeting === 'lists' && !campaign.listIds?.length)
+      throw new BadRequestException('Elige al menos una lista');
+    if (campaign.targeting === 'tags' && !campaign.recipientTags?.length)
+      throw new BadRequestException('Elige al menos una etiqueta');
 
     // Campañas masivas de WhatsApp desde el plan Crece (HU42), también al reenviar.
     if (campaign.type === 'whatsapp')
@@ -720,7 +763,8 @@ export class CampaignsService implements OnModuleInit {
         .lean<Customer[]>()
         .exec();
     }
-    if (campaign.targeting === 'lists' && campaign.listIds?.length > 0) {
+    if (campaign.targeting === 'lists') {
+      if (!campaign.listIds?.length) return [];
       return this.lists.resolveCustomers(
         campaign.listIds.map((id) => id.toString()),
         tenantId,
@@ -732,10 +776,11 @@ export class CampaignsService implements OnModuleInit {
         .lean<Customer[]>()
         .exec();
     }
-    const filter: Record<string, unknown> = { tenantId: tid };
-    if (campaign.recipientTags.length > 0)
-      filter['tags'] = { $in: campaign.recipientTags };
-    return this.customerModel.find(filter).lean<Customer[]>().exec();
+    if (!campaign.recipientTags?.length) return [];
+    return this.customerModel
+      .find({ tenantId: tid, tags: { $in: campaign.recipientTags } })
+      .lean<Customer[]>()
+      .exec();
   }
 
   async generateEmail(

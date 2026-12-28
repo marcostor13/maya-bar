@@ -83,14 +83,14 @@ Origen: `docs/plan-ux-plataforma.md` (2026-12-28). En orden recomendado.
 | HU | Título | Depende de |
 |---|---|---|
 | ~~HU138~~ | Conversaciones: tres paneles, móvil limpio y accesible — **terminada 2026-12-28** | — |
-| HU139 | Menú simple y buscador global | — |
-| HU140 | Piezas compartidas accesibles | — |
-| HU141 | Clientes: lista y ficha | HU140 |
-| HU142 | Configuración por secciones | HU140 |
-| HU143 | Seguimiento usable en móvil y con teclado | HU140 |
-| HU144 | Dashboard: primero lo que hay que atender | HU140 |
-| HU145 | Campañas, plantillas y agentes más claros | HU139, HU140 |
-| HU146 | Control automático de accesibilidad y diseño | HU140 |
+| ~~HU139~~ | Menú simple y buscador global — **terminada 2026-12-28** | — |
+| ~~HU140~~ | Piezas compartidas accesibles — **terminada 2026-12-28** | — |
+| ~~HU141~~ | Clientes: lista y ficha — **terminada 2026-12-28** | HU140 |
+| ~~HU142~~ | Configuración por secciones — **terminada 2026-12-28** | HU140 |
+| ~~HU143~~ | Seguimiento usable en móvil y con teclado — **terminada 2026-12-28** | HU140 |
+| ~~HU144~~ | Dashboard: primero lo que hay que atender — **terminada 2026-12-28** | HU140 |
+| ~~HU145~~ | Campañas, plantillas y agentes más claros — **terminada 2026-12-28** | HU139, HU140 |
+| ~~HU146~~ | Control automático de accesibilidad y diseño — **terminada 2026-12-28** | HU140 |
 
 Fuera del backlog por ahora (no es para esta etapa): marketplace de apps,
 objetos a medida, certificación SOC 2.

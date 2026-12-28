@@ -7,6 +7,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { Types } from 'mongoose';
+import { waCost } from '../dashboard/message-pricing';
 import { CampaignsService } from './campaigns.service';
 import { WhatsAppTemplatesService } from '../whatsapp-templates/whatsapp-templates.service';
 import { Campaign } from './campaign.schema';
@@ -48,7 +49,8 @@ function makeCampaignDoc(overrides: Partial<Record<string, unknown>> = {}) {
     type: 'email',
     subject: 'Oferta especial',
     body: 'Hola {nombre}, tenemos una oferta',
-    targeting: 'tags',
+    // Sin segmentar: quien prueba etiquetas o listas las indica.
+    targeting: 'all',
     recipientTags: [] as string[],
     listIds: [] as Types.ObjectId[],
     recipientCount: 0,
@@ -159,6 +161,7 @@ describe('CampaignsService', () => {
     // Sin cabecera variable: es el caso por defecto de una plantilla de texto.
     const mockTemplates = {
       resolveSendHeader: jest.fn().mockResolvedValue(undefined),
+      categoryOf: jest.fn().mockResolvedValue('UTILITY'),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -525,17 +528,30 @@ describe('CampaignsService', () => {
       expect(customerModel.find).not.toHaveBeenCalled();
     });
 
-    it('targeting=lists with empty listIds falls back to tags filter', async () => {
-      const doc = makeCampaignDoc({ targeting: 'lists', listIds: [] });
-      stubFindById(doc);
-      stubCustomers([]);
+    it.each([
+      ['lists', 'Elige al menos una lista'],
+      ['tags', 'Elige al menos una etiqueta'],
+    ])(
+      'targeting=%s sin elegir nada no se envía a toda la base',
+      async (targeting, message) => {
+        const doc = makeCampaignDoc({
+          targeting,
+          listIds: [],
+          recipientTags: [],
+        });
+        stubFindById(doc);
 
-      // Sin contactos el envío se rechaza; aquí solo importa la consulta.
-      await service.send(doc._id.toString(), tenantId).catch(() => undefined);
-
-      expect(mockLists.resolveCustomers).not.toHaveBeenCalled();
-      expect(customerModel.find).toHaveBeenCalled();
-    });
+        await expect(
+          service.send(doc._id.toString(), tenantId),
+        ).rejects.toThrow(message);
+        const preview = await service.audiencePreview(tenantId, {
+          type: 'email',
+          targeting: targeting as 'lists' | 'tags',
+        });
+        expect(preview.total).toBe(0);
+        expect(customerModel.find).not.toHaveBeenCalled();
+      },
+    );
 
     it('targeting=all queries every customer of the tenant', async () => {
       const doc = makeCampaignDoc({ targeting: 'all' });
@@ -564,23 +580,19 @@ describe('CampaignsService', () => {
       const filter = customerModel.find.mock.calls[0][0];
       expect(filter.tags).toEqual({ $in: ['vip'] });
     });
-
-    it('targeting=tags without tags targets all tenant customers', async () => {
-      const doc = makeCampaignDoc({ targeting: 'tags', recipientTags: [] });
-      stubFindById(doc);
-      stubCustomers([]);
-
-      // Sin contactos el envío se rechaza; aquí solo importa la consulta.
-      await service.send(doc._id.toString(), tenantId).catch(() => undefined);
-
-      const filter = customerModel.find.mock.calls[0][0];
-      expect(filter.tags).toBeUndefined();
-    });
   });
 
   // ─── send: state validations ───────────────────────────────────────────────
 
   describe('send state validations', () => {
+    it('un borrador de WhatsApp sin mensaje ni plantilla no se envía (HU145)', async () => {
+      const doc = makeCampaignDoc({ type: 'whatsapp', body: ' ' });
+      stubFindById(doc);
+      await expect(service.send('x', tenantId)).rejects.toThrow(
+        'Escribe el mensaje o elige una plantilla',
+      );
+    });
+
     it('throws NotFoundException when campaign not found', async () => {
       stubFindById(null);
       await expect(service.send('x', tenantId)).rejects.toThrow(
@@ -921,7 +933,24 @@ describe('CampaignsService', () => {
         sentToday: 0,
         remaining: 1,
         cloudApiPricePerMsg: 0.0625,
+        cloudApiUsd: 0,
       });
+    });
+
+    it('con plantilla cobra según la categoría y el país de cada teléfono', async () => {
+      const doc = makeCampaignDoc({ type: 'whatsapp', templateName: 'aviso' });
+      stubFindById(doc);
+      stubCustomers([
+        makeCustomer({ phone: '+51999888777' }),
+        makeCustomer({ phone: '+5215512345678' }),
+      ]);
+      const result = await service.estimate(doc._id.toString(), tenantId);
+      expect(result.cloudApiUsd).toBeCloseTo(
+        waCost('+51999888777', 'utility', 'regular') +
+          waCost('+5215512345678', 'utility', 'regular'),
+        3,
+      );
+      expect(result.cloudApiUsd).toBeGreaterThan(0);
     });
 
     it('does not filter by phone nor count quota for email campaigns', async () => {

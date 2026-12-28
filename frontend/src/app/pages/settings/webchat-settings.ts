@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, MessagesSquare, Copy, Loader2 } from 'lucide-angular';
 import { ToastService } from '../../shared/toast';
+import { snapshotOf } from '../../shared/form-page';
 import { environment } from '../../../environments/environment';
 
 export interface WebWidgetConfig {
@@ -124,6 +125,10 @@ export class WebchatSettingsComponent implements OnInit {
   form = { active: false, title: '', greeting: '', color: '#4F46E5', askContact: false, whatsappNumber: '', agentId: null as string | null };
   domains = '';
 
+  private snapshot = '';
+  private current() { return snapshotOf([this.form, this.domains]); }
+  hasUnsavedChanges() { return !!this.snapshot && this.current() !== this.snapshot; }
+
   ngOnInit() {
     this.http.get<WebWidgetConfig>(`${API}/webchat/widget`).subscribe({
       next: (w) => this.apply(w),
@@ -139,6 +144,7 @@ export class WebchatSettingsComponent implements OnInit {
       askContact: w.askContact, whatsappNumber: w.whatsappNumber, agentId: w.agentId,
     };
     this.domains = w.allowedDomains.join('\n');
+    this.snapshot = this.current();
   }
 
   save() {

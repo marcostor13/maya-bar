@@ -110,7 +110,7 @@ declare const FB: any;
                       <lucide-icon [img]="Pencil" [size]="14"></lucide-icon>
                     </button>
                     <button class="btn btn-sm btn-ghost btn-icon" (click)="deleteAccount(acc)" title="Eliminar">
-                      <lucide-icon [img]="Trash2" [size]="14" style="color: var(--color-error);"></lucide-icon>
+                      <lucide-icon [img]="Trash2" [size]="14" style="color: var(--color-error-text);"></lucide-icon>
                     </button>
                   </div>
                 </div>
@@ -285,37 +285,37 @@ declare const FB: any;
         <!-- Account form -->
         <div class="fields-grid">
           <div class="field">
-            <label class="label">Nombre de la cuenta *</label>
-            <input class="input" [(ngModel)]="accForm()!.label" placeholder="Ej: Línea Reservas" />
+            <label for="whatsapp-settings-campo-1" class="label">Nombre de la cuenta *</label>
+            <input id="whatsapp-settings-campo-1" class="input" [(ngModel)]="accForm()!.label" placeholder="Ej: Línea Reservas" />
           </div>
           <div class="field">
-            <label class="label">Número (informativo)</label>
-            <input class="input" [(ngModel)]="accForm()!.phoneNumber" placeholder="+51 999 999 999" />
+            <label for="whatsapp-settings-campo-2" class="label">Número (informativo)</label>
+            <input id="whatsapp-settings-campo-2" class="input" [(ngModel)]="accForm()!.phoneNumber" placeholder="+51 999 999 999" />
           </div>
           <div class="field">
-            <label class="label">Phone Number ID *</label>
-            <input class="input" [(ngModel)]="accForm()!.waPhoneNumberId" placeholder="1234567890" />
+            <label for="whatsapp-settings-campo-3" class="label">Phone Number ID *</label>
+            <input id="whatsapp-settings-campo-3" class="input" [(ngModel)]="accForm()!.waPhoneNumberId" placeholder="1234567890" />
           </div>
           <div class="field">
-            <label class="label">Access Token *</label>
+            <label for="whatsapp-settings-campo-4" class="label">Access Token *</label>
             <div class="input-wrap">
-              <input class="input" [type]="showToken() ? 'text' : 'password'" [(ngModel)]="accForm()!.waAccessToken" [placeholder]="accForm()!.hasToken ? 'Guardado · déjalo vacío para no cambiarlo' : 'EAAG…'" autocomplete="off" aria-label="Access token de WhatsApp" />
-              <button class="eye-btn" (click)="showToken.set(!showToken())" type="button">
+              <input id="whatsapp-settings-campo-4" class="input" [type]="showToken() ? 'text' : 'password'" [(ngModel)]="accForm()!.waAccessToken" [placeholder]="accForm()!.hasToken ? 'Guardado · déjalo vacío para no cambiarlo' : 'EAAG…'" autocomplete="off" aria-label="Access token de WhatsApp" />
+              <button class="eye-btn" (click)="showToken.set(!showToken())" type="button" [attr.aria-label]="showToken() ? 'Ocultar token' : 'Mostrar token'">
                 <lucide-icon [img]="showToken() ? EyeOff : Eye" [size]="16"></lucide-icon>
               </button>
             </div>
           </div>
           <div class="field">
-            <label class="label">WhatsApp Business Account ID</label>
-            <input class="input" [(ngModel)]="accForm()!.waBusinessAccountId" placeholder="(opcional, para plantillas)" />
+            <label for="whatsapp-settings-campo-5" class="label">WhatsApp Business Account ID</label>
+            <input id="whatsapp-settings-campo-5" class="input" [(ngModel)]="accForm()!.waBusinessAccountId" placeholder="(opcional, para plantillas)" />
           </div>
           <div class="field">
-            <label class="label">Verify Token (webhook)</label>
-            <input class="input" [(ngModel)]="accForm()!.waVerifyToken" placeholder="token-secreto-para-meta" />
+            <label for="whatsapp-settings-campo-6" class="label">Verify Token (webhook)</label>
+            <input id="whatsapp-settings-campo-6" class="input" [(ngModel)]="accForm()!.waVerifyToken" placeholder="token-secreto-para-meta" />
           </div>
           <div class="field">
-            <label class="label">App Secret (webhook firmado, necesario para llamadas)</label>
-            <input class="input" type="password" autocomplete="off" [(ngModel)]="accForm()!.waAppSecret"
+            <label for="whatsapp-settings-campo-7" class="label">App Secret (webhook firmado, necesario para llamadas)</label>
+            <input id="whatsapp-settings-campo-7" class="input" type="password" autocomplete="off" [(ngModel)]="accForm()!.waAppSecret"
               placeholder="Déjalo vacío para no cambiarlo" />
           </div>
         </div>
@@ -363,9 +363,9 @@ declare const FB: any;
     /* Account cards */
     .acc-list { display: flex; flex-direction: column; gap: 14px; }
     .es-hint { display: flex; gap: 8px; align-items: flex-start; margin: -8px 0 20px; font-size: 12px; line-height: 1.5; color: var(--color-text-muted); max-width: 760px; }
-    .es-hint lucide-icon { flex-shrink: 0; margin-top: 2px; color: var(--color-info); }
+    .es-hint lucide-icon { flex-shrink: 0; margin-top: 2px; color: var(--color-info-text); }
     .es-pending { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 20px; padding: 14px 16px; border: 1px solid var(--color-warning); border-radius: var(--radius-lg); background: var(--color-bg-light); }
-    .es-pending > lucide-icon { color: var(--color-warning); flex-shrink: 0; }
+    .es-pending > lucide-icon { color: var(--color-warning-text); flex-shrink: 0; }
     .es-pending-txt { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--color-text-main); }
     .es-pending-txt span { color: var(--color-text-muted); font-size: 12px; }
     .es-pending-actions { display: flex; gap: 8px; }
@@ -376,7 +376,7 @@ declare const FB: any;
     .account-sub { font-size: 12px; color: var(--color-text-muted); }
     .badge-default { display: inline-flex; align-items: center; gap: 4px; width: fit-content; background: #FEF9C3; color: #854D0E; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: var(--radius-pill); }
     .acc-card-actions { display: flex; gap: 2px; flex-shrink: 0; }
-    .acc-status { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 12px; font-weight: 600; color: var(--color-error); }
+    .acc-status { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 12px; font-weight: 600; color: var(--color-error-text); }
     .acc-status.ok { color: #16A34A; }
 
     .meta-conv { margin-top: 14px; padding: 14px 16px; background: var(--color-bg-app); border-radius: var(--radius-lg); }
@@ -394,7 +394,7 @@ declare const FB: any;
     .meta-aud-setup { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .meta-aud-setup .select { flex: 1; min-width: 220px; }
     .meta-conv-stats .btn { margin-left: auto; gap: 4px; }
-    .meta-conv-error { margin-top: 8px; display: flex; align-items: flex-start; gap: 6px; font-size: 12px; color: var(--color-error); }
+    .meta-conv-error { margin-top: 8px; display: flex; align-items: flex-start; gap: 6px; font-size: 12px; color: var(--color-error-text); }
     .acc-panel { margin-top: 14px; padding: 16px; background: var(--color-bg-app); border-radius: var(--radius-lg); }
     .panel-hint { font-size: 12px; color: var(--color-text-muted); margin: 0 0 12px; }
     .test-row { display: flex; align-items: center; gap: 8px; }
@@ -404,7 +404,7 @@ declare const FB: any;
     .legal-warn a { color: var(--color-brand); font-weight: 600; }
     .webhook-hint code { background: var(--color-bg-app); padding: 3px 8px; border-radius: 6px; font-size: 11px; word-break: break-all; }
 
-    .error-box { padding: 12px 16px; background: #FEF2F2; border: 1px solid #FECACA; border-radius: var(--radius-lg); font-size: 13px; color: var(--color-error); }
+    .error-box { padding: 12px 16px; background: #FEF2F2; border: 1px solid #FECACA; border-radius: var(--radius-lg); font-size: 13px; color: var(--color-error-text); }
     .success-box { display: flex; align-items: center; gap: 10px; padding: 14px 18px; background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: var(--radius-lg); font-size: 14px; color: #15803D; }
 
     .section-footer { display: flex; align-items: center; justify-content: flex-end; margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--color-border); }

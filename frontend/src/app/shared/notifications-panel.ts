@@ -135,11 +135,11 @@ const CATEGORIES: { key: keyof Omit<PushPrefs, 'muted'>; label: string; hint: st
     .steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; }
     .steps lucide-icon { vertical-align: -3px; margin-right: 4px; color: var(--color-brand); }
     .status { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-radius: var(--radius-md); font-size: 13.5px; font-weight: 600; }
-    .status.ok { background: var(--color-bg-light); color: var(--color-success); }
+    .status.ok { background: var(--color-bg-light); color: var(--color-success-text); }
     .actions { display: flex; gap: 10px; flex-wrap: wrap; }
     .actions .btn { flex: 1; gap: 8px; min-height: 44px; }
     .btn-ghost { background: transparent; border: 1px solid var(--color-border); color: var(--color-text-muted); }
-    .btn-ghost.danger { color: var(--color-error); }
+    .btn-ghost.danger { color: var(--color-error-text); }
     .full { width: 100%; gap: 8px; min-height: 46px; }
 
     .np-block { display: flex; flex-direction: column; gap: 10px; }

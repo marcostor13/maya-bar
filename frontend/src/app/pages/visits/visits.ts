@@ -129,8 +129,8 @@ interface Stats {
 
           <div class="visit-form">
             <div class="form-group">
-              <label class="form-label">Referencia *</label>
-              <input
+              <label for="visits-campo-1" class="form-label">Referencia *</label>
+              <input id="visits-campo-1"
                 class="input"
                 type="text"
                 placeholder="Ej: Bar La Esquina — presentación de carta"
@@ -203,7 +203,7 @@ interface Stats {
     .location-box.located { border-color: var(--color-success, #16A34A); background: #F0FDF4; }
     .geo-status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--color-text-muted); }
     .geo-ok { color: #16A34A; font-weight: 600; }
-    .geo-err { color: var(--color-error); }
+    .geo-err { color: var(--color-error-text); }
 
     @media (max-width: 768px) {
       .page { padding: 20px 16px; }

@@ -123,4 +123,18 @@ describe('Bandeja: búsqueda dentro de los mensajes (HU74, e2e)', () => {
     const rows = await search(owner, `q=${encodeURIComponent('.*(')}`);
     expect(rows).toEqual([]);
   });
+
+  it('customerId devuelve solo los chats de ese cliente (HU141)', async () => {
+    const customerId = new Types.ObjectId();
+    const mine = await makeConv(owner, { contact: '51900000006', customerId });
+    const foreign = await makeConv(other, {
+      contact: '51900000007',
+      customerId,
+    });
+    const rows = await search(owner, 'customerId=' + String(customerId));
+    expect(rows.map((r) => r._id)).toEqual([String(mine._id)]);
+    expect(rows.map((r) => r._id)).not.toContain(String(foreign._id));
+    // Un id inválido no abre toda la bandeja.
+    expect(await search(owner, 'customerId=x')).toEqual([]);
+  });
 });

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, CircleCheck, CirclePause, Clock, X } from 'lucide-angular';
 import { ToastService } from '../../shared/toast';
 import { environment } from '../../../environments/environment';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 export interface Availability {
   days?: number[];
@@ -18,7 +19,7 @@ export interface Availability {
 @Component({
   selector: 'app-routing-availability',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule],
+  imports: [DialogFocusDirective, FormsModule, LucideAngularModule],
   template: `
     <div class="avail">
       <button type="button" class="btn btn-sm" [class.btn-secondary]="available()" [class.btn-ghost]="!available()"
@@ -34,7 +35,7 @@ export interface Availability {
 
     @if (editing()) {
       <div class="overlay" (click)="editing.set(false)" (keydown.escape)="editing.set(false)">
-        <div class="modal card" role="dialog" aria-modal="true" aria-labelledby="sched-title" (click)="$event.stopPropagation()">
+        <div class="modal card" role="dialog" aria-modal="true" aria-labelledby="sched-title" (click)="$event.stopPropagation()" appDialogFocus (dialogEscape)="editing.set(false)">
           <div class="modal-head">
             <h2 id="sched-title">Mi horario de reparto</h2>
             <button type="button" class="btn btn-ghost btn-icon" (click)="editing.set(false)" aria-label="Cerrar"><lucide-icon [img]="X" [size]="18" /></button>

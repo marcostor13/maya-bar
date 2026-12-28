@@ -110,6 +110,7 @@ function setup(buckets: () => string[]) {
   const lead = model({
     count: (f) => {
       if (f.nextActionAt) return 2;
+      if (f.expectedCloseDate) return 4;
       if (f.status === 'lost') return isPrev(f) ? 1 : 1;
       return isPrev(f) ? 5 : 0;
     },
@@ -308,7 +309,12 @@ describe('DashboardAnalyticsService', () => {
     });
     expect(d.marketing.suppression.added).toBe(2);
     expect(d.prospecting.found).toBe(20);
-    expect(d.alerts).toEqual({ overdueTasks: 2, unread: 3, escalated: 1 });
+    expect(d.alerts).toEqual({
+      overdueTasks: 2,
+      unread: 3,
+      escalated: 1,
+      closingSoon: 4,
+    });
   });
 
   it('todas las consultas van acotadas al tenant', async () => {

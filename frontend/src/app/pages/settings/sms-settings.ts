@@ -5,6 +5,7 @@ import {
   ChevronDown, ChevronUp,
 } from 'lucide-angular';
 import { ToastService } from '../../shared/toast';
+import { snapshotOf } from '../../shared/form-page';
 import {
   SmsApiService, SmsBodyType, SmsConfigInput, SmsHeader,
 } from '../../core/api/sms-api.service';
@@ -322,7 +323,7 @@ const TOKENS = [
     .secret-row { display:flex; align-items:center; gap:8px; }
     .secret-row .input { flex:1; min-width:0; }
     .secret-row .name { flex:0 0 34%; }
-    .ok { color:var(--color-success); flex-shrink:0; }
+    .ok { color:var(--color-success-text); flex-shrink:0; }
     .add, .toggle { align-self:flex-start; }
     .request { display:flex; flex-direction:column; gap:14px; padding:16px; border:1px solid var(--color-border);
       border-radius:var(--radius-md); background:var(--color-bg-light); }
@@ -332,7 +333,7 @@ const TOKENS = [
     .tokens summary { cursor:pointer; }
     .tokens ul { margin:8px 0 0; padding-left:18px; display:flex; flex-direction:column; gap:4px; }
     .tokens code { background:var(--color-white); padding:1px 6px; border-radius:var(--radius-sm); color:var(--color-text-main); }
-    .warn { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--color-warning); }
+    .warn { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--color-warning-text); }
     .check { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--color-text-main); }
     .test { display:flex; gap:10px; flex-wrap:wrap; }
     .test .input { flex:1; min-width:220px; }
@@ -393,6 +394,10 @@ export class SmsSettingsComponent implements OnInit {
     ratePerMinute: 60,
   };
 
+  private snapshot = '';
+  private current() { return snapshotOf({ form: this.form, secrets: this.secrets() }); }
+  hasUnsavedChanges() { return !this.loading() && !!this.snapshot && this.current() !== this.snapshot; }
+
   ngOnInit() {
     this.api.getConfig().subscribe({
       next: cfg => {
@@ -400,6 +405,7 @@ export class SmsSettingsComponent implements OnInit {
         this.form = { ...rest, headers: rest.headers.map(h => ({ ...h })) };
         this.secrets.set(secrets.map(s => ({ name: s.name, value: '', hasValue: s.hasValue })));
         this.missing.set(missingSecrets);
+        this.snapshot = this.current();
         this.loading.set(false);
       },
       error: (err: ErrorLike) => {
@@ -445,6 +451,7 @@ export class SmsSettingsComponent implements OnInit {
         this.saving.set(false);
         this.secrets.set(cfg.secrets.map(s => ({ name: s.name, value: '', hasValue: s.hasValue })));
         this.missing.set(cfg.missingSecrets);
+        this.snapshot = this.current();
         this.toast.success('Configuración de SMS guardada');
         then?.();
       },

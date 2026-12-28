@@ -259,7 +259,7 @@ const DEFAULT_CUSTOM_MESSAGE =
   styles: [RECOVERY_SHARED_STYLES, `
     .ai-tag {
       display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600;
-      color: var(--color-ai); background: #F5F3FF; padding: 5px 12px; border-radius: var(--radius-pill);
+      color: var(--color-ai-text); background: #F5F3FF; padding: 5px 12px; border-radius: var(--radius-pill);
     }
     .headline { font-family: var(--font-heading); font-size: 24px; font-weight: 700; line-height: 1.25; margin: 14px 0 8px; }
 
@@ -277,7 +277,7 @@ const DEFAULT_CUSTOM_MESSAGE =
     .summary-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 24px; margin-top: 24px; }
     .insights { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
     .insight { display: flex; gap: 10px; font-size: 14px; line-height: 1.5; color: var(--color-text-main); }
-    .insight lucide-icon { color: var(--color-warning); flex-shrink: 0; margin-top: 2px; }
+    .insight lucide-icon { color: var(--color-warning-text); flex-shrink: 0; margin-top: 2px; }
     .hours { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
     .bars { display: flex; align-items: flex-end; gap: 3px; height: 110px; }
     .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; min-width: 0; }
@@ -306,7 +306,7 @@ const DEFAULT_CUSTOM_MESSAGE =
     .strategy lucide-icon { flex-shrink: 0; margin-top: 2px; }
     .editor-head { display: flex; justify-content: space-between; align-items: center; }
     .counter { font-size: 12px; color: var(--color-text-muted); }
-    .counter.over { color: var(--color-error); font-weight: 600; }
+    .counter.over { color: var(--color-error-text); font-weight: 600; }
     .msg {
       min-height: 180px; line-height: 1.5; background: var(--color-white);
       border: 1.5px dashed var(--color-border); cursor: text;
@@ -315,7 +315,7 @@ const DEFAULT_CUSTOM_MESSAGE =
     .msg:focus { border-style: solid; }
     .edit-label { display: inline-flex; align-items: center; gap: 6px; }
     .edit-label lucide-icon { color: var(--color-brand); }
-    .field-error { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-error); }
+    .field-error { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-error-text); }
     .editor-tools { display: flex; gap: 8px; }
     .rewrite { display: flex; gap: 8px; }
     .rewrite .input { flex: 1; min-width: 0; padding: 9px 16px; font-size: 13px; }
@@ -347,7 +347,7 @@ const DEFAULT_CUSTOM_MESSAGE =
     .mini { padding: 2px 8px; font-size: 11px; }
     .move { width: 210px; max-width: 45%; min-width: 0; padding: 8px 36px 8px 14px; font-size: 12px; flex-shrink: 0; }
     .action-delete { color: var(--color-text-muted) !important; margin-bottom: 8px; }
-    .action-delete:hover { color: var(--color-error) !important; }
+    .action-delete:hover { color: var(--color-error-text) !important; }
 
     .save-state { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--color-text-muted); }
 

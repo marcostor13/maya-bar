@@ -231,7 +231,7 @@ export const fromHHMM = (v: string) => v.replace(':', '');
     .vday { width: 36px; height: 36px; border-radius: var(--radius-pill); border: 1px solid var(--color-border);
       background: var(--color-white); color: var(--color-text-main); font-weight: 600; cursor: pointer; }
     .vday.on { background: var(--color-brand); border-color: var(--color-brand); color: var(--color-white); }
-    .cs-error { margin: 0; color: var(--color-error); font-size: 13px; }
+    .cs-error { margin: 0; color: var(--color-error-text); font-size: 13px; }
     @media (max-width: 768px) { .cs-body { grid-template-columns: 1fr; } section { padding: 20px 16px; } }
     @media (max-width: 520px) { .day { grid-template-columns: 1fr 1fr; } .day-name { grid-column: 1 / -1; } }
   `],

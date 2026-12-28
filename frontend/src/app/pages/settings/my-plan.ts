@@ -123,7 +123,7 @@ export function usagePercent(used: number, limit: number | null): number {
                   <span class="bar-count">{{ r.used | number }}{{ r.limit !== null ? ' / ' + (r.limit | number) : '' }}</span>
                 </div>
                 @if (r.limit !== null) {
-                  <div class="bar" role="progressbar" [attr.aria-valuenow]="pct(r)" aria-valuemin="0" aria-valuemax="100">
+                  <div class="bar" role="progressbar" [attr.aria-label]="'Uso de ' + label(r.key)" [attr.aria-valuenow]="pct(r)" aria-valuemin="0" aria-valuemax="100">
                     <div class="bar-fill" [class.bar-full]="pct(r) >= 90" [style.width.%]="pct(r)"></div>
                   </div>
                 }
@@ -138,7 +138,7 @@ export function usagePercent(used: number, limit: number | null): number {
                 </span>
               </div>
               @if (!u.credits.unlimited && u.credits.included) {
-                <div class="bar" role="progressbar" [attr.aria-valuenow]="creditPct()" aria-valuemin="0" aria-valuemax="100">
+                <div class="bar" role="progressbar" aria-label="Uso de créditos de IA" [attr.aria-valuenow]="creditPct()" aria-valuemin="0" aria-valuemax="100">
                   <div class="bar-fill" [class.bar-full]="creditPct() >= 90" [style.width.%]="creditPct()"></div>
                 </div>
                 <p class="muted small">
@@ -272,7 +272,7 @@ export function usagePercent(used: number, limit: number | null): number {
     .unlimited-note { margin-bottom: 12px; }
     .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
     .bar-label { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; margin-bottom: 6px; flex-wrap: wrap; }
-    .bar-label lucide-icon { vertical-align: -2px; color: var(--color-ai); }
+    .bar-label lucide-icon { vertical-align: -2px; color: var(--color-ai-text); }
     .bar-count { font-weight: 600; font-variant-numeric: tabular-nums; }
     .bar { height: 8px; border-radius: var(--radius-pill); background: var(--color-bg-light); overflow: hidden; }
     .bar-fill { height: 100%; background: var(--color-brand); border-radius: inherit; transition: width .3s ease; }
@@ -287,7 +287,7 @@ export function usagePercent(used: number, limit: number | null): number {
     .form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
     .form .actions, .form .form-error { grid-column: 1 / -1; }
     .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; min-width: 0; }
-    .form-error { color: var(--color-error); margin: 0; font-size: 13px; }
+    .form-error { color: var(--color-error-text); margin: 0; font-size: 13px; }
     @media (max-width: 768px) {
       .page { padding: 20px 16px; }
       .page-title { font-size: 22px; }

@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { environment } from '../../../environments/environment';
+import { EmptyStateComponent } from '../../shared/ui';
 import { ReportViewComponent, type ReportChart, type ReportResult } from './report-view';
 
 interface Pinned { report: { _id: string; name: string; chart: ReportChart }; result: ReportResult | null }
@@ -10,7 +11,7 @@ interface Pinned { report: { _id: string; name: string; chart: ReportChart }; re
 @Component({
   selector: 'app-pinned-reports-card',
   standalone: true,
-  imports: [RouterLink, ReportViewComponent],
+  imports: [RouterLink, ReportViewComponent, EmptyStateComponent],
   template: `
     @if (items().length) {
       <h2 class="section">Mis reportes <a routerLink="/reportes">Ver todos</a></h2>
@@ -23,6 +24,10 @@ interface Pinned { report: { _id: string; name: string; chart: ReportChart }; re
           </div>
         }
       </div>
+    } @else if (loaded()) {
+      <app-empty-state title="Sin reportes fijados" text="Fija en Reportes los que quieras tener aquí a mano.">
+        <a class="btn btn-secondary" routerLink="/reportes">Ir a Reportes</a>
+      </app-empty-state>
     }
   `,
   styles: [`
@@ -38,11 +43,12 @@ interface Pinned { report: { _id: string; name: string; chart: ReportChart }; re
 export class PinnedReportsCardComponent implements OnInit {
   private http = inject(HttpClient);
   items = signal<Pinned[]>([]);
+  loaded = signal(false);
 
   ngOnInit() {
     this.http.get<Pinned[]>(`${environment.apiUrl}/reports/pinned`).subscribe({
-      next: (r) => this.items.set(Array.isArray(r) ? r : []),
-      error: () => this.items.set([]),
+      next: (r) => { this.items.set(Array.isArray(r) ? r : []); this.loaded.set(true); },
+      error: () => { this.items.set([]); this.loaded.set(true); },
     });
   }
 }

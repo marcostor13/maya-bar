@@ -103,7 +103,7 @@ export interface EmailLog {
     .muted { color: var(--color-text-muted); }
     .small { font-size: 12px; }
     .empty { padding: 40px; text-align: center; color: var(--color-text-muted); }
-    .err { color: var(--color-error); font-size: 13px; max-width: 320px; }
+    .err { color: var(--color-error-text); font-size: 13px; max-width: 320px; }
     .actions { white-space: nowrap; text-align: right; }
     .ref-input { width: 170px; display: inline-block; margin-right: 8px; padding-top: 6px; padding-bottom: 6px; font-size: 13px; }
     @media (max-width: 720px) { .actions { white-space: normal; } .ref-input { width: 100%; margin: 0 0 8px; } }

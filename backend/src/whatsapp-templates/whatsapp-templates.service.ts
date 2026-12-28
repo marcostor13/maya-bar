@@ -555,6 +555,21 @@ export class WhatsAppTemplatesService {
    * responde 400 (#132012). Devuelve `undefined` cuando la cabecera no lleva
    * contenido variable, porque en ese caso Meta NO admite el componente.
    */
+  /** Categoría de Meta (marca la tarifa); `undefined` si la plantilla no está. */
+  async categoryOf(
+    tenantId: string,
+    templateName: string,
+  ): Promise<string | undefined> {
+    const template = await this.model
+      .findOne(
+        { tenantId: new Types.ObjectId(tenantId), name: templateName },
+        { category: 1 },
+      )
+      .lean()
+      .exec();
+    return template?.category;
+  }
+
   async resolveSendHeader(
     tenantId: string,
     templateName?: string,

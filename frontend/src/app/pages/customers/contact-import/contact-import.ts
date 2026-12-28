@@ -116,7 +116,7 @@ const FIELDS: { key: TargetField; label: string; hint: string }[] = [
                         <lucide-icon [img]="Play" [size]="14"></lucide-icon>
                       </button>
                       <button class="btn btn-sm btn-ghost btn-icon" (click)="removeSource(s)" title="Eliminar">
-                        <lucide-icon [img]="Trash2" [size]="14" style="color: var(--color-error);"></lucide-icon>
+                        <lucide-icon [img]="Trash2" [size]="14" style="color: var(--color-error-text);"></lucide-icon>
                       </button>
                     </div>
                   </div>
@@ -125,23 +125,23 @@ const FIELDS: { key: TargetField; label: string; hint: string }[] = [
             }
 
             <div class="field">
-              <label class="label">URI de conexión *</label>
-              <input class="input" [(ngModel)]="conn.uri" placeholder="mongodb+srv://usuario:clave@cluster.mongodb.net" />
+              <label for="contact-import-campo-1" class="label">URI de conexión *</label>
+              <input id="contact-import-campo-1" class="input" [(ngModel)]="conn.uri" placeholder="mongodb+srv://usuario:clave@cluster.mongodb.net" />
               <span class="field-hint">Se guarda cifrada en el servidor y nunca vuelve al navegador.</span>
             </div>
             <div class="field-row">
               <div class="field">
-                <label class="label">Base de datos *</label>
-                <input class="input" [(ngModel)]="conn.database" placeholder="crm" />
+                <label for="contact-import-campo-2" class="label">Base de datos *</label>
+                <input id="contact-import-campo-2" class="input" [(ngModel)]="conn.database" placeholder="crm" />
               </div>
               <div class="field">
-                <label class="label">Colección *</label>
-                <input class="input" [(ngModel)]="conn.collection" placeholder="clientes" />
+                <label for="contact-import-campo-3" class="label">Colección *</label>
+                <input id="contact-import-campo-3" class="input" [(ngModel)]="conn.collection" placeholder="clientes" />
               </div>
             </div>
             <div class="field">
-              <label class="label">Filtro <span class="opt">(opcional, JSON)</span></label>
-              <textarea class="textarea" rows="2" [(ngModel)]="filterText"
+              <label for="contact-import-campo-4" class="label">Filtro <span class="opt">(opcional, JSON)</span></label>
+              <textarea id="contact-import-campo-4" class="textarea" rows="2" [(ngModel)]="filterText"
                 placeholder='{ "activo": true }'></textarea>
               <span class="field-hint">Acota qué documentos se importan. Vacío = toda la colección.</span>
             </div>
@@ -162,7 +162,7 @@ const FIELDS: { key: TargetField; label: string; hint: string }[] = [
                 <span class="map-hint">{{ f.hint }}</span>
               </div>
               <div class="map-source">
-                <select class="select" [ngModel]="mapping()[f.key] || ''" (ngModelChange)="setMapping(f.key, $event)">
+                <select class="select" [attr.aria-label]="'Columna para ' + f.label" [ngModel]="mapping()[f.key] || ''" (ngModelChange)="setMapping(f.key, $event)">
                   <option value="">— No importar —</option>
                   @for (col of analysis()!.columns; track col) {
                     <option [value]="col">{{ col }}</option>
@@ -178,8 +178,8 @@ const FIELDS: { key: TargetField; label: string; hint: string }[] = [
           <div class="section-sep">Opciones</div>
 
           <div class="field">
-            <label class="label">Identificar contactos existentes por</label>
-            <select class="select" [(ngModel)]="dedupeBy">
+            <label for="contact-import-campo-5" class="label">Identificar contactos existentes por</label>
+            <select id="contact-import-campo-5" class="select" [(ngModel)]="dedupeBy">
               <option value="both">Email y, si falta, teléfono</option>
               <option value="email">Solo email</option>
               <option value="phone">Solo teléfono</option>
@@ -187,8 +187,8 @@ const FIELDS: { key: TargetField; label: string; hint: string }[] = [
           </div>
 
           <div class="field">
-            <label class="label">Etiquetas para todos <span class="opt">(opcional)</span></label>
-            <input class="input" [(ngModel)]="tagsText" placeholder="importado, black-friday" />
+            <label for="contact-import-campo-6" class="label">Etiquetas para todos <span class="opt">(opcional)</span></label>
+            <input id="contact-import-campo-6" class="input" [(ngModel)]="tagsText" placeholder="importado, black-friday" />
             <span class="field-hint">Separadas por comas. Se añaden a las que traiga el origen.</span>
           </div>
 
@@ -228,8 +228,8 @@ const FIELDS: { key: TargetField; label: string; hint: string }[] = [
 
           @if (mode() === 'mongo') {
             <div class="field">
-              <label class="label">Guardar esta conexión como <span class="opt">(opcional)</span></label>
-              <input class="input" [(ngModel)]="saveAs" placeholder="CRM antiguo" />
+              <label for="contact-import-campo-7" class="label">Guardar esta conexión como <span class="opt">(opcional)</span></label>
+              <input id="contact-import-campo-7" class="input" [(ngModel)]="saveAs" placeholder="CRM antiguo" />
               <span class="field-hint">Guardada podrás re-importar con un clic, sin volver a escribir la URI.</span>
             </div>
           }
@@ -303,7 +303,7 @@ const FIELDS: { key: TargetField; label: string; hint: string }[] = [
     .saved-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
     .saved-label { font-size: 14px; font-weight: 700; color: var(--color-text-main); }
     .saved-sub { font-size: 12px; color: var(--color-text-muted); word-break: break-all; }
-    .saved-error { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--color-error); }
+    .saved-error { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--color-error-text); }
     .saved-actions { display: flex; gap: 2px; flex-shrink: 0; }
 
     .field { display: flex; flex-direction: column; gap: 6px; }

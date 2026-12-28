@@ -134,7 +134,7 @@ const WORKING_TIPS = [
     .intro-head { display: flex; gap: 16px; align-items: flex-start; }
     .intro-icon {
       width: 48px; height: 48px; border-radius: 16px; flex-shrink: 0; display: grid; place-items: center;
-      background: #F5F3FF; color: var(--color-ai);
+      background: #F5F3FF; color: var(--color-ai-text);
     }
     .how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 20px; }
     .how-item {

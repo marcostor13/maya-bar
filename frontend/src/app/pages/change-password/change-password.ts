@@ -23,9 +23,9 @@ const API = environment.apiUrl;
 
         <form (ngSubmit)="submit()" #f="ngForm" class="cp-form">
           <div class="field">
-            <label>Contraseña temporal</label>
+            <label for="change-password-campo-1">Contraseña temporal</label>
             <div class="input-eye-wrap">
-              <input
+              <input id="change-password-campo-1"
                 class="input"
                 [type]="showCurrent() ? 'text' : 'password'"
                 name="currentPassword"
@@ -33,7 +33,7 @@ const API = environment.apiUrl;
                 required
                 placeholder="Contraseña recibida"
               />
-              <button type="button" class="eye-btn" (click)="showCurrent.set(!showCurrent())">
+              <button type="button" class="eye-btn" (click)="showCurrent.set(!showCurrent())" [attr.aria-label]="showCurrent() ? 'Ocultar contraseña' : 'Mostrar contraseña'">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   @if (showCurrent()) {
                     <path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94"/>
@@ -49,9 +49,9 @@ const API = environment.apiUrl;
           </div>
 
           <div class="field">
-            <label>Nueva contraseña</label>
+            <label for="change-password-campo-2">Nueva contraseña</label>
             <div class="input-eye-wrap">
-              <input
+              <input id="change-password-campo-2"
                 class="input"
                 [type]="showNew() ? 'text' : 'password'"
                 name="newPassword"
@@ -60,7 +60,7 @@ const API = environment.apiUrl;
                 minlength="8"
                 placeholder="Mínimo 8 caracteres"
               />
-              <button type="button" class="eye-btn" (click)="showNew.set(!showNew())">
+              <button type="button" class="eye-btn" (click)="showNew.set(!showNew())" [attr.aria-label]="showNew() ? 'Ocultar contraseña' : 'Mostrar contraseña'">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   @if (showNew()) {
                     <path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94"/>
@@ -76,8 +76,8 @@ const API = environment.apiUrl;
           </div>
 
           <div class="field">
-            <label>Confirmar contraseña</label>
-            <input
+            <label for="change-password-campo-3">Confirmar contraseña</label>
+            <input id="change-password-campo-3"
               class="input"
               type="password"
               name="confirm"
@@ -185,7 +185,7 @@ const API = environment.apiUrl;
 
     .form-error {
       font-size: 13px;
-      color: var(--color-error);
+      color: var(--color-error-text);
       margin: 0;
     }
 

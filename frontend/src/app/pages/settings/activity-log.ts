@@ -104,7 +104,7 @@ export const actionLabel = (a: string) => ACTION_LABEL[a] ?? adminLabel(a);
       } @else if (!shown().length) {
         <div class="empty card"><lucide-icon [img]="ScrollText" [size]="28" /><p>No hay actividad con estos filtros.</p></div>
       } @else {
-        <div class="table-wrap card">
+        <div class="table-wrap card" tabindex="0" role="region" aria-label="Registro de actividad">
           <table>
             <thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Detalle</th><th>IP</th></tr></thead>
             <tbody>

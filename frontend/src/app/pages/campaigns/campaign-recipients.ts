@@ -155,8 +155,8 @@ const STATUS_LABELS: Record<RecipientStatus, string> = {
       border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-white); font-family:var(--font-base); }
     .tile.active { border-color:var(--color-brand); background:var(--color-brand-light); }
     .tile-value { font-size:18px; font-weight:700; color:var(--color-text-main); }
-    .tile-value.ok { color:var(--color-success); }
-    .tile-value.bad { color:var(--color-error); }
+    .tile-value.ok { color:var(--color-success-text); }
+    .tile-value.bad { color:var(--color-error-text); }
     .tile-value.muted { color:var(--color-text-muted); }
     .tile-label { font-size:11px; color:var(--color-text-muted); }
     .list { padding:8px 0 16px; }
@@ -170,11 +170,11 @@ const STATUS_LABELS: Record<RecipientStatus, string> = {
     .row-main { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
     .row-name { font-weight:600; font-size:14px; overflow-wrap:anywhere; }
     .row-sub { font-size:12px; color:var(--color-text-muted); overflow-wrap:anywhere; }
-    .row-error { font-size:12px; color:var(--color-error); overflow-wrap:anywhere; }
+    .row-error { font-size:12px; color:var(--color-error-text); overflow-wrap:anywhere; }
     .row-side { display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex-shrink:0; }
     .row-date { font-size:11px; color:var(--color-text-muted); }
-    .st-sent { color:var(--color-success); }
-    .st-failed { color:var(--color-error); }
+    .st-sent { color:var(--color-success-text); }
+    .st-failed { color:var(--color-error-text); }
     .st-pending, .st-skipped { color:var(--color-text-muted); }
     .metrics { padding:8px 0 8px; }
     .mtiles { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; }

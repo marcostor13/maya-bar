@@ -8,12 +8,13 @@ import { LucideAngularModule, Building2, X, CircleCheckBig, Search, ChevronRight
 import { TenantDetailComponent, type TenantRow } from './tenant-detail';
 
 import { environment } from '../../../environments/environment';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 const API = environment.apiUrl;
 
 @Component({
   selector: 'app-admin-tenants',
   standalone: true,
-  imports: [ReactiveFormsModule, FormsModule, LucideAngularModule, DatePipe, TenantDetailComponent, DemoResetComponent],
+  imports: [DialogFocusDirective, ReactiveFormsModule, FormsModule, LucideAngularModule, DatePipe, TenantDetailComponent, DemoResetComponent],
   template: `
     <div class="page animate-fade-in">
       <div class="page-header">
@@ -51,46 +52,46 @@ const API = environment.apiUrl;
       <!-- Form modal -->
       @if (showForm()) {
         <div class="overlay" (click)="closeForm()">
-          <div class="modal card animate-fade-in" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+          <div class="modal card animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="dlg-tenants-1" (click)="$event.stopPropagation()" appDialogFocus (dialogEscape)="closeForm()">
             <div class="modal-header">
-              <h3>Nueva empresa</h3>
+              <h3 id="dlg-tenants-1">Nueva empresa</h3>
               <button class="close-btn" (click)="closeForm()" aria-label="Cerrar formulario"><lucide-icon [img]="X" [size]="18"></lucide-icon></button>
             </div>
             <form [formGroup]="form" (ngSubmit)="save()">
               <div class="form-group">
-                <label>Razón social *</label>
-                <input class="input" formControlName="name" placeholder="ej. Restaurantes del Pacífico S.A.C." autofocus />
+                <label for="tenants-campo-1">Razón social *</label>
+                <input id="tenants-campo-1" class="input" formControlName="name" placeholder="ej. Restaurantes del Pacífico S.A.C." autofocus />
                 @if (showFieldError('name')) {
                   <span class="field-hint-error">La razón social es obligatoria.</span>
                 }
               </div>
               <div class="form-group">
-                <label>Email de acceso *</label>
-                <input class="input" type="email" formControlName="email" placeholder="admin@empresa.com" />
+                <label for="tenants-campo-2">Email de acceso *</label>
+                <input id="tenants-campo-2" class="input" type="email" formControlName="email" placeholder="admin@empresa.com" />
                 @if (showFieldError('email')) {
                   <span class="field-hint-error">Ingresa un email válido.</span>
                 }
               </div>
               <div class="form-group">
-                <label>Nombre del administrador *</label>
-                <input class="input" formControlName="ownerName" placeholder="Juan García" />
+                <label for="tenants-campo-3">Nombre del administrador *</label>
+                <input id="tenants-campo-3" class="input" formControlName="ownerName" placeholder="Juan García" />
                 @if (showFieldError('ownerName')) {
                   <span class="field-hint-error">El nombre del administrador es obligatorio.</span>
                 }
               </div>
               <div class="form-row">
                 <div class="form-group">
-                  <label>RUC / NIF</label>
-                  <input class="input" formControlName="ruc" placeholder="20123456789" />
+                  <label for="tenants-campo-4">RUC / NIF</label>
+                  <input id="tenants-campo-4" class="input" formControlName="ruc" placeholder="20123456789" />
                 </div>
                 <div class="form-group">
-                  <label>Teléfono</label>
-                  <input class="input" formControlName="phone" placeholder="+51 999 999 999" />
+                  <label for="tenants-campo-5">Teléfono</label>
+                  <input id="tenants-campo-5" class="input" formControlName="phone" placeholder="+51 999 999 999" />
                 </div>
               </div>
               <div class="form-group">
-                <label>Plan</label>
-                <select class="input" formControlName="plan">
+                <label for="tenants-campo-6">Plan</label>
+                <select id="tenants-campo-6" class="input" formControlName="plan">
                   <option value="inicia">Inicia</option>
                   <option value="crece">Crece</option>
                   <option value="escala">Escala</option>
@@ -111,9 +112,9 @@ const API = environment.apiUrl;
       <!-- Credentials modal (post-creation) -->
       @if (newCredentials()) {
         <div class="overlay">
-          <div class="modal card animate-fade-in" role="dialog" aria-modal="true">
+          <div class="modal card animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="dlg-tenants-3" appDialogFocus>
             <div class="modal-header">
-              <h3 class="modal-title-icon"><lucide-icon [img]="CircleCheckBig" [size]="20"></lucide-icon> Empresa creada</h3>
+              <h3 id="dlg-tenants-3" class="modal-title-icon"><lucide-icon [img]="CircleCheckBig" [size]="20"></lucide-icon> Empresa creada</h3>
             </div>
             <p class="cred-intro">Comparte estas credenciales con el administrador de la empresa. <strong>Solo se muestran una vez.</strong></p>
             <div class="cred-box">
@@ -221,7 +222,7 @@ const API = environment.apiUrl;
     .modal { width: calc(100% - 48px); max-width: 480px; padding: 28px 32px; }
     .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
     .modal-header h3 { margin: 0; font-size: 18px; }
-    .modal-title-icon { display: flex; align-items: center; gap: 8px; color: var(--color-success); }
+    .modal-title-icon { display: flex; align-items: center; gap: 8px; color: var(--color-success-text); }
     .close-btn { background: none; border: none; font-size: 16px; cursor: pointer; color: var(--color-text-muted); padding: 4px 8px; border-radius: 4px; }
     .close-btn:hover { background: var(--color-bg-light); }
 
@@ -232,7 +233,7 @@ const API = environment.apiUrl;
 
     .field-hint-error {
       display: block; margin-top: 6px;
-      font-size: 12px; color: var(--color-error);
+      font-size: 12px; color: var(--color-error-text);
     }
 
     /* Credentials modal */
@@ -251,7 +252,7 @@ const API = environment.apiUrl;
       transition: all var(--transition-fast); white-space: nowrap;
     }
     .copy-btn:hover { background: var(--color-brand); color: white; border-color: var(--color-brand); }
-    .copied-msg { font-size: 12px; color: var(--color-success); margin-top: 8px; text-align: center; }
+    .copied-msg { font-size: 12px; color: var(--color-success-text); margin-top: 8px; text-align: center; }
 
     .table-card { padding: 0; overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; min-width: 720px; }
@@ -270,10 +271,10 @@ const API = environment.apiUrl;
 
     .badge { display: inline-block; padding: 3px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
     .badge-plan-inicia { background: var(--color-bg-light); color: var(--color-text-muted); text-transform: capitalize; }
-    .badge-plan-crece { background: var(--color-bg-light); color: var(--color-ai); text-transform: capitalize; }
-    .badge-plan-escala, .badge-plan-empresa { background: var(--color-brand-light); color: var(--color-warning); text-transform: capitalize; }
-    .badge-active { background: #F0FDF4; color: var(--color-success); }
-    .badge-inactive { background: #FEF2F2; color: var(--color-error); }
+    .badge-plan-crece { background: var(--color-bg-light); color: var(--color-ai-text); text-transform: capitalize; }
+    .badge-plan-escala, .badge-plan-empresa { background: var(--color-brand-light); color: var(--color-warning-text); text-transform: capitalize; }
+    .badge-active { background: #F0FDF4; color: var(--color-success-text); }
+    .badge-inactive { background: #FEF2F2; color: var(--color-error-text); }
 
     .row-actions { display: flex; gap: 4px; }
     .btn-icon {
@@ -283,7 +284,7 @@ const API = environment.apiUrl;
       display: inline-flex; align-items: center; justify-content: center;
     }
     .btn-icon:hover { background: var(--color-bg-light); color: var(--color-text-main); }
-    .btn-icon-danger:hover { background: #FEF2F2; color: var(--color-error); border-color: #FECACA; }
+    .btn-icon-danger:hover { background: #FEF2F2; color: var(--color-error-text); border-color: #FECACA; }
 
     .loading-state { padding: 60px; text-align: center; color: var(--color-text-muted); }
     .empty-state { text-align: center; padding: 60px 40px; }
@@ -364,7 +365,8 @@ export class AdminTenantsComponent implements OnInit {
 
   @HostListener('document:keydown.escape')
   onEsc() {
-    if (this.newCredentials()) { this.newCredentials.set(null); return; }
+    // Se muestran una sola vez: solo se cierran con su botón.
+    if (this.newCredentials()) return;
     if (this.showForm()) this.closeForm();
   }
 

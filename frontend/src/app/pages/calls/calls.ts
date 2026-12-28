@@ -202,7 +202,8 @@ export function dayBound(day: string, end: boolean): string | undefined {
     .filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px 14px;
       padding: 16px 18px; margin-bottom: 18px; }
     .filters:hover { transform: none; box-shadow: var(--shadow-sm); }
-    .f { display: flex; flex-direction: column; gap: 5px; }
+    .f { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+    .f .input, .f .select { min-width: 0; width: 100%; box-sizing: border-box; }
     .f > span { font-size: 12px; font-weight: 600; color: var(--color-text-muted); }
 
     .empty-state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 48px 24px;
@@ -222,7 +223,7 @@ export function dayBound(day: string, end: boolean): string | undefined {
     .who { display: flex; align-items: center; gap: 10px; }
     .who > div { display: flex; flex-direction: column; }
     .dir { color: var(--color-brand); flex-shrink: 0; }
-    .dir.missed { color: var(--color-error); }
+    .dir.missed { color: var(--color-error-text); }
     .who-name { font-weight: 600; color: var(--color-text-main); }
     .who-contact { font-size: 12.5px; color: var(--color-text-muted); }
     .actions-cell { text-align: right; white-space: nowrap; }
@@ -233,7 +234,7 @@ export function dayBound(day: string, end: boolean): string | undefined {
 
     @media (max-width: 768px) {
       .page { padding: 20px 16px; }
-      .filters { grid-template-columns: 1fr 1fr; }
+      .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .actions-cell { text-align: left; }
       .actions-cell .btn { margin: 0 6px 0 0; }
     }

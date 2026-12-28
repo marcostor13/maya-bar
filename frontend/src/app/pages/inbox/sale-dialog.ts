@@ -67,7 +67,7 @@ export interface SaleDialogResult {
     .sd-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .sd-head h2 {
       margin: 0; display: flex; align-items: center; gap: 8px;
-      font-family: var(--font-heading); font-size: 19px; color: var(--color-success);
+      font-family: var(--font-heading); font-size: 19px; color: var(--color-success-text);
     }
     .sd-text { margin: 0; font-size: 14px; line-height: 1.5; color: var(--color-text-muted); }
     .sd-field { font-size: 12.5px; font-weight: 600; }

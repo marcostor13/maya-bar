@@ -13,6 +13,7 @@ import { rootEntryGuard } from './core/root-entry.guard';
 import { PermissionsService } from './auth/permissions.service';
 import { AuthService } from './auth/auth.service';
 import { ShellComponent } from './layout/shell/shell';
+import { SETTINGS_ROUTES } from './pages/settings/settings-sections';
 import { isCustomDomain, isPanelDomain } from './shared/custom-domain';
 
 /**
@@ -347,11 +348,6 @@ export const routes: Routes = [
         canActivate: [moduleGuard('my-guests')],
       },
       {
-        path: 'settings',
-        loadComponent: () => import('./pages/settings/settings').then(m => m.SettingsComponent),
-        canActivate: [moduleGuard('settings')],
-      },
-      {
         // Panel de la agencia (HU72): sus sub-cuentas y su marca blanca.
         path: 'agencia',
         loadComponent: () => import('./pages/agency/agency').then(m => m.AgencyComponent),
@@ -374,6 +370,13 @@ export const routes: Routes = [
         path: 'settings/legal',
         loadComponent: () => import('./pages/settings/legal-settings').then(m => m.LegalSettingsComponent),
         canActivate: [moduleGuard('settings'), roleGuard('TENANT_ADMIN')],
+      },
+      {
+        // Va después de plan, actividad y legal, que son páginas aparte (HU142).
+        path: 'settings',
+        loadComponent: () => import('./pages/settings/settings').then(m => m.SettingsComponent),
+        canActivate: [moduleGuard('settings')],
+        children: SETTINGS_ROUTES,
       },
       {
         path: 'integraciones',

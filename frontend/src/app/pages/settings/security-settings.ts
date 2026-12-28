@@ -104,7 +104,7 @@ type Err = { error?: { message?: string } };
     .section-desc, .hint { font-size: 13px; color: var(--color-text-muted); margin: 0; }
     .hint { margin: 6px 0; line-height: 1.5; }
     .state { font-size: 14px; margin: 0 0 12px; }
-    .state.ok { color: var(--color-success); font-weight: 600; }
+    .state.ok { color: var(--color-success-text); font-weight: 600; }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
     .setup { border-top: 1px solid var(--color-border); padding-top: 12px; margin-top: 12px; }
     .qr { width: 180px; height: 180px; display: block; }

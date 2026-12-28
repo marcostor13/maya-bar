@@ -21,9 +21,9 @@ const LABEL: Record<Heat, string> = { hot: 'Caliente', warm: 'Tibio', cold: 'Fr√
   styles: [`
     :host { display: inline-flex; }
     .score { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
-    .score[data-heat="hot"] { background: color-mix(in srgb, var(--color-error) 12%, var(--color-white)); color: var(--color-error); }
-    .score[data-heat="warm"] { background: color-mix(in srgb, var(--color-warning) 14%, var(--color-white)); color: var(--color-warning); }
-    .score[data-heat="cold"] { background: color-mix(in srgb, var(--color-info) 12%, var(--color-white)); color: var(--color-info); }
+    .score[data-heat="hot"] { background: color-mix(in srgb, var(--color-error) 12%, var(--color-white)); color: var(--color-error-text); }
+    .score[data-heat="warm"] { background: color-mix(in srgb, var(--color-warning) 14%, var(--color-white)); color: var(--color-warning-text); }
+    .score[data-heat="cold"] { background: color-mix(in srgb, var(--color-info) 12%, var(--color-white)); color: var(--color-info-text); }
   `],
 })
 export class ScoreBadgeComponent {

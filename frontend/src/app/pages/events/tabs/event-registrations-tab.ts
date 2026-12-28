@@ -270,7 +270,7 @@ import { SORT_OPTIONS, telLink, waLink } from './registrations-logic';
     .expand-btn:hover { background:var(--color-brand-light); color:var(--color-brand); }
     .expand-btn.expanded { color:var(--color-brand); transform:rotate(180deg); }
     .checkin-pill { display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:700; padding:3px 8px; border-radius:20px; }
-    .checkin-pill.yes { background:var(--color-bg-light); color:var(--color-success); }
+    .checkin-pill.yes { background:var(--color-bg-light); color:var(--color-success-text); }
     .checkin-pill.no { background:var(--color-bg-app); color:var(--color-text-muted); }
     .ticket-code { font-family:monospace; font-size:12px; font-weight:700; background:var(--color-bg-app); padding:3px 7px; border-radius:6px; color:var(--color-brand); letter-spacing:0.05em; }
     .custom-fields-row td { padding:8px 14px 12px; background:var(--color-bg-light); }

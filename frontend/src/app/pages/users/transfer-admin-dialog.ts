@@ -6,14 +6,15 @@ import { ToastService } from '../../shared/toast';
 import { ConfirmService } from '../../shared/confirm';
 import { USER_DIALOG_STYLES } from './user-dialog.styles';
 import type { ManagedUser } from './reset-access-dialog';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 /** Pasar la administración a otra persona y quedarse con otro rol. */
 @Component({
   selector: 'app-transfer-admin-dialog',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule],
+  imports: [DialogFocusDirective, FormsModule, LucideAngularModule],
   template: `
-    <div class="ud-overlay" (click)="close()" role="dialog" aria-modal="true" aria-labelledby="ta-title">
+    <div class="ud-overlay" (click)="close()" role="dialog" aria-modal="true" aria-labelledby="ta-title" appDialogFocus (dialogEscape)="close()">
       <div class="ud-modal" (click)="$event.stopPropagation()">
         <div class="ud-head">
           <h2 id="ta-title">

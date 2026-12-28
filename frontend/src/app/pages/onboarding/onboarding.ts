@@ -55,21 +55,21 @@ const LOCAL_TYPES = [
             <p>La información básica para comenzar a operar.</p>
             <form [formGroup]="localForm" class="local-form">
               <div class="form-group">
-                <label>Nombre del local *</label>
-                <input class="input" formControlName="name" placeholder="Ej: La Mar Cebichería" />
+                <label for="onboarding-campo-1">Nombre del local *</label>
+                <input id="onboarding-campo-1" class="input" formControlName="name" placeholder="Ej: La Mar Cebichería" />
               </div>
               <div class="form-group">
-                <label>Dirección</label>
-                <input class="input" formControlName="address" placeholder="Av. La Mar 770, Miraflores" />
+                <label for="onboarding-campo-2">Dirección</label>
+                <input id="onboarding-campo-2" class="input" formControlName="address" placeholder="Av. La Mar 770, Miraflores" />
               </div>
               <div class="form-row">
                 <div class="form-group">
-                  <label>Teléfono</label>
-                  <input class="input" formControlName="phone" placeholder="+51 1 421-3365" />
+                  <label for="onboarding-campo-3">Teléfono</label>
+                  <input id="onboarding-campo-3" class="input" formControlName="phone" placeholder="+51 1 421-3365" />
                 </div>
                 <div class="form-group">
-                  <label>N° de mesas</label>
-                  <input class="input" type="number" formControlName="tableCount" placeholder="20" min="1" />
+                  <label for="onboarding-campo-4">N° de mesas</label>
+                  <input id="onboarding-campo-4" class="input" type="number" formControlName="tableCount" placeholder="20" min="1" />
                 </div>
               </div>
             </form>
@@ -277,7 +277,7 @@ const LOCAL_TYPES = [
     .alert-error {
       background: #FEF2F2;
       border: 1px solid #FECACA;
-      color: var(--color-error);
+      color: var(--color-error-text);
       padding: 10px 14px;
       border-radius: var(--radius-sm);
       font-size: 13px;

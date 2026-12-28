@@ -137,7 +137,7 @@ const STATUS: Record<DomainStatus, { label: string; badge: string }> = {
     .domain-head { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
     .domain-name { display:flex; align-items:center; gap:10px; font-size:15px; overflow-wrap:anywhere; }
     .message { margin:0; font-size:13px; color:var(--color-text-main); }
-    .message.ok { color:var(--color-success); }
+    .message.ok { color:var(--color-success-text); }
     .hint { margin:0; font-size:12px; color:var(--color-text-muted); }
     .domain-foot { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
     .spacer { flex:1; }

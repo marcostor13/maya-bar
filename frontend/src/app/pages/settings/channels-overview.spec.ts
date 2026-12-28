@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { ChannelsOverviewComponent } from './channels-overview';
 import { AccountsApiService } from '../../core/api/accounts-api.service';
@@ -14,7 +15,7 @@ describe('ChannelsOverviewComponent (HU118)', () => {
     };
     TestBed.configureTestingModule({
       imports: [ChannelsOverviewComponent],
-      providers: [{ provide: AccountsApiService, useValue: api }],
+      providers: [provideRouter([]), { provide: AccountsApiService, useValue: api }],
     });
     const f = TestBed.createComponent(ChannelsOverviewComponent);
     f.detectChanges();

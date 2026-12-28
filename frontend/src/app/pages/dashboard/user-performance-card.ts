@@ -123,7 +123,7 @@ const ROLE_LABELS: Record<string, string> = {
     tfoot th, tfoot td { font-weight: 700; border-bottom: none; }
     .num { text-align: right; font-variant-numeric: tabular-nums; }
     .zero { color: var(--color-text-muted); }
-    .warn { color: var(--color-warning); font-weight: 600; }
+    .warn { color: var(--color-warning-text); font-weight: 600; }
     .name { display: block; }
     .role { display: block; font-size: 11.5px; color: var(--color-text-muted); }
     .sort { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer;

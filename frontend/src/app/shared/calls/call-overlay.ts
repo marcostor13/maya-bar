@@ -3,6 +3,7 @@ import { LucideAngularModule, Phone, PhoneOff, Mic, MicOff, PhoneIncoming, Phone
 import { CallsService } from './calls.service';
 import { CallDialogComponent } from './call-dialog';
 import { displayContact } from './calls.models';
+import { DialogFocusDirective } from '../dialog-focus';
 
 /**
  * Timbre sencillo con Web Audio (sin archivos): dos pitidos cada 2 s. Si el
@@ -46,7 +47,7 @@ class Ringer {
 @Component({
   selector: 'app-call-overlay',
   standalone: true,
-  imports: [LucideAngularModule, CallDialogComponent],
+  imports: [DialogFocusDirective, LucideAngularModule, CallDialogComponent],
   template: `
     @if (calls.current(); as cur) {
       <section class="call-card active" role="region" aria-label="Llamada en curso">
@@ -103,7 +104,7 @@ class Ringer {
     @if (calls.micError(); as msg) {
       <div class="mic-overlay" (click)="calls.dismissMicError()">
         <div class="mic-modal" role="alertdialog" aria-modal="true" aria-labelledby="mic-title" aria-describedby="mic-desc"
-             (click)="$event.stopPropagation()" (keydown.escape)="calls.dismissMicError()">
+             (click)="$event.stopPropagation()" appDialogFocus (dialogEscape)="calls.dismissMicError()">
           <div class="mic-head">
             <h2 id="mic-title"><lucide-icon [img]="MicOff" [size]="18" /> Micrófono no disponible</h2>
             <button type="button" class="btn btn-ghost btn-icon btn-sm" aria-label="Cerrar" (click)="calls.dismissMicError()">

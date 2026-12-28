@@ -10,6 +10,7 @@ import { ToastService } from '../../shared/toast';
 import { ConfirmService } from '../../shared/confirm';
 import { FormPageComponent, snapshotOf } from '../../shared/form-page';
 import { environment } from '../../../environments/environment';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 const API = environment.apiUrl;
 
@@ -99,7 +100,7 @@ const dateOnly = (iso?: string) => (iso ? iso.slice(0, 10) : '');
 @Component({
   selector: 'app-tenant-detail',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule, DatePipe, FormPageComponent],
+  imports: [DialogFocusDirective, FormsModule, LucideAngularModule, DatePipe, FormPageComponent],
   template: `
     <form (ngSubmit)="save()">
       <app-form-page
@@ -301,7 +302,7 @@ const dateOnly = (iso?: string) => (iso ? iso.slice(0, 10) : '');
     </form>
 
     @if (deleteOpen()) {
-      <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="del-title" (keydown.escape)="deleteOpen.set(false)">
+      <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="del-title" appDialogFocus (dialogEscape)="deleteOpen.set(false)">
         <div class="card del-modal">
           <div class="del-head">
             <h2 id="del-title">Eliminar {{ overview()?.tenant?.name }}</h2>
@@ -323,7 +324,7 @@ const dateOnly = (iso?: string) => (iso ? iso.slice(0, 10) : '');
     }
 
     @if (recoverFor(); as r) {
-      <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="rec-title" (keydown.escape)="recoverFor.set(null)">
+      <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="rec-title" appDialogFocus (dialogEscape)="recoverFor.set(null)">
         <div class="card del-modal">
           <div class="del-head">
             <h2 id="rec-title">Recuperar la cuenta</h2>
@@ -348,7 +349,7 @@ const dateOnly = (iso?: string) => (iso ? iso.slice(0, 10) : '');
     }
 
     @if (assignOpen()) {
-      <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="asg-title" (keydown.escape)="assignOpen.set(false)">
+      <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="asg-title" appDialogFocus (dialogEscape)="assignOpen.set(false)">
         <div class="card del-modal">
           <div class="del-head">
             <h2 id="asg-title">Nombrar administrador</h2>
@@ -378,7 +379,7 @@ const dateOnly = (iso?: string) => (iso ? iso.slice(0, 10) : '');
     }
 
     @if (tempPassword(); as tp) {
-      <div class="overlay overlay-top" role="dialog" aria-modal="true" aria-labelledby="tmp-title" (keydown.escape)="tempPassword.set(null)">
+      <div class="overlay overlay-top" role="dialog" aria-modal="true" aria-labelledby="tmp-title" appDialogFocus>
         <div class="card del-modal">
           <h2 id="tmp-title">Contraseña temporal</h2>
           <p class="muted">Entrégala a {{ tp.email }} por un canal seguro. No se volverá a mostrar; al entrar tendrá que cambiarla.</p>

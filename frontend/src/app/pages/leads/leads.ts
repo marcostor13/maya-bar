@@ -3,10 +3,9 @@ import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
-  LucideAngularModule, Plus, X, Trash2, Search, Target, TrendingUp, Trophy, CalendarClock,
-  AlertTriangle, User, Phone, Mail, MessageSquare, StickyNote, PhoneCall, Users, CheckCircle2,
-  Circle, Clock, LayoutGrid, List as ListIcon, Filter, ArrowRight, Coins, Pencil,
-  Hand, Forward, Undo2, Lock, Inbox, Settings2, MoveRight, Flame,
+  LucideAngularModule, Plus, X, Trash2, User, Mail, MessageSquare, StickyNote, PhoneCall, Users, CheckCircle2,
+  Circle, Clock, LayoutGrid, List as ListIcon, Pencil,
+  Hand, Forward, Undo2, Lock, Settings2, MoveRight,
 } from 'lucide-angular';
 import { initialLeadsView, saveLeadsView } from './leads-view';
 import { ScoreBadgeComponent } from '../../shared/score-badge';
@@ -21,6 +20,10 @@ import { RoutingAvailabilityComponent } from './routing-availability';
 import { RichText } from '../../shared/rich-text';
 import { SaleDialogComponent, type SaleDialogResult } from '../inbox/sale-dialog';
 import { environment } from '../../../environments/environment';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
+import { ActionMenuComponent } from '../../shared/action-menu';
+import { FilterBarComponent, type FilterChip } from '../../shared/filter-bar';
+import { FieldComponent, PageHeaderComponent } from '../../shared/ui';
 
 const API = environment.apiUrl;
 
@@ -156,147 +159,112 @@ function blankForm(stage: string): LeadForm {
 @Component({
   selector: 'app-leads',
   standalone: true,
-  imports: [FormsModule, RichText, LucideAngularModule, LeadAssignComponent, LeadStagesConfigComponent, FormPageComponent, RoutingAvailabilityComponent, LeadQuotesComponent, ScoreBadgeComponent, SaleDialogComponent],
+  imports: [DialogFocusDirective, FormsModule, RichText, LucideAngularModule, LeadAssignComponent, LeadStagesConfigComponent, FormPageComponent, RoutingAvailabilityComponent, LeadQuotesComponent, ScoreBadgeComponent, SaleDialogComponent,
+    PageHeaderComponent, FilterBarComponent, FieldComponent, ActionMenuComponent],
   template: `
     <div class="page animate-fade-in">
-      <div class="page-header">
-        <div>
-          <h1>Seguimiento</h1>
-          <p class="page-sub">Tu embudo de oportunidades: en qué etapa está cada cliente y qué toca hacer después</p>
-        </div>
-        <div class="header-actions">
-          <app-routing-availability />
-          <div class="view-toggle">
-            <button class="view-btn" [class.active]="view() === 'board'" (click)="setView('board')" title="Tablero" aria-label="Ver tablero">
-              <lucide-icon [img]="LayoutGrid" [size]="15" [strokeWidth]="2.5"></lucide-icon>
-            </button>
-            <button class="view-btn" [class.active]="view() === 'list'" (click)="setView('list')" title="Lista" aria-label="Ver lista">
-              <lucide-icon [img]="ListIcon" [size]="15" [strokeWidth]="2.5"></lucide-icon>
-            </button>
-          </div>
-          @if (supervisor()) {
-            <button class="btn btn-secondary" (click)="stagesOpen.set(true)" title="Configurar embudo" aria-label="Configurar embudo">
-              <lucide-icon [img]="Settings2" [size]="16" [strokeWidth]="2.5"></lucide-icon>
-              <span class="hide-sm">Configurar embudo</span>
-            </button>
-          }
-          <button class="btn btn-primary" (click)="openNew()">
-            <lucide-icon [img]="Plus" [size]="16" [strokeWidth]="2.5"></lucide-icon>
-            Nueva oportunidad
+      <app-page-header title="Seguimiento" subtitle="En qué etapa está cada cliente y qué toca hacer después.">
+        <app-routing-availability actions />
+        <div actions class="view-toggle" role="group" aria-label="Vista">
+          <button type="button" class="view-btn" [class.active]="view() === 'board'" [attr.aria-pressed]="view() === 'board'" (click)="setView('board')" title="Tablero" aria-label="Ver tablero">
+            <lucide-icon [img]="LayoutGrid" [size]="15" [strokeWidth]="2.5"></lucide-icon>
+          </button>
+          <button type="button" class="view-btn" [class.active]="view() === 'list'" [attr.aria-pressed]="view() === 'list'" (click)="setView('list')" title="Lista" aria-label="Ver lista">
+            <lucide-icon [img]="ListIcon" [size]="15" [strokeWidth]="2.5"></lucide-icon>
           </button>
         </div>
-      </div>
+        <button actions type="button" class="btn btn-primary" (click)="openNew()">
+          <lucide-icon [img]="Plus" [size]="16" [strokeWidth]="2.5"></lucide-icon>
+          Nueva oportunidad
+        </button>
+        @if (supervisor()) {
+          <app-action-menu actions name="Más acciones de Seguimiento">
+            <button type="button" role="menuitem" (click)="stagesOpen.set(true)">
+              <lucide-icon [img]="Settings2" [size]="16"></lucide-icon> Configurar embudo
+            </button>
+          </app-action-menu>
+        }
+      </app-page-header>
 
-      <!-- ── KPIs ── -->
+      <!-- ── Cifras: una tira, para que el embudo quede a la vista ── -->
       @if (stats(); as s) {
-        <div class="kpis">
-          <div class="kpi card">
-            <span class="kpi-icon" style="background:#EEF2FF;color:#6366F1">
-              <lucide-icon [img]="Target" [size]="17" [strokeWidth]="2.4"></lucide-icon>
-            </span>
-            <div>
-              <span class="kpi-value">{{ s.open }}</span>
-              <span class="kpi-label">Oportunidades abiertas</span>
-            </div>
+        <div class="kpis card">
+          <div class="kpi"><span class="kpi-value">{{ s.open }}</span><span class="kpi-label">Abiertas</span></div>
+          <div class="kpi" [title]="money(s.weightedValue) + ' según la probabilidad de cada etapa'">
+            <span class="kpi-value">{{ money(s.openValue) }}</span><span class="kpi-label">En el embudo</span>
           </div>
-          <div class="kpi card">
-            <span class="kpi-icon" style="background:#ECFDF5;color:#10B981">
-              <lucide-icon [img]="Coins" [size]="17" [strokeWidth]="2.4"></lucide-icon>
-            </span>
-            <div>
-              <span class="kpi-value">{{ money(s.openValue) }}</span>
-              <span class="kpi-label">En el embudo · {{ money(s.weightedValue) }} ponderado</span>
-            </div>
-          </div>
-          <div class="kpi card">
-            <span class="kpi-icon" style="background:#FEF3C7;color:#D97706">
-              <lucide-icon [img]="Trophy" [size]="17" [strokeWidth]="2.4"></lucide-icon>
-            </span>
-            <div>
-              <span class="kpi-value">{{ money(s.wonValueThisMonth) }}</span>
-              <span class="kpi-label">Ganado este mes ({{ s.wonThisMonth }})</span>
-            </div>
-          </div>
-          <div class="kpi card">
-            <span class="kpi-icon" style="background:#F5F3FF;color:#8B5CF6">
-              <lucide-icon [img]="TrendingUp" [size]="17" [strokeWidth]="2.4"></lucide-icon>
-            </span>
-            <div>
-              <span class="kpi-value">{{ s.conversionRate }}%</span>
-              <span class="kpi-label">Tasa de conversión</span>
-            </div>
-          </div>
-          <button class="kpi card kpi-action" [class.pool]="(s.unassigned ?? 0) > 0" [class.on]="ownerFilter() === 'none'"
+          <div class="kpi"><span class="kpi-value">{{ money(s.wonValueThisMonth) }}</span><span class="kpi-label">Ganado este mes ({{ s.wonThisMonth }})</span></div>
+          <div class="kpi"><span class="kpi-value">{{ s.conversionRate }}%</span><span class="kpi-label">Conversión</span></div>
+          <button type="button" class="kpi kpi-action" [class.on]="ownerFilter() === 'none'" [attr.aria-pressed]="ownerFilter() === 'none'"
             (click)="setOwner(ownerFilter() === 'none' ? '' : 'none')" title="Ver la bolsa sin asignar">
-            <span class="kpi-icon" style="background:var(--color-brand-light);color:var(--color-brand)">
-              <lucide-icon [img]="Inbox" [size]="17" [strokeWidth]="2.4"></lucide-icon>
-            </span>
-            <div>
-              <span class="kpi-value">{{ s.unassigned ?? 0 }}</span>
-              <span class="kpi-label">Sin asignar · {{ s.mine ?? 0 }} mías</span>
-            </div>
+            <span class="kpi-value">{{ s.unassigned ?? 0 }}</span><span class="kpi-label">Sin asignar · {{ s.mine ?? 0 }} mías</span>
           </button>
-          <button class="kpi card kpi-action" [class.alert]="s.overdueTasks > 0" (click)="toggleOverdue()">
-            <span class="kpi-icon" [style.background]="s.overdueTasks ? '#FEE2E2' : '#F1F5F9'" [style.color]="s.overdueTasks ? '#EF4444' : '#64748B'">
-              <lucide-icon [img]="AlertTriangle" [size]="17" [strokeWidth]="2.4"></lucide-icon>
-            </span>
-            <div>
-              <span class="kpi-value">{{ s.overdueTasks }}</span>
-              <span class="kpi-label">Tareas vencidas · {{ s.dueTodayTasks }} hoy</span>
-            </div>
+          <button type="button" class="kpi kpi-action" [class.alert]="s.overdueTasks > 0" [class.on]="overdue()" [attr.aria-pressed]="overdue()"
+            (click)="toggleOverdue()" title="Ver las que tienen una tarea vencida">
+            <span class="kpi-value">{{ s.overdueTasks }}</span><span class="kpi-label">Vencidas · {{ s.dueTodayTasks }} hoy</span>
           </button>
         </div>
       }
 
-      <!-- ── Filtros ── -->
-      <div class="toolbar card">
-        <div class="search-box">
-          <lucide-icon [img]="Search" [size]="16" [strokeWidth]="2.4"></lucide-icon>
-          <input class="search-input" [ngModel]="search()" (ngModelChange)="onSearch($event)"
-            placeholder="Buscar por oportunidad o cliente…" />
-          @if (search()) {
-            <button class="btn-icon btn-ghost" (click)="onSearch('')" aria-label="Limpiar">
-              <lucide-icon [img]="X" [size]="15" [strokeWidth]="2.5"></lucide-icon>
-            </button>
-          }
-        </div>
-        <select class="select toolbar-select" [ngModel]="ownerFilter()" (ngModelChange)="setOwner($event)">
-          <option value="">Todos los responsables</option>
-          <option value="me">Mías</option>
-          <option value="none">Sin asignar (bolsa)</option>
-          @for (o of owners(); track o._id) {
-            <option [value]="o._id">{{ o.name }} · {{ o.openLeads ?? 0 }}</option>
-          }
-        </select>
-        <button class="btn btn-sm" [class.btn-primary]="overdue()" [class.btn-secondary]="!overdue()" (click)="toggleOverdue()">
-          <lucide-icon [img]="Filter" [size]="14" [strokeWidth]="2.5"></lucide-icon>
-          Con tarea vencida
-        </button>
-        <select class="select toolbar-select" aria-label="Filtrar por puntaje" [ngModel]="heatFilter()" (ngModelChange)="setHeat($event)">
-          <option value="">Cualquier puntaje</option>
-          <option value="hot">Calientes</option>
-          <option value="warm">Tibios</option>
-          <option value="cold">Fríos</option>
-        </select>
-        <button class="btn btn-sm" [class.btn-primary]="byScore()" [class.btn-secondary]="!byScore()" (click)="byScore.set(!byScore())">
-          <lucide-icon [img]="Flame" [size]="14" [strokeWidth]="2.5"></lucide-icon>
-          Mejores primero
-        </button>
-      </div>
+      <app-filter-bar [query]="search()" (queryChange)="onSearch($event)" placeholder="Buscar por oportunidad o cliente…" [chips]="chips()"
+        [total]="loading() ? null : allLeads().length" (removed)="removeFilter($event)" (cleared)="clearFilters()">
+        <app-field filters label="Responsable">
+          <select class="select" [ngModel]="ownerFilter()" (ngModelChange)="setOwner($event)">
+            <option value="">Todos</option>
+            <option value="me">Mías</option>
+            <option value="none">Sin asignar (bolsa)</option>
+            @for (o of owners(); track o._id) {
+              <option [value]="o._id">{{ o.name }} · {{ o.openLeads ?? 0 }}</option>
+            }
+          </select>
+        </app-field>
+        <app-field filters label="Puntaje">
+          <select class="select" [ngModel]="heatFilter()" (ngModelChange)="setHeat($event)">
+            <option value="">Cualquiera</option>
+            <option value="hot">Calientes</option>
+            <option value="warm">Tibios</option>
+            <option value="cold">Fríos</option>
+          </select>
+        </app-field>
+        <app-field filters label="Tareas">
+          <select class="select" [ngModel]="overdue()" (ngModelChange)="setOverdue($event)">
+            <option [ngValue]="false">Todas</option>
+            <option [ngValue]="true">Con tarea vencida</option>
+          </select>
+        </app-field>
+        <app-field filters label="Cierre estimado">
+          <select class="select" [ngModel]="closing()" (ngModelChange)="setClosing($event)">
+            <option [ngValue]="false">Cualquiera</option>
+            <option [ngValue]="true">Esta semana o ya pasado</option>
+          </select>
+        </app-field>
+        <app-field filters label="Ordenar por">
+          <select class="select" [ngModel]="byScore()" (ngModelChange)="byScore.set($event)">
+            <option [ngValue]="false">Actividad reciente</option>
+            <option [ngValue]="true">Mejores primero</option>
+          </select>
+        </app-field>
+      </app-filter-bar>
 
       @if (loading()) {
         <div class="board">
           @for (i of [1,2,3,4]; track i) { <div class="skeleton-col"></div> }
         </div>
       } @else if (view() === 'board') {
-        <!-- ── Tablero ── -->
-        <div class="board">
+        <!-- ── Tablero: en el móvil, una etapa a la vez ── -->
+        <div class="stage-select">
+          <label for="leads-stage" class="sr-only">Etapa</label>
+          <select id="leads-stage" class="select" [ngModel]="mobileStage()" (ngModelChange)="pickedStage.set($event)">
+            @for (col of boardColumns(); track col.stage) { <option [value]="col.stage">{{ col.label }} ({{ col.count }})</option> }
+          </select>
+        </div>
+        <div class="board" role="region" aria-label="Embudo por etapas" tabindex="0">
           @for (col of boardColumns(); track col.stage) {
-            <section class="column" [class.drop-target]="dragOverStage() === col.stage"
+            <section class="column" [class.drop-target]="dragOverStage() === col.stage" [class.shown]="mobileStage() === col.stage" [attr.aria-label]="col.label"
               (dragover)="onDragOver($event, col.stage)" (dragleave)="onDragLeave(col.stage)" (drop)="onDrop($event, col.stage)">
               <header class="col-head">
                 <span class="col-dot" [style.background]="col.color"></span>
-                <span class="col-title">{{ col.label }}</span>
+                <h2 class="col-title">{{ col.label }}</h2>
                 <span class="col-count">{{ col.count }}</span>
               </header>
               <span class="col-total">{{ money(col.value) }}</span>
@@ -304,12 +272,13 @@ function blankForm(stage: string): LeadForm {
               <div class="col-body">
                 @for (lead of col.leads; track lead._id) {
                   <article class="lead-card" [attr.draggable]="canWork(lead)" [class.pool]="!lead.ownerId"
-                    [class.locked]="!canWork(lead)"
+                    [class.locked]="!canWork(lead)" [class.open]="detail()?._id === lead._id"
                     (dragstart)="onDragStart(lead)" (dragend)="onDragEnd()"
                     (click)="openDetail(lead)">
                     <div class="lead-top">
                       <span class="prio" [attr.data-p]="lead.priority" [title]="'Prioridad ' + priorityLabel(lead.priority)"></span>
-                      <h4>{{ lead.title }}</h4>
+                      <h3><button type="button" class="lead-open" (click)="openDetail(lead, $event)">{{ lead.title }}</button></h3>
+                      <span class="sr-only">Prioridad {{ priorityLabel(lead.priority) }}</span>
                     </div>
                     @if (lead.score !== undefined && lead.score !== null) {
                       <app-score-badge [score]="lead.score" [heatLabel]="lead.scoreLabel" [reason]="lead.scoreReason" />
@@ -337,12 +306,12 @@ function blankForm(stage: string): LeadForm {
                       @if (lead.ownerId) {
                         <span class="owner" [class.me]="ownerIdOf(lead) === meId()" [title]="ownerName(lead)">{{ ownerInitials(lead) }}</span>
                       } @else {
-                        <button class="take-btn" (click)="claim(lead, $event)" title="Tomar esta oportunidad">
+                        <button type="button" class="take-btn" (click)="claim(lead, $event)" [attr.aria-label]="'Tomar ' + lead.title">
                           <lucide-icon [img]="Hand" [size]="12" [strokeWidth]="2.5"></lucide-icon> Tomar
                         </button>
                       }
                       @if (canWork(lead)) {
-                        <button class="move-btn" (click)="openMoveSheet(lead, $event)" aria-label="Mover a otra etapa" title="Mover a…">
+                        <button type="button" class="move-btn" (click)="openMoveSheet(lead, $event)" [attr.aria-label]="'Mover ' + lead.title + ' a otra etapa'" title="Mover a…">
                           <lucide-icon [img]="MoveRight" [size]="14" [strokeWidth]="2.5"></lucide-icon>
                           <span>Mover</span>
                         </button>
@@ -351,7 +320,7 @@ function blankForm(stage: string): LeadForm {
                   </article>
                 }
                 @if (col.leads.length === 0) {
-                  <p class="col-empty">Arrastra una tarjeta aquí</p>
+                  <p class="col-empty">Sin oportunidades en esta etapa</p>
                 }
               </div>
             </section>
@@ -364,19 +333,19 @@ function blankForm(stage: string): LeadForm {
             <thead>
               <tr>
                 <th>Oportunidad</th><th>Cliente</th><th>Etapa</th><th>Valor</th>
-                <th>Responsable</th><th>Próximo paso</th><th></th>
+                <th>Responsable</th><th>Próximo paso</th><th><span class="sr-only">Mover</span></th>
               </tr>
             </thead>
             <tbody>
               @for (lead of allLeads(); track lead._id) {
-                <tr (click)="openDetail(lead)">
+                <tr [class.open]="detail()?._id === lead._id" (click)="openDetail(lead)">
                   <td>
-                    <strong>{{ lead.title }}</strong>
+                    <button type="button" class="lead-open" (click)="openDetail(lead, $event)">{{ lead.title }}</button>
                     <span class="prio-inline" [attr.data-p]="lead.priority">{{ priorityLabel(lead.priority) }}</span>
                     <app-score-badge [score]="lead.score" [heatLabel]="lead.scoreLabel" [reason]="lead.scoreReason" />
                   </td>
                   <td data-label="Cliente">{{ customerName(lead) }}</td>
-                  <td data-label="Etapa"><span class="badge" [style.background]="stageColor(lead.stage) + '1A'" [style.color]="stageColor(lead.stage)">{{ stageLabel(lead.stage) }}</span></td>
+                  <td data-label="Etapa"><span class="stage-tag"><span class="col-dot" [style.background]="stageColor(lead.stage)"></span>{{ stageLabel(lead.stage) }}</span></td>
                   <td data-label="Valor">
                     @if (lead.status === 'won' && !(lead.value > 0)) {
                       <span class="badge-warning no-value">Sin monto</span>
@@ -391,7 +360,11 @@ function blankForm(stage: string): LeadForm {
                     } @else { <span class="muted">Sin tarea</span> }
                   </td>
                   <td class="right">
-                    <lucide-icon [img]="ArrowRight" [size]="15" [strokeWidth]="2.4"></lucide-icon>
+                    @if (canWork(lead)) {
+                      <button type="button" class="move-btn" (click)="openMoveSheet(lead, $event)" [attr.aria-label]="'Mover ' + lead.title + ' a otra etapa'">
+                        <lucide-icon [img]="MoveRight" [size]="14" [strokeWidth]="2.5"></lucide-icon> <span>Mover</span>
+                      </button>
+                    }
                   </td>
                 </tr>
               }
@@ -408,7 +381,7 @@ function blankForm(stage: string): LeadForm {
     @if (detail(); as lead) {
       <!-- Mientras se edita, la ficha se oculta: así ESC y la flecha cierran solo el formulario. -->
       @if (!formOpen()) {
-      <app-form-page
+      <app-form-page side
         [title]="lead.title"
         [subtitle]="customerName(lead) + (customerPhone(lead) ? ' · ' + customerPhone(lead) : '')"
         backLabel="Seguimiento"
@@ -424,6 +397,28 @@ function blankForm(stage: string): LeadForm {
 
           <div class="detail-grid">
           <div class="detail-col">
+            <div class="contact-actions">
+              @if (lead.conversationId) {
+                <button type="button" class="btn btn-sm btn-primary" (click)="goToChat(lead)">
+                  <lucide-icon [img]="MessageSquare" [size]="14" [strokeWidth]="2.5"></lucide-icon> Abrir chat
+                </button>
+              }
+              @if (customerPhone(lead)) {
+                <a class="btn btn-sm btn-secondary" [href]="waLink(lead)" target="_blank" rel="noopener">
+                  <lucide-icon [img]="MessageSquare" [size]="14" [strokeWidth]="2.5"></lucide-icon> WhatsApp
+                </a>
+              }
+              @if (customerEmail(lead)) {
+                <a class="btn btn-sm btn-secondary" [href]="'mailto:' + customerEmail(lead)">
+                  <lucide-icon [img]="Mail" [size]="14" [strokeWidth]="2.5"></lucide-icon> Email
+                </a>
+              }
+              @if (canWork(lead)) {
+                <button class="btn btn-sm btn-ghost danger" (click)="removeLead(lead)">
+                  <lucide-icon [img]="Trash2" [size]="14" [strokeWidth]="2.5"></lucide-icon> Eliminar
+                </button>
+              }
+            </div>
             <div class="owner-bar" [class.pool]="!lead.ownerId">
               <span class="owner big" [class.me]="ownerIdOf(lead) === meId()">{{ ownerInitials(lead) }}</span>
               <div class="owner-info">
@@ -462,9 +457,9 @@ function blankForm(stage: string): LeadForm {
 
             <div class="stage-picker">
               @for (s of stages(); track s.key) {
-                <button class="stage-chip" [class.active]="lead.stage === s.key" [disabled]="!canWork(lead)"
+                <button type="button" class="stage-chip" [class.active]="lead.stage === s.key" [attr.aria-pressed]="lead.stage === s.key" [disabled]="!canWork(lead)"
                   [style.--chip]="s.color" (click)="moveTo(lead, s.key)">
-                  {{ s.label }}
+                  <span class="col-dot" [style.background]="s.color"></span>{{ s.label }}
                 </button>
               }
             </div>
@@ -499,28 +494,6 @@ function blankForm(stage: string): LeadForm {
               <p class="lost-note">Motivo de la pérdida: {{ lead.lostReason }}</p>
             }
 
-            <div class="contact-actions">
-              @if (customerPhone(lead)) {
-                <a class="btn btn-sm btn-secondary" [href]="waLink(lead)" target="_blank" rel="noopener">
-                  <lucide-icon [img]="MessageSquare" [size]="14" [strokeWidth]="2.5"></lucide-icon> WhatsApp
-                </a>
-              }
-              @if (customerEmail(lead)) {
-                <a class="btn btn-sm btn-secondary" [href]="'mailto:' + customerEmail(lead)">
-                  <lucide-icon [img]="Mail" [size]="14" [strokeWidth]="2.5"></lucide-icon> Email
-                </a>
-              }
-              @if (lead.conversationId) {
-                <button class="btn btn-sm btn-secondary" (click)="goToChat(lead)">
-                  <lucide-icon [img]="MessageSquare" [size]="14" [strokeWidth]="2.5"></lucide-icon> Ver conversación
-                </button>
-              }
-              @if (canWork(lead)) {
-                <button class="btn btn-sm btn-ghost danger" (click)="removeLead(lead)">
-                  <lucide-icon [img]="Trash2" [size]="14" [strokeWidth]="2.5"></lucide-icon> Eliminar
-                </button>
-              }
-            </div>
           </div>
 
           <div class="detail-col">
@@ -536,19 +509,19 @@ function blankForm(stage: string): LeadForm {
             <div class="activity-form">
               <div class="type-row">
                 @for (t of activityTypes; track t.key) {
-                  <button class="type-btn" [class.active]="newActivity.type === t.key" (click)="newActivity.type = t.key">
+                  <button type="button" class="type-btn" [class.active]="newActivity.type === t.key" [attr.aria-pressed]="newActivity.type === t.key" (click)="newActivity.type = t.key">
                     <lucide-icon [img]="t.icon" [size]="13" [strokeWidth]="2.5"></lucide-icon> {{ t.label }}
                   </button>
                 }
               </div>
-              <input class="input" [(ngModel)]="newActivity.title"
+              <input class="input" aria-label="Actividad" [(ngModel)]="newActivity.title"
                 [placeholder]="newActivity.type === 'task' ? 'Qué hay que hacer…' : 'Qué pasó…'"
                 (keydown.enter)="addActivity()" />
-              <textarea class="textarea" [(ngModel)]="newActivity.body" rows="2" placeholder="Detalle (opcional)"></textarea>
+              <textarea class="textarea" aria-label="Detalle de la actividad" [(ngModel)]="newActivity.body" rows="2" placeholder="Detalle (opcional)"></textarea>
               @if (newActivity.type === 'task') {
                 <div class="field">
-                  <label class="field-label">Vence</label>
-                  <input class="input" type="datetime-local" [(ngModel)]="newActivity.dueAt" />
+                  <label for="leads-campo-1" class="field-label">Vence</label>
+                  <input id="leads-campo-1" class="input" type="datetime-local" [(ngModel)]="newActivity.dueAt" />
                   @if (newActivity.dueAt) {
                     <label class="check">
                       <input type="checkbox" [(ngModel)]="newActivity.remindByWhatsApp" />
@@ -568,7 +541,7 @@ function blankForm(stage: string): LeadForm {
             }
 
             <!-- Historial -->
-            <h3 class="timeline-title">Historial</h3>
+            <h2 class="timeline-title">Historial</h2>
             @if (activities().length === 0) {
               <p class="muted">Todavía no hay actividad registrada.</p>
             }
@@ -586,7 +559,7 @@ function blankForm(stage: string): LeadForm {
                         </button>
                       }
                       @if (a.type !== 'stage_change' && a.type !== 'system' && a.type !== 'assignment' && canWork(lead)) {
-                        <button class="tl-del" (click)="removeActivity(a)" aria-label="Eliminar">
+                        <button class="tl-del" (click)="removeActivity(a)" [attr.aria-label]="'Eliminar ' + a.title">
                           <lucide-icon [img]="Trash2" [size]="13" [strokeWidth]="2.4"></lucide-icon>
                         </button>
                       }
@@ -636,14 +609,14 @@ function blankForm(stage: string): LeadForm {
 
           <div class="lead-form">
             <div class="field">
-              <label class="field-label">Título *</label>
-              <input class="input" [(ngModel)]="form.title" placeholder="Ej: Evento corporativo de fin de año" />
+              <label for="leads-campo-2" class="field-label">Título *</label>
+              <input id="leads-campo-2" class="input" [(ngModel)]="form.title" placeholder="Ej: Evento corporativo de fin de año" />
             </div>
 
             @if (!form._id) {
               <div class="field">
-                <label class="field-label">Cliente *</label>
-                <input class="input" [ngModel]="customerQuery()" (ngModelChange)="onCustomerSearch($event)"
+                <label for="leads-campo-3" class="field-label">Cliente *</label>
+                <input id="leads-campo-3" class="input" [ngModel]="customerQuery()" (ngModelChange)="onCustomerSearch($event)"
                   placeholder="Busca un contacto o escribe un nombre nuevo" />
                 @if (customerOptions().length > 0 && !form.customerId) {
                   <div class="options">
@@ -664,12 +637,12 @@ function blankForm(stage: string): LeadForm {
                 } @else if (customerQuery().trim()) {
                   <div class="field-row">
                     <div class="field">
-                      <label class="field-label">Teléfono del nuevo contacto</label>
-                      <input class="input" [(ngModel)]="form.newCustomerPhone" placeholder="51999888777" />
+                      <label for="leads-campo-4" class="field-label">Teléfono del nuevo contacto</label>
+                      <input id="leads-campo-4" class="input" [(ngModel)]="form.newCustomerPhone" placeholder="51999888777" />
                     </div>
                     <div class="field">
-                      <label class="field-label">Email</label>
-                      <input class="input" [(ngModel)]="form.newCustomerEmail" placeholder="cliente@correo.com" />
+                      <label for="leads-campo-5" class="field-label">Email</label>
+                      <input id="leads-campo-5" class="input" [(ngModel)]="form.newCustomerEmail" placeholder="cliente@correo.com" />
                     </div>
                   </div>
                 }
@@ -678,21 +651,21 @@ function blankForm(stage: string): LeadForm {
 
             <div class="field-row">
               <div class="field">
-                <label class="field-label">Etapa</label>
-                <select class="select" [(ngModel)]="form.stage">
+                <label for="leads-campo-6" class="field-label">Etapa</label>
+                <select id="leads-campo-6" class="select" [(ngModel)]="form.stage">
                   @for (s of stages(); track s.key) { <option [value]="s.key">{{ s.label }}</option> }
                 </select>
               </div>
               <div class="field">
-                <label class="field-label">Valor estimado</label>
-                <input class="input" type="number" min="0" [(ngModel)]="form.value" />
+                <label for="leads-campo-7" class="field-label">Valor estimado</label>
+                <input id="leads-campo-7" class="input" type="number" min="0" [(ngModel)]="form.value" />
               </div>
             </div>
 
             <div class="field-row">
               <div class="field">
-                <label class="field-label">Prioridad</label>
-                <select class="select" [(ngModel)]="form.priority">
+                <label for="leads-campo-8" class="field-label">Prioridad</label>
+                <select id="leads-campo-8" class="select" [(ngModel)]="form.priority">
                   <option value="low">Baja</option>
                   <option value="medium">Media</option>
                   <option value="high">Alta</option>
@@ -700,8 +673,8 @@ function blankForm(stage: string): LeadForm {
               </div>
               @if (!form._id) {
                 <div class="field">
-                  <label class="field-label">Responsable</label>
-                  <select class="select" [(ngModel)]="form.ownerId">
+                  <label for="leads-campo-9" class="field-label">Responsable</label>
+                  <select id="leads-campo-9" class="select" [(ngModel)]="form.ownerId">
                     <option [value]="meId()">Yo</option>
                     <option value="">Sin asignar (a la bolsa)</option>
                     @for (o of owners(); track o._id) {
@@ -713,19 +686,19 @@ function blankForm(stage: string): LeadForm {
             </div>
 
             <div class="field">
-              <label class="field-label">Cierre estimado</label>
-              <input class="input" type="date" [(ngModel)]="form.expectedCloseDate" />
+              <label for="leads-campo-10" class="field-label">Cierre estimado</label>
+              <input id="leads-campo-10" class="input" type="date" [(ngModel)]="form.expectedCloseDate" />
             </div>
 
             <div class="field">
-              <label class="field-label">Notas</label>
-              <textarea class="textarea" [(ngModel)]="form.description" rows="3" placeholder="Contexto de la oportunidad…"></textarea>
+              <label for="leads-campo-11" class="field-label">Notas</label>
+              <textarea id="leads-campo-11" class="textarea" [(ngModel)]="form.description" rows="3" placeholder="Contexto de la oportunidad…"></textarea>
             </div>
 
             @if (form._id && isLost(form.stage)) {
               <div class="field">
-                <label class="field-label">Motivo de la pérdida</label>
-                <input class="input" [(ngModel)]="form.lostReason" placeholder="Precio, tiempos, competencia…" />
+                <label for="leads-campo-12" class="field-label">Motivo de la pérdida</label>
+                <input id="leads-campo-12" class="input" [(ngModel)]="form.lostReason" placeholder="Precio, tiempos, competencia…" />
               </div>
             }
           </div>
@@ -734,7 +707,7 @@ function blankForm(stage: string): LeadForm {
 
     @if (moveSheet(); as ml) {
       <div class="overlay sheet-overlay" (click)="moveSheet.set(null)">
-        <div class="move-sheet" role="dialog" aria-modal="true" aria-labelledby="move-sheet-title" (click)="$event.stopPropagation()">
+        <div class="move-sheet" role="dialog" aria-modal="true" aria-labelledby="move-sheet-title" (click)="$event.stopPropagation()" appDialogFocus (dialogEscape)="moveSheet.set(null)">
           <span class="sheet-grip" aria-hidden="true"></span>
           <h3 id="move-sheet-title">Mover "{{ ml.title }}"</h3>
           <div class="move-list">
@@ -763,31 +736,18 @@ function blankForm(stage: string): LeadForm {
   `,
   styles: [`
     .page { width: 100%; box-sizing: border-box; padding: 32px 40px; }
-    .page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
-    .page-header h1 { margin: 0 0 4px; font-family: var(--font-heading); font-size: 26px; }
-    .page-sub { margin: 0; color: var(--color-text-muted); font-size: 13.5px; }
-    .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-
     .view-toggle { display: inline-flex; background: var(--color-bg-light); border: 1px solid var(--color-border); border-radius: var(--radius-pill); padding: 3px; }
     .view-btn { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 30px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--color-text-muted); cursor: pointer; transition: all var(--transition-fast); }
     .view-btn.active { background: var(--color-white); color: var(--color-brand); box-shadow: var(--shadow-sm); }
 
-    /* KPIs */
-    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 18px; }
-    .kpi { display: flex; align-items: center; gap: 14px; padding: 18px 20px; text-align: left; }
-    .kpi-action { border: 1px solid var(--color-border); cursor: pointer; font: inherit; }
-    .kpi-action.alert { border-color: rgba(239,68,68,.4); }
-    .kpi-action.pool { border-color: var(--color-brand); }
+    .kpis { display: grid; grid-template-columns: repeat(6, minmax(0, auto)); justify-content: space-between; gap: 4px; padding: 8px; margin-bottom: 14px; }
+    .kpi { display: flex; flex-direction: column; padding: 8px 14px; min-width: 0; text-align: left; }
+    .kpi-action { border: 0; background: none; border-radius: var(--radius-sm); cursor: pointer; font: inherit; color: inherit; }
+    .kpi-action:hover { background: var(--color-bg-app); }
     .kpi-action.on { background: var(--color-brand-light); }
-    .kpi-icon { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: var(--radius-pill); flex-shrink: 0; }
-    .kpi-value { display: block; font-family: var(--font-heading); font-size: 20px; font-weight: 700; line-height: 1.2; }
-    .kpi-label { display: block; font-size: 12.5px; color: var(--color-text-muted); margin-top: 2px; }
-
-    /* Toolbar */
-    .toolbar { display: flex; align-items: center; gap: 12px; padding: 12px 16px; margin-bottom: 18px; flex-wrap: wrap; }
-    .search-box { display: flex; align-items: center; gap: 8px; flex: 1 1 240px; padding: 0 14px; background: var(--color-bg-light); border-radius: var(--radius-pill); color: var(--color-text-muted); }
-    .search-input { flex: 1; border: 0; background: transparent; padding: 10px 0; font: inherit; font-size: 13.5px; outline: none; color: var(--color-text-main); }
-    .toolbar-select { max-width: 220px; }
+    .kpi-action.alert .kpi-value { color: var(--color-error-text); }
+    .kpi-value { font-family: var(--font-heading); font-size: 17px; font-weight: 700; line-height: 1.3; }
+    .kpi-label { font-size: 12.5px; color: var(--color-text-subtle); }
 
     /* Tablero */
     .board { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 12px; align-items: flex-start; }
@@ -795,35 +755,40 @@ function blankForm(stage: string): LeadForm {
     .column.drop-target { border-color: var(--color-brand); background: var(--color-brand-light); }
     .col-head { display: flex; align-items: center; gap: 8px; }
     .col-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
-    .col-title { font-size: 13px; font-weight: 700; }
-    .col-count { margin-left: auto; font-size: 11.5px; font-weight: 700; color: var(--color-text-muted); background: var(--color-white); padding: 2px 9px; border-radius: var(--radius-pill); }
-    .col-total { display: block; font-size: 11.5px; color: var(--color-text-muted); margin: 2px 0 12px 17px; }
+    .stage-select { display: none; }
+    .col-title { margin: 0; font-family: var(--font-base); font-size: 13px; font-weight: 700; }
+    .col-count { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--color-text-muted); background: var(--color-white); padding: 2px 9px; border-radius: var(--radius-pill); }
+    .col-total { display: block; font-size: 12px; color: var(--color-text-muted); margin: 2px 0 12px 17px; }
     .col-body { display: flex; flex-direction: column; gap: 10px; min-height: 60px; }
-    .col-empty { margin: 0; padding: 18px 8px; text-align: center; font-size: 11.5px; color: var(--color-text-muted); border: 1.5px dashed var(--color-border); border-radius: var(--radius-md); }
+    .col-empty { margin: 0; padding: 18px 8px; text-align: center; font-size: 12px; color: var(--color-text-muted); border: 1.5px dashed var(--color-border); border-radius: var(--radius-md); }
 
     .lead-card { background: var(--color-white); border-radius: var(--radius-md); padding: 13px 14px; box-shadow: var(--shadow-sm); cursor: pointer; display: flex; flex-direction: column; gap: 7px; transition: all var(--transition-fast); }
     .lead-card:hover { box-shadow: var(--shadow-md); transform: translateY(-1px); }
     .lead-card:active { cursor: grabbing; }
     .lead-top { display: flex; align-items: flex-start; gap: 7px; }
-    .lead-top h4 { margin: 0; font-size: 13.5px; font-weight: 650; line-height: 1.35; }
+    .lead-top h3 { margin: 0; font-family: var(--font-base); font-size: 14px; line-height: 1.35; min-width: 0; }
+    .lead-open { padding: 0; border: 0; border-radius: 4px; background: none; font: inherit; font-size: 14px; font-weight: 650; text-align: left; color: var(--color-text-main); cursor: pointer; overflow-wrap: anywhere; }
+    .lead-card.open { box-shadow: inset 0 0 0 2px var(--color-brand); }
+    tr.open td { background: var(--color-bg-app); }
+    .stage-tag { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; }
     .prio { width: 7px; height: 7px; border-radius: 50%; margin-top: 5px; flex-shrink: 0; background: var(--color-text-muted); }
     .prio[data-p="high"] { background: var(--color-error); }
     .prio[data-p="medium"] { background: var(--color-warning); }
     .prio[data-p="low"] { background: var(--color-success); }
     .lead-customer { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--color-text-muted); }
-    .lead-value { font-size: 12.5px; font-weight: 700; color: var(--color-success); }
-    .no-value { align-self: flex-start; font-size: 11.5px; }
-    .next-action { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--color-text-muted); background: var(--color-bg-light); padding: 4px 8px; border-radius: var(--radius-pill); }
-    .next-action.overdue { background: #FEE2E2; color: #B91C1C; font-weight: 600; }
+    .lead-value { font-size: 12.5px; font-weight: 700; color: var(--color-success-text); }
+    .no-value { align-self: flex-start; font-size: 12px; }
+    .next-action { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--color-text-muted); background: var(--color-bg-light); padding: 4px 8px; border-radius: var(--radius-pill); }
+    .next-action.overdue { background: var(--color-white); box-shadow: inset 0 0 0 1px currentColor; color: var(--color-error-text); font-weight: 600; }
     .lead-foot { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
-    .tag { font-size: 10.5px; font-weight: 600; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--color-brand-light); color: var(--color-brand); }
+    .tag { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--color-brand-light); color: var(--color-brand-text); }
     .lead-card.pool { box-shadow: inset 0 0 0 1.5px var(--color-brand-light), var(--shadow-sm); }
     .lead-card.locked { cursor: pointer; }
     .lead-card.locked:active { cursor: not-allowed; }
     .take-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: var(--radius-pill); padding: 4px 10px;
-      background: var(--color-brand); color: var(--color-white); font: 600 11px var(--font-base); cursor: pointer; transition: transform var(--transition-fast); }
+      background: var(--color-brand); color: var(--color-white); font: 600 12px var(--font-base); cursor: pointer; transition: transform var(--transition-fast); }
     .take-btn:hover { transform: scale(1.05); }
-    .owner.me { background: var(--color-brand-light); color: var(--color-brand); }
+    .owner.me { background: var(--color-brand-light); color: var(--color-brand-text); }
     .owner { margin-left: auto; width: 24px; height: 24px; border-radius: 50%; background: var(--color-bg-app); color: var(--color-text-muted); font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
 
     .skeleton-col { flex: 0 0 268px; height: 260px; border-radius: var(--radius-lg); background: linear-gradient(90deg, var(--color-bg-light) 25%, #F1F5F9 50%, var(--color-bg-light) 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; }
@@ -831,22 +796,22 @@ function blankForm(stage: string): LeadForm {
 
     /* Lista */
     table { width: 100%; border-collapse: collapse; }
-    th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-muted); padding: 12px 16px; border-bottom: 1px solid var(--color-border); }
+    th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-muted); padding: 12px 16px; border-bottom: 1px solid var(--color-border); }
     td { padding: 14px 16px; font-size: 13.5px; border-bottom: 1px solid var(--color-border); }
     tbody tr { cursor: pointer; transition: background var(--transition-fast); }
     tbody tr:hover { background: var(--color-bg-light); }
     td.right { text-align: right; color: var(--color-text-muted); }
     .empty-row { text-align: center; color: var(--color-text-muted); padding: 32px; }
-    .prio-inline { margin-left: 8px; font-size: 10.5px; font-weight: 600; color: var(--color-text-muted); }
-    .prio-inline[data-p="high"] { color: var(--color-error); }
-    .badge { font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: var(--radius-pill); }
+    .prio-inline { margin-left: 8px; font-size: 12px; font-weight: 600; color: var(--color-text-muted); }
+    .prio-inline[data-p="high"] { color: var(--color-error-text); }
+    .badge { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: var(--radius-pill); }
     .muted { color: var(--color-text-muted); }
-    .overdue-text { color: #B91C1C; font-weight: 600; }
+    .overdue-text { color: var(--color-error-text); font-weight: 600; }
     .score-why { display: flex; flex-direction: column; gap: 6px; padding: 16px 20px; margin-bottom: 16px; }
     .score-why p { margin: 0; font-size: 13px; color: var(--color-text-muted); }
 
     /* Ficha a pantalla completa: datos a la izquierda, actividad a la derecha */
-    .detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+    .detail-grid { display: grid; grid-template-columns: repeat(var(--form-cols, 2), minmax(0, 1fr)); gap: 32px; align-items: start; }
     .detail-col { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
     .lead-form { display: flex; flex-direction: column; gap: 14px; }
 
@@ -855,28 +820,28 @@ function blankForm(stage: string): LeadForm {
     .owner.big { margin-left: 0; width: 36px; height: 36px; font-size: 12px; background: var(--color-white); }
     .owner-info { display: flex; flex-direction: column; flex: 1; min-width: 120px; }
     .owner-info strong { font-size: 13.5px; }
-    .owner-info small { font-size: 11.5px; color: var(--color-text-muted); }
+    .owner-info small { font-size: 12px; color: var(--color-text-muted); }
     .owner-actions { display: flex; gap: 6px; flex-wrap: wrap; }
     .lock-note { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--color-text-muted); }
     .stage-chip:disabled { cursor: not-allowed; opacity: 0.55; }
     .stage-picker { display: flex; flex-wrap: wrap; gap: 6px; }
-    .stage-chip { border: 1.5px solid var(--color-border); background: var(--color-white); color: var(--color-text-muted); font-size: 11.5px; font-weight: 600; padding: 6px 12px; border-radius: var(--radius-pill); cursor: pointer; transition: all var(--transition-fast); }
-    .stage-chip:hover { border-color: var(--chip); color: var(--chip); }
-    .stage-chip.active { background: var(--chip); border-color: var(--chip); color: #fff; }
+    .stage-chip { display: inline-flex; align-items: center; gap: 7px; border: 1.5px solid var(--color-border); background: var(--color-white); color: var(--color-text-muted); font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: var(--radius-pill); cursor: pointer; transition: all var(--transition-fast); }
+    .stage-chip:hover { border-color: var(--chip); }
+    .stage-chip.active { border-color: var(--chip); box-shadow: inset 0 0 0 1px var(--chip); color: var(--color-text-main); }
 
     .facts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
     .fact { background: var(--color-bg-light); border-radius: var(--radius-md); padding: 10px 14px; }
-    .fact-label { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-muted); margin-bottom: 2px; }
+    .fact-label { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-muted); margin-bottom: 2px; }
     .fact strong { font-size: 13.5px; }
     .description { margin: 0; font-size: 13.5px; line-height: 1.6; white-space: pre-wrap; }
-    .lost-note { margin: 0; padding: 10px 14px; background: #FEF2F2; color: #B91C1C; border-radius: var(--radius-md); font-size: 12.5px; }
+    .lost-note { margin: 0; padding: 10px 14px; background: var(--color-bg-app); color: var(--color-error-text); border-radius: var(--radius-md); font-size: 12.5px; }
     .contact-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-    .btn-ghost.danger { color: var(--color-error); }
+    .btn-ghost.danger { color: var(--color-error-text); }
 
     .activity-form { display: flex; flex-direction: column; gap: 10px; padding: 16px; background: var(--color-bg-light); border-radius: var(--radius-lg); }
     .type-row { display: flex; flex-wrap: wrap; gap: 6px; }
-    .type-btn { display: inline-flex; align-items: center; gap: 5px; border: 1.5px solid var(--color-border); background: var(--color-white); color: var(--color-text-muted); font-size: 11.5px; font-weight: 600; padding: 6px 11px; border-radius: var(--radius-pill); cursor: pointer; transition: all var(--transition-fast); }
-    .type-btn.active { border-color: var(--color-brand); background: var(--color-brand-light); color: var(--color-brand); }
+    .type-btn { display: inline-flex; align-items: center; gap: 5px; border: 1.5px solid var(--color-border); background: var(--color-white); color: var(--color-text-muted); font-size: 12px; font-weight: 600; padding: 6px 11px; border-radius: var(--radius-pill); cursor: pointer; transition: all var(--transition-fast); }
+    .type-btn.active { border-color: var(--color-brand); background: var(--color-brand-light); color: var(--color-brand-text); }
 
     .timeline-title { margin: 4px 0 0; font-family: var(--font-heading); font-size: 15px; }
     .timeline { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
@@ -889,14 +854,14 @@ function blankForm(stage: string): LeadForm {
     .tl-dot[data-type="assignment"] { background: var(--color-text-main); }
     .tl-body { flex: 1; }
     .tl-head { display: flex; align-items: center; gap: 8px; }
-    .tl-type { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-muted); }
-    .tl-at { font-size: 11px; color: var(--color-text-muted); }
+    .tl-type { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-muted); }
+    .tl-at { font-size: 12px; color: var(--color-text-muted); }
     .tl-check, .tl-del { margin-left: auto; border: 0; background: transparent; color: var(--color-text-muted); cursor: pointer; display: inline-flex; padding: 2px; }
-    .tl-del:hover { color: var(--color-error); }
-    .tl-check:hover { color: var(--color-success); }
+    .tl-del:hover { color: var(--color-error-text); }
+    .tl-check:hover { color: var(--color-success-text); }
     .tl-text { margin: 2px 0 0; font-size: 13.5px; line-height: 1.5; }
     .tl-note { margin: 3px 0 0; font-size: 12.5px; color: var(--color-text-muted); white-space: pre-wrap; }
-    .tl-due { display: inline-block; margin-top: 4px; font-size: 11px; color: var(--color-text-muted); }
+    .tl-due { display: inline-block; margin-top: 4px; font-size: 12px; color: var(--color-text-muted); }
     .tl-item.done .tl-text { text-decoration: line-through; color: var(--color-text-muted); }
 
     .field { display: flex; flex-direction: column; gap: 6px; }
@@ -911,13 +876,13 @@ function blankForm(stage: string): LeadForm {
     .option:last-child { border-bottom: 0; }
     .option:hover { background: var(--color-bg-light); }
     .option strong { font-size: 13px; }
-    .option span { font-size: 11.5px; color: var(--color-text-muted); }
-    .picked { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 6px 8px 6px 12px; background: var(--color-brand-light); color: var(--color-brand); border-radius: var(--radius-pill); font-size: 12px; font-weight: 600; }
+    .option span { font-size: 12px; color: var(--color-text-muted); }
+    .picked { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 6px 8px 6px 12px; background: var(--color-brand-light); color: var(--color-brand-text); border-radius: var(--radius-pill); font-size: 12px; font-weight: 600; }
     .chip-x { display: inline-flex; border: 0; background: transparent; color: inherit; cursor: pointer; padding: 0; }
 
     /* "Mover a…" (HU36) */
     .move-btn { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--color-border); border-radius: var(--radius-pill);
-      padding: 4px 10px; background: var(--color-white); color: var(--color-text-muted); font: 600 11px var(--font-base); cursor: pointer; }
+      padding: 4px 10px; background: var(--color-white); color: var(--color-text-muted); font: 600 12px var(--font-base); cursor: pointer; }
     .lead-foot .owner + .move-btn, .lead-foot .take-btn + .move-btn { margin-left: 6px; }
     .lead-foot > .move-btn:first-child { margin-left: auto; }
     .overlay { position: fixed; inset: 0; background: rgba(15,23,42,0.45); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; z-index: 100; }
@@ -942,19 +907,18 @@ function blankForm(stage: string): LeadForm {
     }
 
     @media (max-width: 768px) {
-      .search-input { font-size: 16px; }
-      /* Tablero: una columna por pantalla, que encaja al deslizar. */
-      .board { scroll-snap-type: x mandatory; scroll-padding-left: 4px; }
-      .column { flex-basis: calc(100% - 40px); scroll-snap-align: start; }
-      /* Cada oportunidad es una tarjeta (.table-cards): la flecha de "abrir"
-         no aporta nada ahí, la fila entera ya es pulsable. */
-      .table-cards td.right { display: none; }
+      .stage-select { display: block; margin-bottom: 12px; }
+      .stage-select .select { width: 100%; min-height: 46px; font-weight: 600; }
+      .board { display: block; overflow: visible; }
+      .column { display: none; }
+      .column.shown { display: block; }
+      .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .kpi { padding: 6px 8px; }
+      .kpi-value { font-size: 15px; }
+      /* Cada oportunidad es una tarjeta (.table-cards). */
+      .table-cards td.right { justify-content: flex-end; }
       .table-cards .empty-row { text-align: center; }
       .detail-grid { grid-template-columns: 1fr; gap: 18px; }
-    }
-
-    @media (max-width: 640px) {
-      .hide-sm { display: none; }
     }
 
     @media (max-width: 720px) {
@@ -972,15 +936,10 @@ export class LeadsComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private auth = inject(AuthService);
 
-  readonly Plus = Plus; readonly X = X; readonly Trash2 = Trash2; readonly Search = Search;
-  readonly Target = Target; readonly TrendingUp = TrendingUp; readonly Trophy = Trophy;
-  readonly CalendarClock = CalendarClock; readonly AlertTriangle = AlertTriangle;
-  readonly User = User; readonly Phone = Phone; readonly Mail = Mail;
-  readonly MessageSquare = MessageSquare; readonly CheckCircle2 = CheckCircle2;
-  readonly Circle = Circle; readonly Clock = Clock; readonly LayoutGrid = LayoutGrid;
-  readonly ListIcon = ListIcon; readonly Filter = Filter; readonly Flame = Flame; readonly ArrowRight = ArrowRight;
-  readonly Coins = Coins; readonly Pencil = Pencil; readonly Hand = Hand;
-  readonly Forward = Forward; readonly Undo2 = Undo2; readonly Lock = Lock; readonly Inbox = Inbox;
+  readonly Plus = Plus; readonly X = X; readonly Trash2 = Trash2; readonly User = User; readonly Mail = Mail;
+  readonly MessageSquare = MessageSquare; readonly CheckCircle2 = CheckCircle2; readonly Circle = Circle; readonly Clock = Clock;
+  readonly LayoutGrid = LayoutGrid; readonly ListIcon = ListIcon; readonly Pencil = Pencil; readonly Hand = Hand;
+  readonly Forward = Forward; readonly Undo2 = Undo2; readonly Lock = Lock;
   readonly Settings2 = Settings2;
 
   meId = computed(() => this.auth.currentUser()?.id ?? '');
@@ -1030,6 +989,8 @@ export class LeadsComponent implements OnInit {
   search = signal('');
   ownerFilter = signal('');
   overdue = signal(false);
+  /** Por cerrar esta semana (HU144). */
+  closing = signal(false);
   /** Puntaje (HU70): filtro por temperatura y orden por puntaje. */
   heatFilter = signal('');
   byScore = signal(false);
@@ -1070,11 +1031,53 @@ export class LeadsComponent implements OnInit {
   /** Oportunidades por etapa según el tablero cargado. */
   stageCounts = computed(() =>
     Object.fromEntries(this.columns().map(c => [c.stage, c.count])) as Record<string, number>);
-  hasFilters = computed(() => !!(this.search().trim() || this.ownerFilter() || this.overdue()));
+  hasFilters = computed(() => !!(this.search().trim() || this.ownerFilter() || this.overdue() || this.closing() || this.heatFilter()));
+
+  /** Etapa a la vista en el móvil: la elegida o la primera con oportunidades. */
+  pickedStage = signal('');
+  mobileStage = computed(() => {
+    const cols = this.columns();
+    return (cols.find(c => c.stage === this.pickedStage()) ?? cols.find(c => c.count > 0) ?? cols[0])?.stage ?? '';
+  });
+
+  /** Lo aplicado, para verlo y quitarlo sin abrir el panel. */
+  chips = computed<FilterChip[]>(() => {
+    const out: FilterChip[] = [];
+    const owner = this.ownerFilter();
+    if (owner) out.push({ key: 'owner', label: owner === 'me' ? 'Mías' : owner === 'none' ? 'Sin asignar' : this.owners().find(o => o._id === owner)?.name ?? 'Responsable' });
+    const heat = this.heatFilter();
+    if (heat) out.push({ key: 'heat', label: ({ hot: 'Calientes', warm: 'Tibios', cold: 'Fríos' } as Record<string, string>)[heat] });
+    if (this.overdue()) out.push({ key: 'overdue', label: 'Con tarea vencida' });
+    if (this.closing()) out.push({ key: 'closing', label: 'Por cerrar' });
+    if (this.byScore()) out.push({ key: 'score', label: 'Mejores primero' });
+    return out;
+  });
+
+  removeFilter(key: string) {
+    if (key === 'score') return this.byScore.set(false);
+    if (key === 'owner') this.ownerFilter.set('');
+    if (key === 'heat') this.heatFilter.set('');
+    if (key === 'overdue') this.overdue.set(false);
+    if (key === 'closing') this.closing.set(false);
+    this.load(false);
+  }
+
+  clearFilters() {
+    this.ownerFilter.set('');
+    this.heatFilter.set('');
+    this.overdue.set(false);
+    this.closing.set(false);
+    this.byScore.set(false);
+    this.load(false);
+  }
 
   // ESC: la ficha, el formulario y el embudo (pantallas completas) lo manejan solos.
 
   ngOnInit() {
+    // Desde Inicio se entra ya filtrado: /leads?overdue=1 o ?closing=1.
+    const params = this.route.snapshot.queryParamMap;
+    this.overdue.set(params.has('overdue'));
+    this.closing.set(params.has('closing'));
     this.loadStages();
     this.loadOwners();
     this.load();
@@ -1093,6 +1096,7 @@ export class LeadsComponent implements OnInit {
     if (this.search().trim()) params.set('q', this.search().trim());
     if (this.ownerFilter()) params.set('ownerId', this.ownerFilter());
     if (this.overdue()) params.set('overdue', 'true');
+    if (this.closing()) params.set('closing', 'true');
     if (this.heatFilter()) params.set('heat', this.heatFilter());
     const query = params.toString();
     this.http.get<Column[]>(`${API}/leads/board${query ? `?${query}` : ''}`).subscribe({
@@ -1142,7 +1146,9 @@ export class LeadsComponent implements OnInit {
   }
 
   setOwner(id: string) { this.ownerFilter.set(id); this.load(false); }
-  toggleOverdue() { this.overdue.update(v => !v); this.load(false); }
+  setClosing(v: boolean) { this.closing.set(v); this.load(false); }
+  setOverdue(v: boolean) { this.overdue.set(v); this.load(false); }
+  toggleOverdue() { this.setOverdue(!this.overdue()); }
   setHeat(v: string) { this.heatFilter.set(v); this.load(false); }
 
   // ── Drag & drop ──
@@ -1230,7 +1236,10 @@ export class LeadsComponent implements OnInit {
   }
 
   // ── Ficha ──
-  openDetail(lead: Lead) {
+  openDetail(lead: Lead, event?: Event) {
+    event?.stopPropagation();
+    // Con la ficha al lado se puede volver a pulsar la misma: no se pierde lo que se escribía.
+    if (this.detail()?._id === lead._id) return;
     this.detail.set(lead);
     this.activities.set([]);
     this.newActivity = { type: 'note', title: '', body: '', dueAt: '', remindByWhatsApp: false };

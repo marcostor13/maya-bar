@@ -18,6 +18,7 @@ import {
   newId, normalizeDesign,
 } from './email-design';
 import { VariableChipsComponent, insertAtCursor } from './variable-chips';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 type ErrorLike = { error?: { message?: string } };
 
@@ -35,9 +36,9 @@ const PALETTE: EmailBlockType[] = ['header', 'text', 'image', 'button', 'columns
 @Component({
   selector: 'app-email-editor',
   standalone: true,
-  imports: [LucideAngularModule, VariableChipsComponent],
+  imports: [DialogFocusDirective, LucideAngularModule, VariableChipsComponent],
   template: `
-    <div class="editor" role="dialog" aria-modal="true" aria-label="Editor de plantilla de email">
+    <div class="editor" role="dialog" aria-modal="true" aria-label="Editor de plantilla de email" appDialogFocus (dialogEscape)="onEscape()">
       <!-- Barra superior -->
       <header class="bar">
         <input class="input name-input" [value]="name()" (input)="name.set($any($event.target).value)"
@@ -155,7 +156,7 @@ const PALETTE: EmailBlockType[] = ['header', 'text', 'image', 'button', 'columns
                       <input class="input" [value]="b.props.logoUrl || ''" (input)="set(b, 'logoUrl', $any($event.target).value)" placeholder="https://…" />
                       <label class="btn btn-secondary btn-sm btn-icon" [class.busy]="uploading()" aria-label="Subir logo">
                         <lucide-icon [img]="uploading() ? RefreshCw : Upload" [size]="14"></lucide-icon>
-                        <input type="file" accept="image/*" hidden (change)="upload($event, b, 'logoUrl')" />
+                        <input type="file" accept="image/*" class="sr-only" aria-label="Subir logo" (change)="upload($event, b, 'logoUrl')" />
                       </label>
                     </div>
                   </div>
@@ -187,7 +188,7 @@ const PALETTE: EmailBlockType[] = ['header', 'text', 'image', 'button', 'columns
                       <input class="input" [value]="b.props.src || ''" (input)="set(b, 'src', $any($event.target).value)" placeholder="https://…" />
                       <label class="btn btn-secondary btn-sm btn-icon" [class.busy]="uploading()" aria-label="Subir imagen">
                         <lucide-icon [img]="uploading() ? RefreshCw : Upload" [size]="14"></lucide-icon>
-                        <input type="file" accept="image/*" hidden (change)="upload($event, b, 'src')" />
+                        <input type="file" accept="image/*" class="sr-only" aria-label="Subir imagen" (change)="upload($event, b, 'src')" />
                       </label>
                     </div>
                   </div>
@@ -310,7 +311,7 @@ const PALETTE: EmailBlockType[] = ['header', 'text', 'image', 'button', 'columns
     </div>
 
     @if (testOpen()) {
-      <div class="overlay" (click)="testOpen.set(false)" role="dialog" aria-modal="true" aria-label="Enviar prueba">
+      <div class="overlay" (click)="testOpen.set(false)" role="dialog" aria-modal="true" aria-label="Enviar prueba" appDialogFocus (dialogEscape)="testOpen.set(false)">
         <div class="modal card" (click)="$event.stopPropagation()">
           <h3>Enviar una prueba</h3>
           <p class="hint">Llega con datos de ejemplo en lugar de las variables.</p>
@@ -379,7 +380,7 @@ const PALETTE: EmailBlockType[] = ['header', 'text', 'image', 'button', 'columns
     .tool { width:24px; height:24px; display:grid; place-items:center; border:none; background:none; cursor:pointer;
       border-radius:var(--radius-sm); color:var(--color-text-muted); }
     .tool:hover:not(:disabled) { background:var(--color-white); color:var(--color-brand); }
-    .tool.danger:hover:not(:disabled) { color:var(--color-error); }
+    .tool.danger:hover:not(:disabled) { color:var(--color-error-text); }
     .tool:disabled { opacity:.3; cursor:default; }
 
     .field { display:flex; flex-direction:column; gap:6px; }

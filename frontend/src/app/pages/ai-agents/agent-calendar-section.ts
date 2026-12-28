@@ -114,7 +114,7 @@ const TIME_ZONES = [
         <div class="notice" role="status">
           <lucide-icon [img]="TriangleAlert" [size]="16" [strokeWidth]="2"></lucide-icon>
           <span>No hay calendarios conectados. Conecta Google Calendar o Outlook en
-            <a routerLink="/settings">Configuración → Calendario</a>; sin eso el agente dirá que un asesor confirmará la cita.</span>
+            <a routerLink="/settings/calendario">Configuración → Calendario</a>; sin eso el agente dirá que un asesor confirmará la cita.</span>
         </div>
       }
 
@@ -216,14 +216,14 @@ const TIME_ZONES = [
     .label { font-size: 13px; font-weight: 600; color: var(--color-text-main); }
     .hint { font-size: 12px; color: var(--color-text-muted); display: inline-flex; align-items: center; gap: 6px; }
     .hint.lead { display: block; margin-bottom: 16px; }
-    .hint.error { color: var(--color-error); }
+    .hint.error { color: var(--color-error-text); }
     .row-between { flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
     .grid.three { grid-template-columns: repeat(3, 1fr); }
     .textarea { resize: vertical; min-height: 80px; }
     .notice { display: flex; align-items: flex-start; gap: 8px; padding: 12px 14px; margin-bottom: 18px; border-radius: var(--radius-lg);
       border: 1px solid var(--color-warning); background: var(--color-bg-app); color: var(--color-text-main); font-size: 13px; }
-    .notice lucide-icon { color: var(--color-warning); flex-shrink: 0; margin-top: 1px; }
+    .notice lucide-icon { color: var(--color-warning-text); flex-shrink: 0; margin-top: 1px; }
     .notice a { color: var(--color-brand); font-weight: 600; }
     .days { display: flex; flex-direction: column; gap: 8px; }
     .day { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 40px; }

@@ -9,6 +9,7 @@ import { environment } from '../../environments/environment';
 import { AccountsApiService } from '../core/api/accounts-api.service';
 import { ToastService } from './toast';
 import type { ChannelKey } from './models/accounts.model';
+import { DialogFocusDirective } from './dialog-focus';
 
 interface AgentLite {
   _id: string;
@@ -37,11 +38,11 @@ const POLL_MS = 3000;
 @Component({
   selector: 'app-channel-connect-wizard',
   standalone: true,
-  imports: [LucideAngularModule, RouterLink, FormsModule],
+  imports: [DialogFocusDirective, LucideAngularModule, RouterLink, FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="overlay" (click)="close()">
-      <div class="modal card animate-fade-in" role="dialog" aria-modal="true" [attr.aria-label]="'Conexión de ' + channelName()" (click)="$event.stopPropagation()">
+      <div class="modal card animate-fade-in" role="dialog" aria-modal="true" [attr.aria-label]="'Conexión de ' + channelName()" (click)="$event.stopPropagation()" appDialogFocus (dialogEscape)="close()">
         <button class="btn btn-ghost btn-icon btn-sm close" (click)="close()" aria-label="Cerrar">
           <lucide-icon [img]="X" [size]="16"></lucide-icon>
         </button>
@@ -110,7 +111,7 @@ const POLL_MS = 3000;
     .steps li.active { background: var(--color-brand); color: var(--color-white); border-color: var(--color-brand); }
     .steps li.done { background: var(--color-success); color: var(--color-white); border-color: var(--color-success); }
     .hero { width: 64px; height: 64px; margin: 0 auto 14px; border-radius: var(--radius-pill); display: grid; place-items: center; background: var(--color-brand-light); color: var(--color-brand); }
-    .hero.ok { background: color-mix(in srgb, var(--color-success) 14%, transparent); color: var(--color-success); }
+    .hero.ok { background: color-mix(in srgb, var(--color-success) 14%, transparent); color: var(--color-success-text); }
     h2 { font-family: var(--font-heading); font-size: 19px; margin: 0 0 8px; }
     .muted { color: var(--color-text-muted); font-size: 14px; line-height: 1.5; margin: 0 0 16px; }
     .label { display: block; text-align: left; font-size: 13px; font-weight: 600; margin-bottom: 6px; }

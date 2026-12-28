@@ -148,7 +148,7 @@ interface PlatformUser {
     .td-access { font-size: 13px; color: var(--color-text-muted); white-space: nowrap; }
     .actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
     .actions .btn { display: inline-flex; align-items: center; gap: 4px; }
-    .danger-text { color: var(--color-error); }
+    .danger-text { color: var(--color-error-text); }
     @media (max-width: 768px) {
       .page { padding: 20px 16px; }
       .search { flex-wrap: wrap; }

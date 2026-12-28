@@ -137,7 +137,7 @@ const STATUS: Record<RecoveryStatus, { label: string; cls: string; cta: string }
     .plan-card:hover, .plan-card:focus-visible { transform: translateY(-4px); box-shadow: var(--shadow-lg); outline: none; }
     .plan-top { display: flex; justify-content: space-between; align-items: center; }
     .del { color: var(--color-text-muted) !important; }
-    .del:hover { color: var(--color-error) !important; background: #FEF2F2 !important; }
+    .del:hover { color: var(--color-error-text) !important; background: #FEF2F2 !important; }
     .plan-name { font: 600 18px var(--font-heading); margin: 14px 0 4px; overflow-wrap: anywhere; }
     .plan-headline { font-size: 13px; color: var(--color-text-muted); margin: 0; line-height: 1.5; }
     .seg-dots { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
@@ -146,7 +146,7 @@ const STATUS: Record<RecoveryStatus, { label: string; cls: string; cta: string }
     .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
     .plan-stats { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 16px; font-size: 13px; color: var(--color-text-muted); }
     .plan-stats span { display: inline-flex; align-items: center; gap: 5px; }
-    .plan-stats .sent { color: var(--color-success); font-weight: 600; }
+    .plan-stats .sent { color: var(--color-success-text); font-weight: 600; }
     .bar { height: 6px; background: var(--color-bg-app); border-radius: var(--radius-pill); overflow: hidden; margin-top: 10px; }
     .bar span { display: block; height: 100%; background: var(--color-success); transition: width var(--transition-smooth); }
     .bar span.ai { background: var(--color-ai); }

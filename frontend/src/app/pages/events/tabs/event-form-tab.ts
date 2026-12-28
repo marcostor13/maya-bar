@@ -164,14 +164,14 @@ const FIELD_TYPE_LABELS: Record<FormFieldType, string> = {
             <div class="field-edit-card">
               <div class="field-edit-row">
                 <div class="field flex-1">
-                  <label class="field-label">Pregunta</label>
-                  <input class="input" [value]="editDraft.label"
+                  <label for="event-form-tab-campo-1" class="field-label">Pregunta</label>
+                  <input id="event-form-tab-campo-1" class="input" [value]="editDraft.label"
                     (input)="editDraft.label = $any($event.target).value"
                     placeholder="Ej: ¿Tienes alguna restricción alimentaria?" autofocus />
                 </div>
                 <div class="field" style="width:160px">
-                  <label class="field-label">Tipo</label>
-                  <select class="input" [value]="editDraft.type"
+                  <label for="event-form-tab-campo-2" class="field-label">Tipo</label>
+                  <select id="event-form-tab-campo-2" class="input" [value]="editDraft.type"
                     (change)="editDraft.type = $any($event.target).value">
                     <option value="text">Texto corto</option>
                     <option value="textarea">Texto largo</option>
@@ -186,8 +186,8 @@ const FIELD_TYPE_LABELS: Record<FormFieldType, string> = {
               </div>
               @if (editDraft.type === 'select') {
                 <div class="field mt-3">
-                  <label class="field-label">Opciones (separadas por coma)</label>
-                  <input class="input" [value]="editDraft.optionsStr"
+                  <label for="event-form-tab-campo-3" class="field-label">Opciones (separadas por coma)</label>
+                  <input id="event-form-tab-campo-3" class="input" [value]="editDraft.optionsStr"
                     (input)="editDraft.optionsStr = $any($event.target).value"
                     placeholder="Ej: Vegano, Sin gluten, Normal" />
                 </div>
@@ -267,7 +267,7 @@ const FIELD_TYPE_LABELS: Record<FormFieldType, string> = {
     /* ── Btn icon xs ── */
     .btn-icon-xs { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border: none; background: none; border-radius: 8px; cursor: pointer; color: var(--color-text-muted); transition: all 0.15s; }
     .btn-icon-xs:hover:not(:disabled) { background: var(--color-bg-app); color: var(--color-text-main); }
-    .btn-icon-xs.danger:hover:not(:disabled) { background: #fee2e2; color: var(--color-error); }
+    .btn-icon-xs.danger:hover:not(:disabled) { background: #fee2e2; color: var(--color-error-text); }
     .btn-icon-xs:disabled { opacity: 0.3; cursor: not-allowed; }
     /* Con el dedo, acciones de 40 px (HU29). */
     @media (hover: none), (max-width: 768px) { .btn-icon-xs { width: 40px; height: 40px; } }

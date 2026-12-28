@@ -124,7 +124,7 @@ describe('Reportes configurables (HU64)', () => {
     expect(el.querySelector('[aria-label="Exportar CSV"]')).toBeTruthy();
   });
 
-  it('el dashboard muestra los fijados y nada si no hay', async () => {
+  it('el dashboard muestra los fijados y, si no hay, cómo fijarlos', async () => {
     await configure('MARKETING');
     const f = TestBed.createComponent(PinnedReportsCardComponent);
     f.detectChanges();
@@ -137,7 +137,8 @@ describe('Reportes configurables (HU64)', () => {
     g.detectChanges();
     http.expectOne(`${BASE}/pinned`).flush([]);
     g.detectChanges();
-    expect((g.nativeElement as HTMLElement).textContent?.trim()).toBe('');
+    expect((g.nativeElement as HTMLElement).textContent).toContain('Sin reportes fijados');
+    expect((g.nativeElement as HTMLElement).querySelector('a')!.getAttribute('href')).toBe('/reportes');
   });
 
   it('la línea y los sufijos de métrica', async () => {

@@ -4,6 +4,7 @@ import { LucideAngularModule, Presentation, Copy, X } from 'lucide-angular';
 import { ToastService } from '../../shared/toast';
 import { ConfirmService } from '../../shared/confirm';
 import { environment } from '../../../environments/environment';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 export interface DemoAccess {
   tenantId: string;
@@ -17,7 +18,7 @@ export interface DemoAccess {
 @Component({
   selector: 'app-demo-reset',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [DialogFocusDirective, LucideAngularModule],
   template: `
     <button type="button" class="btn btn-secondary" (click)="reset()" [disabled]="busy()" data-test="demo-reset">
       <lucide-icon [img]="Presentation" [size]="16" /> {{ busy() ? 'Preparando demo…' : 'Crear / restablecer demo' }}
@@ -25,7 +26,7 @@ export interface DemoAccess {
 
     @if (access(); as a) {
       <div class="overlay" (click)="close()">
-        <div class="card modal animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="demo-title" (click)="$event.stopPropagation()">
+        <div class="card modal animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="demo-title" (click)="$event.stopPropagation()" appDialogFocus (dialogEscape)="close()">
           <div class="head">
             <h2 id="demo-title">Cuenta demo lista</h2>
             <button type="button" class="btn btn-ghost btn-icon" (click)="close()" aria-label="Cerrar"><lucide-icon [img]="X" [size]="18" /></button>

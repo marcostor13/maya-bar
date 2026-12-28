@@ -21,8 +21,8 @@ const LOGO_MAX_BYTES = 5 * 1024 * 1024;
       <form [formGroup]="form" (ngSubmit)="saveEvent()">
 
         <div class="field mb-5">
-          <label class="field-label">Título del evento *</label>
-          <input class="input input-lg" formControlName="title" placeholder="Ej: Cena Degustación 5 Tiempos" autofocus />
+          <label for="event-general-tab-campo-1" class="field-label">Título del evento *</label>
+          <input id="event-general-tab-campo-1" class="input input-lg" formControlName="title" placeholder="Ej: Cena Degustación 5 Tiempos" autofocus />
           @if (form.get('title')?.invalid && form.get('title')?.touched) {
             <span class="field-hint-error">El título es requerido</span>
           }
@@ -83,15 +83,15 @@ const LOGO_MAX_BYTES = 5 * 1024 * 1024;
 
         <div class="field-row mb-5">
           <div class="field">
-            <label class="field-label">Fecha *</label>
-            <input class="input" type="date" formControlName="date" />
+            <label for="event-general-tab-campo-2" class="field-label">Fecha *</label>
+            <input id="event-general-tab-campo-2" class="input" type="date" formControlName="date" />
             @if (form.get('date')?.invalid && form.get('date')?.touched) {
               <span class="field-hint-error">La fecha es requerida</span>
             }
           </div>
           <div class="field">
-            <label class="field-label">Estado</label>
-            <select class="input" formControlName="status">
+            <label for="event-general-tab-campo-3" class="field-label">Estado</label>
+            <select id="event-general-tab-campo-3" class="input" formControlName="status">
               <option value="draft">Borrador</option>
               <option value="published">Publicado</option>
               <option value="cancelled">Cancelado</option>
@@ -101,23 +101,23 @@ const LOGO_MAX_BYTES = 5 * 1024 * 1024;
 
         <div class="field-row mb-5">
           <div class="field">
-            <label class="field-label">{{ store.onlinePayment() ? 'Precio de referencia (S/)' : 'Precio en el local (S/)' }}</label>
-            <input class="input" type="number" formControlName="price" min="0" />
+            <label for="event-general-tab-campo-4" class="field-label">{{ store.onlinePayment() ? 'Precio de referencia (S/)' : 'Precio en el local (S/)' }}</label>
+            <input id="event-general-tab-campo-4" class="input" type="number" formControlName="price" min="0" />
           </div>
           <div class="field">
-            <label class="field-label">Capacidad máx. (0 = ilimitada)</label>
-            <input class="input" type="number" formControlName="capacity" min="0" />
+            <label for="event-general-tab-campo-5" class="field-label">Capacidad máx. (0 = ilimitada)</label>
+            <input id="event-general-tab-campo-5" class="input" type="number" formControlName="capacity" min="0" />
           </div>
         </div>
 
         <div class="field-row mb-6">
           <div class="field">
-            <label class="field-label">Hora inicio</label>
-            <input class="input" type="time" formControlName="startTime" />
+            <label for="event-general-tab-campo-6" class="field-label">Hora inicio</label>
+            <input id="event-general-tab-campo-6" class="input" type="time" formControlName="startTime" />
           </div>
           <div class="field">
-            <label class="field-label">Hora fin</label>
-            <input class="input" type="time" formControlName="endTime" />
+            <label for="event-general-tab-campo-7" class="field-label">Hora fin</label>
+            <input id="event-general-tab-campo-7" class="input" type="time" formControlName="endTime" />
           </div>
         </div>
 
@@ -140,7 +140,7 @@ const LOGO_MAX_BYTES = 5 * 1024 * 1024;
     .field-row .field { flex: 1; }
     .field-label { font-size: 14px; font-weight: 600; color: var(--color-text-main); }
     .input-lg { font-size: 16px; padding: 12px 16px; }
-    .field-hint-error { font-size: 12px; color: var(--color-error); margin-top: 2px; }
+    .field-hint-error { font-size: 12px; color: var(--color-error-text); margin-top: 2px; }
 
     .logo-row { display: flex; align-items: center; gap: 16px; }
     .logo-thumb { width: 72px; height: 72px; flex-shrink: 0; border-radius: var(--radius-md, 12px); border: 1px dashed var(--color-border);

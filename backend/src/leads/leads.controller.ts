@@ -91,6 +91,8 @@ export class LeadsController {
     @Query('q') q?: string,
     @Query('tag') tag?: string,
     @Query('overdue') overdue?: string,
+    @Query('closing') closing?: string,
+    @Query('heat') heat?: string,
   ) {
     assertRole(req.user.role, CRM_ROLES);
     return this.service.board(
@@ -102,6 +104,8 @@ export class LeadsController {
         q,
         tag,
         overdue: overdue === 'true',
+        closing: closing === 'true',
+        heat,
       },
     );
   }

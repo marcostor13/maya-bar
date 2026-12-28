@@ -89,14 +89,14 @@ function normalize(message: unknown, type: Toast['type']): string {
   standalone: true,
   imports: [LucideAngularModule],
   template: `
-    <div class="toast-container">
+    <!-- La región existe antes del aviso: si no, algunos lectores no lo anuncian. -->
+    <div class="toast-container" role="status" aria-live="polite">
       @for (toast of service.toasts(); track toast.id) {
         <div
           class="toast"
           [class.toast-out]="service.closing().has(toast.id)"
           [attr.data-type]="toast.type"
-          [attr.role]="toast.type === 'error' ? 'alert' : 'status'"
-          [attr.aria-live]="toast.type === 'error' ? 'assertive' : 'polite'"
+          [attr.role]="toast.type === 'error' ? 'alert' : null"
           (pointerdown)="dragStart($event)"
           (pointermove)="dragMove($event)"
           (pointerup)="dragEnd($event, toast.id)"

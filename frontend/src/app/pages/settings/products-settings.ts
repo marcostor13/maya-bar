@@ -6,6 +6,7 @@ import { ToastService } from '../../shared/toast';
 import { ConfirmService } from '../../shared/confirm';
 import { StoreApiService } from '../../core/api/store-api.service';
 import { Product, ProductInput, QuotesApiService } from '../../core/api/quotes-api.service';
+import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 const EMPTY: ProductInput = { name: '', price: 0, taxIncluded: true, unit: 'unidad' };
 
@@ -13,7 +14,7 @@ const EMPTY: ProductInput = { name: '', price: 0, taxIncluded: true, unit: 'unid
 @Component({
   selector: 'app-products-settings',
   standalone: true,
-  imports: [LucideAngularModule, FormsModule, DecimalPipe],
+  imports: [DialogFocusDirective, LucideAngularModule, FormsModule, DecimalPipe],
   template: `
     <div class="section-card">
       <div class="section-header">
@@ -67,7 +68,7 @@ const EMPTY: ProductInput = { name: '', price: 0, taxIncluded: true, unit: 'unid
 
     @if (editing(); as e) {
       <div class="overlay" (click)="close()">
-        <div class="modal card" role="dialog" aria-modal="true" aria-labelledby="prod-title" (click)="$event.stopPropagation()">
+        <div class="modal card" role="dialog" aria-modal="true" aria-labelledby="prod-title" (click)="$event.stopPropagation()" appDialogFocus (dialogEscape)="close()">
           <div class="modal-head">
             <h3 id="prod-title">{{ e.id ? 'Editar producto' : 'Nuevo producto' }}</h3>
             <button type="button" class="btn btn-ghost btn-icon btn-sm" aria-label="Cerrar" (click)="close()"><lucide-icon [img]="X" [size]="16"></lucide-icon></button>

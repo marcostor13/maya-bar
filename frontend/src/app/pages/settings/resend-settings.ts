@@ -5,6 +5,7 @@ import {
   LucideAngularModule, MailCheck, Save, Send, Trash2, KeyRound, CircleCheck, TriangleAlert, ExternalLink,
  MousePointerClick, } from 'lucide-angular';
 import { ToastService } from '../../shared/toast';
+import { snapshotOf } from '../../shared/form-page';
 import { ConfirmService } from '../../shared/confirm';
 import { ResendApiService, ResendConfig, ResendDomain } from '../../core/api/resend-api.service';
 
@@ -181,7 +182,7 @@ type ErrorLike = { error?: { message?: string | string[] } };
     .mono { font-family:ui-monospace, Menlo, Consolas, monospace; font-size:12px; }
     .domains { display:flex; flex-direction:column; gap:8px; }
     .chips { display:flex; gap:8px; flex-wrap:wrap; }
-    .warn { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--color-warning); }
+    .warn { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--color-warning-text); }
     .check { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--color-text-main); }
     .test { display:flex; gap:10px; flex-wrap:wrap; }
     .tracking { display:flex; flex-direction:column; gap:8px; padding-top:8px; border-top:1px solid var(--color-border); }
@@ -217,6 +218,12 @@ export class ResendSettingsComponent implements OnInit {
   enabled = true;
   testTo = '';
 
+  private snapshot = '';
+  private current() {
+    return snapshotOf([this.apiKey, this.fromEmail, this.fromName, this.replyTo, this.ratePerMinute, this.enabled]);
+  }
+  hasUnsavedChanges() { return (!!this.snapshot && this.current() !== this.snapshot) || !!this.webhookSecret.trim(); }
+
   ngOnInit() {
     this.api.getConfig().subscribe({
       next: c => { this.apply(c); this.loading.set(false); },
@@ -237,6 +244,7 @@ export class ResendSettingsComponent implements OnInit {
     this.ratePerMinute = c.ratePerMinute;
     // Sin cuenta aún, la casilla viene marcada: lo normal es conectarla para usarla.
     this.enabled = c.hasKey ? c.enabled : true;
+    this.snapshot = this.current();
   }
 
   statusLabel(d: ResendDomain) {

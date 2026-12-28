@@ -74,8 +74,8 @@ const API = `${environment.apiUrl}/event-tickets/mp`;
     .acc-id { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
     .acc-label { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .acc-sub { font-size: 12.5px; color: var(--color-text-muted); }
-    .ok { color: var(--color-success); }
-    .danger { color: var(--color-error) !important; }
+    .ok { color: var(--color-success-text); }
+    .danger { color: var(--color-error-text) !important; }
     .field-hint { display: block; font-size: 12px; color: var(--color-text-muted); margin-top: 12px; line-height: 1.5; }
     .spin { animation: spin 1s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
