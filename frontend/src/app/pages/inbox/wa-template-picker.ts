@@ -1,7 +1,7 @@
 import { Component, HostListener, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { LucideAngularModule, FileText, Send, X } from 'lucide-angular';
+import { LucideAngularModule, FileText, Paperclip, RefreshCw, Send, X } from 'lucide-angular';
 import { DialogFocusDirective } from '../../shared/dialog-focus';
 import { ToastService } from '../../shared/toast';
 import { silentRequest } from '../../shared/loader';
@@ -23,7 +23,19 @@ export interface ChatTemplate {
   footer?: string;
   variables: number;
   headerVariable: boolean;
+  /** La cabecera lleva un archivo que Maya no tiene: hay que adjuntarlo. */
+  needsMedia?: boolean;
 }
+
+/** Plantilla de la cuenta que no se puede enviar desde el chat, y por qué. */
+export interface HiddenTemplate { name: string; language: string; reason: string }
+
+/** Lo que Meta admite en la cabecera de una plantilla. */
+const HEADER_FILES: Record<string, { types: string[]; label: string }> = {
+  IMAGE: { types: ['image/jpeg', 'image/png'], label: 'una imagen JPG o PNG' },
+  VIDEO: { types: ['video/mp4', 'video/3gpp'], label: 'un video MP4 o 3GP' },
+  DOCUMENT: { types: ['application/pdf'], label: 'un documento PDF' },
+};
 
 const CATEGORY: Record<string, string> = {
   UTILITY: 'Utilidad',
@@ -58,12 +70,20 @@ const CATEGORY: Record<string, string> = {
         </p>
 
         @if (loading()) {
-          <p class="tp-empty">Cargando plantillas…</p>
+          <p class="tp-empty" role="status">Cargando plantillas…</p>
         } @else if (!templates().length) {
-          <p class="tp-empty">
-            Esta cuenta no tiene plantillas aprobadas. Créalas en <strong>Plantillas de WhatsApp</strong>;
-            Meta suele aprobarlas en minutos.
-          </p>
+          @if (syncing()) {
+            <p class="tp-empty" role="status">Buscando tus plantillas en Meta…</p>
+          } @else if (loadError()) {
+            <p class="tp-error" role="alert">No se pudieron leer las plantillas: {{ loadError() }}</p>
+          } @else if (hidden().length) {
+            <p class="tp-empty">Ninguna plantilla de este número se puede enviar ahora.</p>
+          } @else {
+            <p class="tp-empty">
+              El número de este chat no tiene plantillas en Meta. Créalas en
+              <strong>Marketing → Plantillas → WhatsApp</strong>, eligiendo este mismo número.
+            </p>
+          }
         } @else {
           <label class="tp-field">
             <span>Plantilla</span>
@@ -89,6 +109,19 @@ const CATEGORY: Record<string, string> = {
               </label>
             }
 
+            @if (t.needsMedia) {
+              <div class="tp-field">
+                <span>Archivo de la cabecera</span>
+                <label class="btn btn-secondary btn-sm tp-file">
+                  <lucide-icon [img]="Paperclip" [size]="14" [strokeWidth]="2.4"></lucide-icon>
+                  {{ uploading() ? 'Subiendo…' : mediaName() || 'Adjuntar archivo' }}
+                  <input type="file" class="sr-only" [accept]="accept(t)" [disabled]="uploading()"
+                    aria-label="Archivo de la cabecera" (change)="upload($event)" />
+                </label>
+                <small class="tp-hint">Esta plantilla se envía con {{ fileLabel(t) }}.</small>
+              </div>
+            }
+
             <div class="tp-preview" aria-label="Vista previa">
               @if (t.headerType === 'TEXT' && t.headerText) {
                 <strong>{{ headerPreview() }}</strong>
@@ -99,6 +132,24 @@ const CATEGORY: Record<string, string> = {
               @if (t.footer) { <small>{{ t.footer }}</small> }
             </div>
           }
+        }
+
+        @if (hidden().length) {
+          <details class="tp-hidden" [open]="!templates().length">
+            <summary>Plantillas que no se pueden enviar ({{ hidden().length }})</summary>
+            <ul>
+              @for (h of hidden(); track h.name + h.language) {
+                <li><strong>{{ h.name }}</strong> · {{ h.language }}: {{ h.reason }}</li>
+              }
+            </ul>
+          </details>
+        }
+
+        @if (!loading()) {
+          <button type="button" class="btn btn-ghost btn-sm tp-sync" [disabled]="syncing()" (click)="sync()">
+            <lucide-icon [img]="RefreshCw" [size]="14" [strokeWidth]="2.4"></lucide-icon>
+            {{ syncing() ? 'Actualizando…' : 'Actualizar desde Meta' }}
+          </button>
         }
 
         <div class="tp-actions">
@@ -136,6 +187,11 @@ const CATEGORY: Record<string, string> = {
       font-size: 14px; line-height: 1.5; white-space: pre-wrap; word-break: break-word;
     }
     .tp-preview small, .tp-preview em { color: var(--color-text-muted); font-size: 12px; }
+    .tp-error { margin: 0; font-size: 14px; line-height: 1.5; color: var(--color-error-text); }
+    .tp-file, .tp-sync { align-self: flex-start; }
+    .tp-hint, .tp-hidden { font-size: 12.5px; line-height: 1.5; color: var(--color-text-muted); }
+    .tp-hidden summary { cursor: pointer; font-weight: 600; }
+    .tp-hidden ul { margin: 8px 0 0; padding-left: 18px; word-break: break-word; }
     .tp-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
     @media (max-width: 600px) { .tp-modal { padding: 24px 20px; } }
   `],
@@ -151,12 +207,20 @@ export class WaTemplatePickerComponent implements OnInit {
   sent = output<unknown>();
 
   readonly FileText = FileText;
+  readonly Paperclip = Paperclip;
+  readonly RefreshCw = RefreshCw;
   readonly Send = Send;
   readonly X = X;
 
   loading = signal(true);
   sending = signal(false);
   templates = signal<ChatTemplate[]>([]);
+  hidden = signal<HiddenTemplate[]>([]);
+  syncing = signal(false);
+  loadError = signal('');
+  uploading = signal(false);
+  mediaUrl = signal('');
+  mediaName = signal('');
   selectedId = signal('');
   vars = signal<string[]>([]);
   headerText = '';
@@ -165,7 +229,7 @@ export class WaTemplatePickerComponent implements OnInit {
   preview = computed(() => renderTemplate(this.selected()?.body ?? '', this.vars()));
   canSend = computed(() => {
     const t = this.selected();
-    return !!t && !this.sending() && this.vars().every(v => !!v.trim());
+    return !!t && !this.sending() && !this.uploading() && (!t.needsMedia || !!this.mediaUrl()) && this.vars().every(v => !!v.trim());
   });
 
   @HostListener('document:keydown.escape')
@@ -175,15 +239,89 @@ export class WaTemplatePickerComponent implements OnInit {
     this.http.get<ChatTemplate[]>(`${API}/conversations/${this.conversationId()}/templates`, { context: silentRequest() })
       .subscribe({
         next: list => {
-          this.templates.set(list);
+          this.show(list);
           this.loading.set(false);
-          if (list.length === 1) this.choose(list[0]._id);
+          // Meta no avisa cuando aprueba una plantilla: sin ninguna, se le pregunta.
+          if (!list.length) this.sync();
         },
         error: err => {
           this.loading.set(false);
-          this.toast.error(err.error?.message || 'No se pudieron cargar las plantillas');
+          this.fail(err);
         },
       });
+  }
+
+  /** Vuelve a leer de Meta las plantillas del número de este chat. */
+  sync() {
+    if (this.syncing()) return;
+    this.syncing.set(true);
+    this.loadError.set('');
+    this.http.post<{ templates: ChatTemplate[]; hidden: HiddenTemplate[] }>(
+      `${API}/conversations/${this.conversationId()}/templates/sync`, {}, { context: silentRequest() })
+      .subscribe({
+        next: r => {
+          this.syncing.set(false);
+          this.hidden.set(r.hidden);
+          this.show(r.templates);
+        },
+        error: err => {
+          this.syncing.set(false);
+          this.fail(err);
+        },
+      });
+  }
+
+  private fail(err: { error?: { message?: string } }) {
+    const message = err.error?.message || 'inténtalo de nuevo';
+    this.loadError.set(message);
+    this.toast.error(`No se pudieron cargar las plantillas: ${message}`);
+  }
+
+  /** Pinta la lista sin perder lo que ya se estaba rellenando. */
+  private show(list: ChatTemplate[]) {
+    this.templates.set(list);
+    if (this.selected()) return;
+    this.choose(list.length === 1 ? list[0]._id : '');
+  }
+
+  accept(t: ChatTemplate): string {
+    return HEADER_FILES[t.headerType?.toUpperCase() ?? '']?.types.join(',') ?? '';
+  }
+
+  fileLabel(t: ChatTemplate): string {
+    return HEADER_FILES[t.headerType?.toUpperCase() ?? '']?.label ?? 'un archivo';
+  }
+
+  upload(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    const t = this.selected();
+    if (!file || !t) return;
+    if (!this.accept(t).split(',').includes(file.type)) {
+      this.toast.error(`Esta plantilla necesita ${this.fileLabel(t)}`);
+      return;
+    }
+    if (file.type.startsWith('image/') && file.size > 5 * 1024 * 1024) {
+      this.toast.error('La imagen no puede pasar de 5 MB');
+      return;
+    }
+    this.uploading.set(true);
+    const data = new FormData();
+    data.append('file', file, file.name);
+    this.http.post<{ url: string }>(`${API}/upload?folder=wa-templates`, data, { context: silentRequest() }).subscribe({
+      next: r => {
+        this.uploading.set(false);
+        // Si cambió de plantilla mientras subía, el archivo ya no es de esta.
+        if (this.selectedId() !== t._id) return;
+        this.mediaUrl.set(r.url);
+        this.mediaName.set(file.name);
+      },
+      error: err => {
+        this.uploading.set(false);
+        this.toast.error(err.error?.message || 'No se pudo subir el archivo');
+      },
+    });
   }
 
   categoryLabel(t: ChatTemplate): string {
@@ -197,6 +335,8 @@ export class WaTemplatePickerComponent implements OnInit {
     const name = this.contactName()?.trim().split(/\s+/)[0] ?? '';
     this.vars.set(Array.from({ length: t?.variables ?? 0 }, (_, i) => (i === 0 ? name : '')));
     this.headerText = '';
+    this.mediaUrl.set('');
+    this.mediaName.set('');
   }
 
   setVar(i: number, value: string) {
@@ -219,6 +359,7 @@ export class WaTemplatePickerComponent implements OnInit {
       templateId: t._id,
       variables: this.vars().map(v => v.trim()),
       ...(t.headerVariable ? { headerText: this.headerText.trim() } : {}),
+      ...(t.needsMedia ? { headerMediaUrl: this.mediaUrl() } : {}),
       clientId: newClientId(),
     };
     this.http.post(`${API}/conversations/${this.conversationId()}/messages/template`, body, { context: silentRequest() })

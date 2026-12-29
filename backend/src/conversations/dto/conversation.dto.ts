@@ -10,6 +10,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUrl,
   Matches,
   MaxLength,
   Min,
@@ -112,6 +113,12 @@ export class SendTemplateDto {
   @IsString()
   @MaxLength(60)
   headerText?: string;
+
+  /** Archivo de la cabecera multimedia; sin él se usa el guardado en la plantilla. */
+  @IsOptional()
+  @IsUrl({ protocols: ['https'], require_protocol: true })
+  @MaxLength(2048)
+  headerMediaUrl?: string;
 
   @IsOptional()
   @IsString()

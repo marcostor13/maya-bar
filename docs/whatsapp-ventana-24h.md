@@ -11,6 +11,9 @@ Cuando el cliente responde a la plantilla, la ventana se abre otras 24 h.
 - Con la ventana cerrada, el cuadro de texto se sustituye por **Enviar plantilla**.
 - En el selector eliges la plantilla, rellenas las variables (`{{1}}` se propone
   con el nombre del contacto), ves la vista previa y envías.
+- Si el número del chat no tiene ninguna guardada, el selector la busca en Meta. **Actualizar
+  desde Meta** trae las recién aprobadas y dice por qué no se puede enviar cada una.
+- Si la plantilla lleva imagen, video o PDF y Maya no tiene el archivo, se adjunta ahí mismo.
 - También puedes enviar una plantilla con la ventana abierta (enlace "Enviar plantilla").
 - El agente IA no responde con la ventana cerrada.
 - Solo aplica a números conectados por **WhatsApp Cloud API**. Los conectados por

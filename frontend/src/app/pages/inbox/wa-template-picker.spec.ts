@@ -80,10 +80,64 @@ describe('WaTemplatePickerComponent (HU27)', () => {
 
   afterEach(() => http.verify());
 
-  it('sin plantillas aprobadas explica dónde crearlas', () => {
+  const SYNC = `${API}/conversations/c1/templates/sync`;
+
+  it('sin ninguna guardada pregunta a Meta sola y deja elegir la recién aprobada', () => {
     create([]);
-    expect(text()).toContain('no tiene plantillas aprobadas');
+    expect(text()).toContain('Buscando tus plantillas en Meta');
+    http.expectOne(SYNC).flush({ templates: [tpl(), tpl({ _id: 't2', name: 'otra' })], hidden: [] });
+    fixture.detectChanges();
+    const options = [...(fixture.nativeElement as HTMLElement).querySelectorAll('option')].map(o => o.textContent);
+    expect(options.filter(o => /seguimiento|otra/.test(o ?? '')).length).toBe(2);
+  });
+
+  it('si en Meta tampoco hay, explica dónde crearlas; si hay pero no sirven, dice por qué', () => {
+    create([]);
+    http.expectOne(SYNC).flush({ templates: [], hidden: [] });
+    fixture.detectChanges();
+    expect(text()).toContain('no tiene plantillas en Meta');
     expect(component.canSend()).toBe(false);
+
+    component.sync();
+    http.expectOne(SYNC).flush({ templates: [], hidden: [{ name: 'promo', language: 'es', reason: 'en revisión de Meta' }] });
+    fixture.detectChanges();
+    expect(text()).toContain('promo · es: en revisión de Meta');
+    expect(text()).not.toContain('no tiene plantillas en Meta');
+  });
+
+  it('si Meta falla muestra el motivo, no que falten plantillas', () => {
+    create([]);
+    http.expectOne(SYNC).flush({ message: 'La cuenta no tiene WABA ID' }, { status: 400, statusText: 'Bad Request' });
+    fixture.detectChanges();
+    expect(text()).toContain('La cuenta no tiene WABA ID');
+    expect(text()).not.toContain('no tiene plantillas en Meta');
+    expect(toast.error).toHaveBeenCalled();
+  });
+
+  it('actualizar no borra lo que ya se estaba rellenando', () => {
+    create([tpl()]);
+    component.setVar(1, 'tu pedido');
+    component.sync();
+    http.expectOne(SYNC).flush({ templates: [tpl(), tpl({ _id: 't2' })], hidden: [] });
+    expect(component.selectedId()).toBe('t1');
+    expect(component.vars()).toEqual(['Ana', 'tu pedido']);
+  });
+
+  it('con imagen que falta: pide el archivo, rechaza otro tipo y lo envía', () => {
+    create([tpl({ variables: 0, body: 'Hola', headerType: 'IMAGE', needsMedia: true })]);
+    expect(component.canSend()).toBe(false);
+    const pick = (file: File) => component.upload({ target: { files: [file], value: '' } } as unknown as Event);
+    pick(new File(['x'], 'a.pdf', { type: 'application/pdf' }));
+    expect(toast.error).toHaveBeenCalledWith('Esta plantilla necesita una imagen JPG o PNG');
+    http.expectNone(`${API}/upload?folder=wa-templates`);
+
+    pick(new File(['x'], 'promo.png', { type: 'image/png' }));
+    http.expectOne(`${API}/upload?folder=wa-templates`).flush({ url: 'https://s3/promo.png' });
+    expect(component.canSend()).toBe(true);
+    component.send();
+    const req = http.expectOne(`${API}/conversations/c1/messages/template`);
+    expect(req.request.body.headerMediaUrl).toBe('https://s3/promo.png');
+    req.flush({});
   });
 
   it('C3: propone el nombre en {{1}}, pide el resto y envía con un id de dispositivo', () => {

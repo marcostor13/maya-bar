@@ -87,6 +87,7 @@ describe('Bandeja: ventana de 24 h y plantillas desde el chat (HU27, e2e)', () =
         provider: 'cloudapi',
         waPhoneNumberId: `PNID${label}${Date.now()}`,
         waAccessToken: 'token-de-prueba',
+        waBusinessAccountId: `WABA${label}`,
         active: true,
       });
     accountId = (await mk('Ventas'))._id;
@@ -193,6 +194,66 @@ describe('Bandeja: ventana de 24 h y plantillas desde el chat (HU27, e2e)', () =
       to: conv.contact,
       template: { name: good.name, language: { code: 'es' } },
     });
+  });
+
+  it('actualizar trae de Meta la recién aprobada y la que lleva imagen se envía con el adjunto', async () => {
+    const conv = await makeChat(null);
+    const graphGet = jest
+      .spyOn(app.get(MetaGraphClient), 'get')
+      .mockResolvedValue({
+        data: [
+          {
+            id: 'meta-promo',
+            name: 'promo_foto',
+            category: 'MARKETING',
+            language: 'es',
+            status: 'APPROVED',
+            components: [
+              { type: 'HEADER', format: 'IMAGE' },
+              { type: 'BODY', text: 'Hola' },
+            ],
+          },
+          {
+            id: 'meta-nueva',
+            name: 'nueva',
+            category: 'UTILITY',
+            language: 'es',
+            status: 'PENDING',
+            components: [{ type: 'BODY', text: 'Hola' }],
+          },
+        ],
+      });
+    const url = `/conversations/${String(conv._id)}`;
+    const res = await http()
+      .post(`${url}/templates/sync`)
+      .set(bearer(owner))
+      .expect(200);
+    expect(graphGet.mock.calls[0][0]).toBe('/WABAVentas/message_templates');
+    expect(res.body.templates).toHaveLength(1);
+    expect(res.body.templates[0]).toMatchObject({
+      name: 'promo_foto',
+      needsMedia: true,
+    });
+    expect(res.body.hidden).toEqual([
+      { name: 'nueva', language: 'es', reason: 'en revisión de Meta' },
+    ]);
+
+    const templateId = String(res.body.templates[0]._id);
+    const send = (headerMediaUrl?: string) =>
+      http()
+        .post(`${url}/messages/template`)
+        .set(bearer(owner))
+        .send({ templateId, headerMediaUrl });
+    await send().expect(422);
+    await send('http://sin-cifrar.example.com/x.jpg').expect(400);
+    const sent = await send('https://cdn.example.com/x.jpg').expect(201);
+    await settled(sent.body._id);
+    expect(JSON.stringify(metaSends()[0])).toContain(
+      'https://cdn.example.com/x.jpg',
+    );
+
+    await http().post(`${url}/templates/sync`).set(bearer(other)).expect(404);
+    graphGet.mockRestore();
   });
 
   it('C4: sin variables, de otra cuenta o no aprobada → 422 sin enviar', async () => {
