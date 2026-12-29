@@ -1,0 +1,44 @@
+1
+00:00:01,000 --> 00:00:08,000
+Maya CRM: businesses answer their WhatsApp customers
+and track their sales from one inbox.
+
+2
+00:00:09,000 --> 00:00:16,000
+Settings > WhatsApp.
+
+3
+00:00:17,000 --> 00:00:40,000
+'Connect with WhatsApp' opens Embedded Signup.
+The business reviews and grants
+whatsapp_business_manage_events.
+
+4
+00:00:41,000 --> 00:00:48,000
+The WhatsApp number is now connected to Maya.
+
+5
+00:00:49,000 --> 00:01:00,000
+The business turns on 'Send conversions to Meta Ads'.
+Maya gets or creates the dataset of this
+WhatsApp Business Account and shows its ID.
+
+6
+00:01:01,000 --> 00:01:15,000
+A customer taps a Click-to-WhatsApp ad and
+sends a message. The chat arrives in Maya.
+
+7
+00:01:16,000 --> 00:01:30,000
+The agent clicks 'Mark as sale'
+and enters the amount paid.
+
+8
+00:01:31,000 --> 00:01:42,000
+Maya sends the Purchase event to Meta.
+The 'Sent' counter increases.
+
+9
+00:01:43,000 --> 00:02:00,000
+Meta Events Manager: the Purchase event
+is received in the same dataset. End of demo.

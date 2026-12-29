@@ -83,3 +83,43 @@ account and lets the business reply from the shared inbox. Video B shows a
 customer DM arriving in Maya (scenes 4–5), the reply sent from Maya (scene 6)
 and the same reply delivered in Instagram Direct (scene 7).
 ```
+
+## whatsapp_business_manage_events (Video C)
+
+> En esta solicitud, no pegues la última frase de las instrucciones generales
+> («we do not use the data for advertising»): contradice este permiso. Usa el
+> bloque «Instrucciones» de aquí abajo en su lugar.
+
+Descripción:
+
+```
+Maya CRM is used by small businesses to answer WhatsApp customers and track their
+sales. Many of them run Click-to-WhatsApp ads and cannot see which ads bring real
+customers.
+
+With whatsapp_business_manage_events, a business can turn on "Enviar conversiones
+a Meta Ads" (Send conversions to Meta Ads) for its own connected number. Maya then
+gets or creates the dataset of that WhatsApp Business Account and sends three
+events through the Conversions API for business messaging, only for chats that
+started from the business's own Click-to-WhatsApp ads:
+- LeadSubmitted: a chat starts from an ad.
+- QualifiedLead: the business marks the opportunity as qualified.
+- Purchase: the business marks the sale as won, with its amount and currency.
+
+Each event contains the WhatsApp Business Account ID and the click ID (ctwa_clid).
+We do not include message content, names, phone numbers or emails in these events.
+The feature is off by default and the business can turn it off at any time.
+
+This lets the business measure and optimize its ads by real leads and sales.
+Without this permission Maya cannot access the dataset or send these events.
+```
+
+Instrucciones:
+
+```
+Video C: Settings > WhatsApp > "Conectar con WhatsApp" (Connect with WhatsApp) runs
+Embedded Signup. The business then turns on "Enviar conversiones a Meta Ads" (Send
+conversions to Meta Ads) and the dataset ID is shown. When a chat that came from a
+Click-to-WhatsApp ad is marked as a sale ("Marcar como venta"), Maya sends the
+Purchase event. The video shows the event received in Meta Events Manager.
+```

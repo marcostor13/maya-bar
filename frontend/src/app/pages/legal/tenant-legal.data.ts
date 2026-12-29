@@ -66,6 +66,7 @@ export function buildTenantLegalDocs(p: PublicLegalProfile): Record<LegalDocKey,
           items: [
             'Responder tus consultas y atender tus pedidos, reservas o compras.',
             'Darte seguimiento comercial y enviarte información de nuestros productos o servicios cuando lo hayas aceptado.',
+            'Medir y mejorar nuestros anuncios en Facebook e Instagram, si llegaste desde uno de ellos o nos compraste.',
             'Cumplir obligaciones legales y mantener la seguridad de nuestras comunicaciones.',
           ],
           paragraphs: [
@@ -77,6 +78,7 @@ export function buildTenantLegalDocs(p: PublicLegalProfile): Record<LegalDocKey,
           paragraphs: ['Solo con los proveedores que necesitamos para comunicarnos contigo, que actúan como encargados del tratamiento por nuestra cuenta:'],
           items: [
             'Meta Platforms (WhatsApp Business), que transmite los mensajes.',
+            'Meta Platforms (anuncios): si llegaste desde uno de nuestros anuncios, podemos informarle que nos escribiste o compraste, con el valor de la compra y el identificador del clic. Si nos compraste, también podemos enviarle tu teléfono cifrado con SHA-256 para nuestros públicos de anuncios. No le enviamos con ese fin el contenido de tus mensajes.',
             'Maya CRM (Maya IA, Perú), la plataforma en la que gestionamos las conversaciones y los contactos. Puede usar asistentes de inteligencia artificial para ayudarnos a responder, solo con el contenido necesario para ello.',
             'Proveedores de infraestructura en la nube de esa plataforma (Amazon Web Services y MongoDB Atlas).',
           ],

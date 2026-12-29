@@ -128,7 +128,7 @@ export const INTEGRATION_PAGES: ContentPage[] = [
       { q: '¿Me pueden bloquear el número por usar Maya CRM?', a: 'La API oficial es la vía que Meta autoriza para empresas. El número solo corre riesgo si se incumplen las reglas de Meta, por ejemplo con mensajes que los clientes reportan como spam.' },
       { q: '¿Puedo responder un DM de Instagram después de 24 horas?', a: 'No. Instagram y Messenger solo permiten responder dentro de las 24 horas desde el último mensaje del cliente, y Maya CRM respeta ese límite.' },
       { q: '¿Maya CRM responde los comentarios de Instagram?', a: 'Todavía no. La conexión aprobada cubre los mensajes directos; los comentarios necesitan otro permiso de Meta.' },
-      { q: '¿Quién es dueño de los datos de las conversaciones?', a: 'Tu empresa. Maya CRM los usa solo para prestarte el servicio, nunca para publicidad, y puedes exportarlos o pedir que se borren.' },
+      { q: '¿Quién es dueño de los datos de las conversaciones?', a: 'Tu empresa. Maya CRM los usa solo para prestarte el servicio, no para su propia publicidad, y puedes exportarlos o pedir que se borren.' },
       { q: '¿Necesito un intermediario o proveedor de WhatsApp aparte?', a: 'No. Conectas tu cuenta de WhatsApp Business directamente desde Maya CRM con el registro de Meta, sin otro proveedor en medio.' },
     ],
     related: ['crm-whatsapp', 'bandeja-unificada', 'agentes-ia-whatsapp', 'campanas-whatsapp', 'crm-instagram', 'crm-messenger'],

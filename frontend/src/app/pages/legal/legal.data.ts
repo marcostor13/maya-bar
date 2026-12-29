@@ -30,7 +30,7 @@ const UPDATED = '5 de noviembre de 2026';
 export const LEGAL_DOCS: Record<PlatformDocKey, LegalDoc> = {
   privacy: {
     title: 'Política de privacidad',
-    updated: '23 de diciembre de 2026',
+    updated: '28 de diciembre de 2026',
     intro:
       'Maya CRM es una plataforma de ventas y marketing que permite a las empresas atender a sus clientes por WhatsApp, Messenger, Instagram, correo y SMS desde una sola bandeja. Esta política explica qué datos tratamos, para qué y cómo puedes ejercer tus derechos, conforme a la Ley N.° 29733 de Protección de Datos Personales del Perú y a las condiciones de la plataforma de Meta.',
     sections: [
@@ -60,6 +60,7 @@ export const LEGAL_DOCS: Record<PlatformDocKey, LegalDoc> = {
           'La suscripción a los webhooks de la Página para recibir esos mensajes en tiempo real (pages_manage_metadata).',
           'El nombre de usuario y datos básicos de la cuenta profesional de Instagram (instagram_business_basic).',
           'Los números, plantillas y mensajes de la cuenta de WhatsApp Business (whatsapp_business_management, whatsapp_business_messaging).',
+          'El conjunto de datos (dataset) de esa cuenta de WhatsApp Business, si el cliente activa las conversiones, para registrar en él los eventos de sus anuncios (whatsapp_business_manage_events).',
         ],
       },
       {
@@ -71,7 +72,9 @@ export const LEGAL_DOCS: Record<PlatformDocKey, LegalDoc> = {
           'Mantener la seguridad de la plataforma, prevenir fraude y cumplir obligaciones legales.',
         ],
         paragraphs: [
-          'No vendemos datos personales ni los compartimos con terceros para sus propios fines. Los datos de los contactos de nuestros clientes y los que recibimos de Meta por las cuentas que ellos conectan se usan únicamente para prestarles el servicio y nunca para publicidad.',
+          'No vendemos datos personales ni los compartimos con terceros para sus propios fines. Los datos de los contactos de nuestros clientes y los que recibimos de Meta por las cuentas que ellos conectan se usan únicamente para prestarles el servicio, y no los usamos para nuestra propia publicidad.',
+          'Si el cliente activa las conversiones de WhatsApp, enviamos a Meta, en su nombre, los eventos de los chats que llegaron desde sus anuncios (contacto, calificación y compra, con su valor) y el identificador del clic en el anuncio, para que mida y optimice esos anuncios. No incluimos el contenido de los mensajes, el nombre, el teléfono ni el correo.',
+          'Si el cliente activa el público de compradores, subimos a su cuenta publicitaria de Meta el teléfono de sus compradores cifrado con SHA-256. El cliente puede desactivar ambas funciones cuando quiera.',
         ],
       },
       {
