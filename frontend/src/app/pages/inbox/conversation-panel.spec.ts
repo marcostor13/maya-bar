@@ -86,6 +86,28 @@ describe('ConversationPanelComponent', () => {
     expect(button('Reiniciar contexto').textContent).toContain('Reiniciado el 30');
   });
 
+  it('forzar la respuesta avisa del resultado y, si falla, del motivo (HU148)', async () => {
+    flushCard();
+    confirm.confirm.mockResolvedValueOnce(false);
+    button('Responder ahora').click();
+    await f.whenStable();
+    http.expectNone(`${API}/conversations/c1/agent-reply`);
+
+    confirm.confirm.mockResolvedValue(true);
+    button('Responder ahora').click();
+    await f.whenStable();
+    f.detectChanges();
+    expect(button('está respondiendo').disabled).toBe(true);
+    http.expectOne(`${API}/conversations/c1/agent-reply`).flush({ message: 'La clave de IA no es válida' }, { status: 400, statusText: 'Bad Request' });
+    f.detectChanges();
+    expect(toast.error).toHaveBeenCalledWith('La clave de IA no es válida');
+
+    button('Responder ahora').click();
+    await f.whenStable();
+    http.expectOne(`${API}/conversations/c1/agent-reply`).flush(conv());
+    expect(toast.success).toHaveBeenCalledWith('El agente respondió al cliente');
+  });
+
   it('si falla el reinicio avisa y el botón vuelve a estar disponible', async () => {
     flushCard();
     confirm.confirm.mockResolvedValueOnce(true);

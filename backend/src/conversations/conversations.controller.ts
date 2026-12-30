@@ -687,6 +687,17 @@ export class ConversationsController {
     return this.service.resetAllAgentContexts(req.user.tenantId);
   }
 
+  /** El agente IA contesta ahora lo que quedó sin responder (HU148). */
+  @Post(':id/agent-reply')
+  @HttpCode(200)
+  forceAgentReply(@Param('id') id: string, @Request() req: AuthReq) {
+    assertRole(req.user.role, CRM_ROLES);
+    return this.service.forceAgentReply(id, req.user.tenantId, {
+      userId: req.user.userId,
+      role: req.user.role,
+    });
+  }
+
   /** El agente IA olvida lo anterior en esta conversación (HU147). */
   @Patch(':id/reset-context')
   resetAgentContext(@Param('id') id: string, @Request() req: AuthReq) {

@@ -170,6 +170,8 @@ export interface AgentAnswerOptions {
    * (nunca en el primer mensaje ni dos veces seguidas).
    */
   allowSilence?: boolean;
+  /** Turnos anteriores que lee; por defecto HISTORY_LIMIT. */
+  historyLimit?: number;
 }
 
 /** Deja los números en E.164 sin '+' y descarta los vacíos o duplicados. */
@@ -789,6 +791,7 @@ export class AiAgentsService {
     /** Botones o lista nativa de WhatsApp (solo en ese canal). */
     options?: string[];
   }> {
+    const historyLimit = options.historyLimit ?? HISTORY_LIMIT;
     const apiKeys = await this.getTenantApiKeys(agent.tenantId);
     // Se clasifica a la vez que se busca en la base: no suma espera.
     const triaging = this.triage(agent, userMessage, history, apiKeys);
@@ -923,7 +926,7 @@ export class AiAgentsService {
     const messages: ChatMessage[] = [
       { role: 'system', content: fixed + variable },
       ...history
-        .slice(-HISTORY_LIMIT)
+        .slice(-historyLimit)
         .map((m) => ({ role: m.role, content: m.content })),
       { role: 'user', content: userMessage },
     ];
@@ -976,7 +979,7 @@ export class AiAgentsService {
       });
     }
 
-    const said = history.slice(-HISTORY_LIMIT);
+    const said = history.slice(-historyLimit);
     const customer = [
       userMessage,
       ...said.filter((m) => m.role === 'user').map((m) => m.content),

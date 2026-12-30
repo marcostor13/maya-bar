@@ -4,7 +4,7 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
-  LucideAngularModule, ArrowLeft, Ban, Bot, CalendarClock, CalendarPlus, Check, CircleDollarSign, ContactRound,
+  LucideAngularModule, ArrowLeft, Ban, Bot, BotMessageSquare, CalendarClock, CalendarPlus, Check, CircleDollarSign, ContactRound,
   ListChecks, ListTodo, Mail, Megaphone, Phone, PhoneCall, RefreshCw, RotateCcw, ShieldBan, ShieldCheck, Target, Trash2,
   UserPlus, UserRound, Users, X,
 } from 'lucide-angular';
@@ -56,6 +56,11 @@ interface PanelCustomer { name: string; phone?: string; email?: string; notes?: 
               <small>{{ conv().autoReply ? 'Apágalo para responder tú' : 'Apagado: responde una persona' }}</small></span>
             <input #aiBox type="checkbox" role="switch" class="p-switch" [checked]="conv().autoReply" (change)="toggleAi.emit($event)" />
           </label>
+          <button type="button" class="p-row" [disabled]="replying()" [attr.aria-busy]="replying()" (click)="forceReply()">
+            <lucide-icon [img]="BotMessageSquare" [size]="18" [strokeWidth]="2.2"></lucide-icon>
+            <span class="p-row-text">{{ replying() ? 'El agente está respondiendo…' : 'Responder ahora con el agente' }}
+              <small>Si se quedó sin contestar: lee toda la conversación y responde</small></span>
+          </button>
           <button type="button" class="p-row" [disabled]="resetting()" (click)="resetContext()">
             <lucide-icon [img]="RotateCcw" [size]="18" [strokeWidth]="2.2"></lucide-icon>
             <span class="p-row-text">Reiniciar contexto del agente
@@ -294,6 +299,7 @@ export class ConversationPanelComponent {
   readonly PhoneCall = PhoneCall;
   readonly RefreshCw = RefreshCw;
   readonly RotateCcw = RotateCcw;
+  readonly BotMessageSquare = BotMessageSquare;
   readonly ShieldBan = ShieldBan;
   readonly ShieldCheck = ShieldCheck;
   readonly Target = Target;
@@ -337,6 +343,7 @@ export class ConversationPanelComponent {
   saving = signal(false);
   savingDnc = signal(false);
   resetting = signal(false);
+  replying = signal(false);
   private knownTags = signal<string[]>([]);
   private leadStages = signal<{ key: string; label: string; outcome?: string }[]>([]);
   /** Etiquetas en edición; null = las guardadas. Se guardan con un botón porque
@@ -384,6 +391,7 @@ export class ConversationPanelComponent {
         this.newTag = '';
         this.savingDnc.set(false);
         this.resetting.set(false);
+        this.replying.set(false);
         // Un cambio a medias en el chat anterior no se queda pintado en este.
         const ai = this.aiBox()?.nativeElement;
         const dnc = this.dncBox()?.nativeElement;
@@ -459,6 +467,30 @@ export class ConversationPanelComponent {
       error: err => {
         this.saving.set(false);
         this.toast.error(err.error?.message || 'No se pudieron guardar las etiquetas');
+      },
+    });
+  }
+
+  /** El agente contesta ya lo que quedó pendiente (p. ej. tras fallar la clave de IA). */
+  async forceReply() {
+    const id = this.convId();
+    const ok = await this.confirmSvc.confirm({
+      title: 'Responder ahora con el agente',
+      message: `El agente IA leerá la conversación y enviará una respuesta a ${this.name() || 'este contacto'}.`,
+      confirmText: 'Responder',
+    });
+    if (!ok || this.replying()) return;
+    this.replying.set(true);
+    const done = () => { if (this.convId() === id) this.replying.set(false); };
+    this.http.post<Conv>(`${API}/conversations/${id}/agent-reply`, {}).subscribe({
+      next: conv => {
+        done();
+        this.changed.emit(conv);
+        this.toast.success('El agente respondió al cliente');
+      },
+      error: err => {
+        done();
+        this.toast.error(err.error?.message || 'El agente no pudo responder');
       },
     });
   }

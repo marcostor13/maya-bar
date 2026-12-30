@@ -106,12 +106,15 @@ import { Lead } from '../leads/lead.schema';
 import { waCost, waMarket } from '../dashboard/message-pricing';
 import { emitAutomation } from '../automations/automation-bus';
 import { shouldSendAway } from '../shared/away-message';
+import { agentFailureReason } from './agent-failure';
 
 /** Respuestas del agente por hora en un mismo hilo de correo antes de pausarlo. */
 const MAX_AGENT_EMAILS_PER_HOUR = 5;
 
 /** Historial que se le pasa al agente IA en cada respuesta. */
 const AI_HISTORY_LIMIT = 20;
+/** Al forzar la respuesta (HU148) lee la conversación entera, con este tope. */
+const AI_FULL_HISTORY_LIMIT = 200;
 
 // --- Agrupación de mensajes seguidos (HU11) ---
 /** Espera por defecto antes de responder (AGENT_REPLY_DEBOUNCE_MS la cambia). */
@@ -3137,6 +3140,94 @@ export class ConversationsService {
     return { queued: work.length };
   }
 
+  /**
+   * «Responder ahora con el agente» (HU148): contesta los mensajes del cliente
+   * que quedaron sin respuesta, leyendo toda la conversación. Para cuando el
+   * agente falló (clave de IA, saldo, caída del proveedor). Espera el resultado:
+   * si vuelve a fallar, quien lo pidió ve el motivo. No cambia quién atiende.
+   */
+  async forceAgentReply(
+    id: string,
+    tenantId: string,
+    actor: Actor,
+  ): Promise<Conversation> {
+    const conv = await this.getConversation(id, tenantId);
+    this.assignment.assertCanControl(conv, actor);
+    if (conv.status === 'closed')
+      throw new ConflictException(
+        'La conversación está cerrada. Reábrela para que el agente responda.',
+      );
+    if (conv.blocked || (await this.isSuppressedContact(conv)))
+      throw new ConflictException(
+        'Este contacto está bloqueado o pidió no recibir mensajes.',
+      );
+    if (!(await this.windowStatus(conv)).open)
+      throw new ConflictException(
+        'Pasaron más de 24 horas desde el último mensaje del cliente: ahora solo se le puede escribir con una plantilla.',
+      );
+
+    const now = new Date();
+    const claimed = await this.convModel
+      .findOneAndUpdate(
+        {
+          _id: conv._id,
+          $or: [
+            { agentLockUntil: { $exists: false } },
+            { agentLockUntil: null },
+            { agentLockUntil: { $lt: now } },
+          ],
+        },
+        {
+          $set: { agentLockUntil: new Date(now.getTime() + AGENT_LOCK_MS) },
+          $unset: { agentDueAt: 1 },
+        },
+        { new: true },
+      )
+      .exec();
+    if (!claimed)
+      throw new ConflictException(
+        'El agente ya está respondiendo este chat. Espera unos segundos.',
+      );
+    try {
+      const pending = await this.unansweredMessages(claimed);
+      if (!pending.some((m) => this.toAiContent(m).trim()))
+        throw new ConflictException(
+          'No hay mensajes del cliente sin responder en este chat.',
+        );
+      await this.unmarkAgentPending(pending);
+      const problem = await this.runAgent(
+        claimed,
+        pending,
+        () => this.resolveAgentFor(id),
+        undefined,
+        true,
+      );
+      if (problem) throw new BadRequestException(problem);
+    } finally {
+      await this.convModel
+        .updateOne({ _id: conv._id }, { $unset: { agentLockUntil: 1 } })
+        .exec();
+    }
+    const after = await this.getConversation(id, tenantId);
+    this.gateway.emitConversation(tenantId, after);
+    return after;
+  }
+
+  /** Lo que escribió el cliente desde la última respuesta que sí le llegó. */
+  private async unansweredMessages(conv: Conversation): Promise<Message[]> {
+    const recent = await this.msgModel
+      .find({
+        conversationId: conv._id,
+        author: { $ne: 'system' },
+        status: { $ne: 'failed' },
+      })
+      .sort({ _id: -1 })
+      .limit(CATCH_UP_MAX_MESSAGES)
+      .exec();
+    const answered = recent.findIndex((m) => m.direction !== 'in');
+    return (answered < 0 ? recent : recent.slice(0, answered)).reverse();
+  }
+
   private async runCatchUp(work: { conv: Conversation; pending: Message[] }[]) {
     let ok = 0;
     for (const { conv, pending } of work) {
@@ -3182,28 +3273,37 @@ export class ConversationsService {
     );
   }
 
-  /** Genera y envía la respuesta del agente publicado para esta cuenta. */
+  /**
+   * Genera y envía la respuesta del agente publicado para esta cuenta. Devuelve
+   * por qué el cliente se quedó sin respuesta, o null si no hubo problema.
+   * `forced` (HU148): lee toda la conversación y no puede quedarse callado.
+   */
   private async runAgent(
     conv: Conversation,
     pending: Message[],
     resolveAgent: () => Promise<AiAgent | null>,
     typing?: (on: boolean) => Promise<void>,
-  ) {
+    forced = false,
+  ): Promise<string | null> {
     const tenantId = String(conv.tenantId);
     // Prueba o plan vencidos: el agente se pausa (HU41).
     if (this.billing && !(await this.billing.canOperate(tenantId))) {
       this.logger.log(`Agente IA en pausa por cobro (empresa ${tenantId})`);
-      return;
+      return 'El agente está en pausa: revisa el plan de tu empresa.';
     }
     const agent = await resolveAgent();
     if (!agent) {
       this.logger.warn(
         `Sin agente publicado para la cuenta ${String(conv.accountId)} — el chat queda en manual.`,
       );
-      return;
+      return 'No hay un agente publicado para esta cuenta.';
     }
 
-    const history = await this.buildAiHistory(conv, pending);
+    const history = await this.buildAiHistory(
+      conv,
+      pending,
+      forced ? AI_FULL_HISTORY_LIMIT : AI_HISTORY_LIMIT,
+    );
     // Los mensajes seguidos del cliente van juntos, en orden, como un solo turno.
     const userMessage = pending
       .map((m) => this.toAiContent(m) || AI_HINT_BY_TYPE.unsupported)
@@ -3219,7 +3319,10 @@ export class ConversationsService {
         await this.agents.generateAnswer(agent, userMessage, history, {
           // Nunca calla ante el primer mensaje ni dos veces seguidas.
           allowSilence:
-            history.some((m) => m.role === 'assistant') && !conv.agentSilent,
+            !forced &&
+            history.some((m) => m.role === 'assistant') &&
+            !conv.agentSilent,
+          ...(forced ? { historyLimit: AI_FULL_HISTORY_LIMIT } : {}),
           channel: conv.channel,
           ...(conv.channel === 'email'
             ? { channelHint: EMAIL_CHANNEL_HINT }
@@ -3247,18 +3350,21 @@ export class ConversationsService {
           conv,
           `El agente IA no respondió: ${silent.reason}`,
         );
-        return;
+        return `El agente decidió no responder: ${silent.reason}`;
       }
 
-      const sendFile = (file: (typeof filesToSend)[number]) =>
-        this.sendFromAgent(conv, {
-          type: this.typeFromMime(file.contentType),
-          text: file.caption || file.name,
-          mediaUrl: file.url,
-          mimeType: file.contentType,
-          filename: file.name,
-          card: file.card,
-        });
+      const sent: (Message | undefined)[] = [];
+      const sendFile = async (file: (typeof filesToSend)[number]) =>
+        sent.push(
+          await this.sendFromAgent(conv, {
+            type: this.typeFromMime(file.contentType),
+            text: file.caption || file.name,
+            mediaUrl: file.url,
+            mimeType: file.contentType,
+            filename: file.name,
+            card: file.card,
+          }),
+        );
       // Las fotos de producto llevan el mensaje en el pie: van antes del texto.
       // Con botones, todo archivo va antes: los botones cierran el mensaje.
       const filesFirst = (f: (typeof filesToSend)[number]) =>
@@ -3268,11 +3374,13 @@ export class ConversationsService {
       // Al derivar siempre se le dice algo al cliente, aunque la IA no escribiera.
       const text = reply || (handoff ? agent.handoffMessage : '');
       if (text) {
-        await this.sendFromAgent(conv, {
-          type: 'text',
-          text,
-          ...(options?.length ? { options } : {}),
-        });
+        sent.push(
+          await this.sendFromAgent(conv, {
+            type: 'text',
+            text,
+            ...(options?.length ? { options } : {}),
+          }),
+        );
       }
       for (const file of filesToSend.filter((f) => !filesFirst(f)))
         await sendFile(file);
@@ -3299,12 +3407,23 @@ export class ConversationsService {
         );
       }
 
-      if (handoff) {
+      if (handoff && forced && !conv.autoReply) {
+        // Ya lo atiende una persona: derivar le quitaría el chat (HU148).
+        await this.systemNote(
+          conv,
+          `El agente IA recomienda que siga una persona${handoff.reason ? `: ${handoff.reason}` : '.'}`,
+        );
+      } else if (handoff) {
         await this.escalateToHuman(conv, agent, handoff.reason, userMessage);
       }
+      if (!sent.length) return 'El agente no escribió ninguna respuesta.';
+      return sent.some((m) => m && m.status !== 'failed')
+        ? null
+        : 'El agente respondió, pero el mensaje no se pudo entregar. Míralo en el chat.';
     } catch (err) {
       // Sin créditos de IA: el chat pasa a una persona en vez de quedarse callado (HU43).
-      if (err instanceof AiCreditsException) {
+      // Al forzar, quien pulsó el botón ya ve el motivo y el chat no cambia.
+      if (err instanceof AiCreditsException && !forced) {
         await this.escalateToHuman(
           conv,
           agent,
@@ -3313,11 +3432,12 @@ export class ConversationsService {
         ).catch((e: unknown) =>
           this.logger.warn(`No se pudo derivar sin créditos: ${String(e)}`),
         );
-        return;
+        return agentFailureReason(err);
       }
       this.logger.error(
         `Error generando la respuesta del agente: ${String(err)}`,
       );
+      return agentFailureReason(err);
     } finally {
       if (typing) {
         await typing(false);
@@ -3554,7 +3674,7 @@ export class ConversationsService {
       card?: { title: string; subtitle?: string; url?: string };
     },
     opts: { skipWindow?: boolean } = {},
-  ) {
+  ): Promise<Message | undefined> {
     // Fuera de la ventana de 24 h Meta lo rechazaría: el agente no lo intenta.
     if (!opts.skipWindow && !(await this.windowStatus(conv)).open) {
       this.logger.warn(
@@ -3592,6 +3712,7 @@ export class ConversationsService {
     await msg.save();
     await this.touchConversation(conv, msg);
     this.gateway.emitMessage(String(conv.tenantId), msg);
+    return msg;
   }
 
   // ------------------------------------------------------------------
@@ -4031,6 +4152,7 @@ export class ConversationsService {
   private async buildAiHistory(
     conv: Conversation,
     current: Message[],
+    limit = AI_HISTORY_LIMIT,
   ): Promise<AiHistoryTurn[]> {
     const docs = await this.msgModel
       .find({
@@ -4044,7 +4166,7 @@ export class ConversationsService {
           : {}),
       })
       .sort({ at: -1 })
-      .limit(AI_HISTORY_LIMIT)
+      .limit(limit)
       .exec();
     return docs
       .reverse()
