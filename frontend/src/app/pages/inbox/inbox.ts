@@ -7,7 +7,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   LucideAngularModule, MessagesSquare, Send, Plus, Image as ImageIcon, FileText,
   Mic, Square, Bot, Plug, Search, Check, CheckCheck, Clock, AlertCircle, X, Trash2, ArrowLeft,
-  Download, MapPin, Instagram, Facebook, Globe, RefreshCw, Smile, UserRound, Phone, PhoneForwarded,
+  Download, MapPin, Instagram, Facebook, Globe, RefreshCw, RotateCcw, Smile, UserRound, Phone, PhoneForwarded,
   Target, MoreVertical, Ban as BanIcon, AudioLines, PanelRight,
   CheckCheck as ReadIcon, Reply, Sparkles, Link2, Mail, SquarePen, MessageCircle,
   CalendarPlus, CalendarClock, ListTodo, ShieldBan, UserCheck, UserMinus, Hand, Megaphone,
@@ -251,6 +251,9 @@ const EMOJIS = [
                     @if (isSupervisor()) {
                       <button type="button" role="menuitem" (click)="agentCatchUp()">
                         <lucide-icon [img]="Bot" [size]="16" [strokeWidth]="2.2"></lucide-icon> Responder pendientes con el agente
+                      </button>
+                      <button type="button" role="menuitem" (click)="resetAllContexts()">
+                        <lucide-icon [img]="RotateCcw" [size]="16" [strokeWidth]="2.2"></lucide-icon> Reiniciar contexto del agente
                       </button>
                     }
                   </div>
@@ -2099,6 +2102,7 @@ export class InboxComponent implements OnInit, OnDestroy {
   readonly Facebook = Facebook;
   readonly Globe = Globe;
   readonly RefreshCw = RefreshCw;
+  readonly RotateCcw = RotateCcw;
   readonly Smile = Smile;
   readonly UserRound = UserRound;
   readonly PhoneForwarded = PhoneForwarded;
@@ -3320,6 +3324,25 @@ export class InboxComponent implements OnInit, OnDestroy {
     this.http.post<{ queued: number }>(`${API}/conversations/agent/catch-up`, {}).subscribe({
       next: r => this.toast.success(r.queued ? `El agente está respondiendo ${r.queued} conversaciones` : 'No hay conversaciones pendientes de respuesta'),
       error: err => this.toast.error(err.error?.message || 'No se pudo poner al día al agente'),
+    });
+  }
+
+  /** El agente olvida lo anterior en todos los chats; el historial se conserva. */
+  async resetAllContexts() {
+    this.listMenu.set(false);
+    const ok = await this.confirmSvc.confirm({
+      title: 'Reiniciar contexto en todos los chats',
+      message: 'El agente IA atenderá todos los chats de la empresa como si fueran conversaciones nuevas, también a los clientes que están a mitad de una compra. Los mensajes no se borran, pero este cambio no se puede deshacer.',
+      confirmText: 'Reiniciar todos',
+      danger: true,
+    });
+    if (!ok) return;
+    this.http.post<{ reset: number; at: string }>(`${API}/conversations/agent/reset-context`, {}).subscribe({
+      next: r => {
+        this.conversations.update(list => list.map(c => ({ ...c, agentContextFrom: r.at })));
+        this.toast.success(r.reset === 1 ? 'Contexto reiniciado en 1 chat' : `Contexto reiniciado en ${r.reset} chats`);
+      },
+      error: err => this.toast.error(err.error?.message || 'No se pudo reiniciar el contexto'),
     });
   }
 
