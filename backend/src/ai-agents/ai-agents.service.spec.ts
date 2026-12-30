@@ -207,7 +207,7 @@ describe('AiAgentsService', () => {
 
   describe('generateAnswer', () => {
     it('builds the messages and forwards agent params and tenant keys to AiService', async () => {
-      const agent = makeAgent();
+      const agent = makeAgent({ name: 'Ana' });
       const result = await service.generateAnswer(agent, 'hola');
 
       expect(result.reply).toBe('respuesta del agente');
@@ -238,6 +238,8 @@ describe('AiAgentsService', () => {
         },
         // HU43 C1: cada respuesta del agente se mide como 1 crédito.
         meter: { tenantId: expect.any(String), action: 'agent_reply' },
+        // HU150: así se nombra al agente en el aviso de caída.
+        use: 'Agente «Ana»',
       });
     });
 

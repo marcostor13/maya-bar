@@ -10,11 +10,13 @@ import {
   AiCreditsService,
 } from '../billing/ai-credits.service';
 import { AI_FAST_MODEL } from './ai-models.catalog';
+import { type AiCallInfo, AiAlertsService } from './alerts/ai-alerts.service';
 import type { AiAction } from '../billing/usage-ledger.schema';
 import { ConfigService } from '@nestjs/config';
 import { getModelToken } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { TenantConfig } from '../settings/tenant-config.schema';
+import { DEFAULT_CHAT_MODEL } from './providers/http-ai.provider';
 import { AI_CHAT_PROVIDER } from './providers/ai-provider.interface';
 import {
   PlatformAiService,
@@ -62,6 +64,10 @@ interface AiOptions {
   runTool?: (call: AiToolCall) => Promise<unknown>;
   /** Mide la llamada en créditos de la empresa (HU43). */
   meter?: { tenantId: string; action: AiAction; units?: number };
+  /** Qué usa la IA, para el aviso de caída (HU150): «Agente X». */
+  use?: string;
+  /** Si falla, el llamador responde con otra llamada (HU150). */
+  auxiliary?: boolean;
   /** Avisa al llamador de los tokens reales de la llamada (HU107). */
   onUsage?: (u: AiCallUsage) => void;
 }
@@ -77,6 +83,20 @@ type ChatReq = Parameters<AiChatProvider['chat']>[0];
 
 /** De dónde sale la key: de la empresa, de la plataforma (HU85) o del servidor con créditos. */
 type KeySource = 'byok' | 'platform' | 'credits';
+
+/** Un proveedor que falló y que quizá otro cubra (modo "auto"). */
+interface AutoFailure {
+  info: AiCallInfo;
+  err: unknown;
+}
+
+/** Nombre de cada acción en el aviso de caída (HU150). */
+const ACTION_USE: Partial<Record<AiAction, string>> = {
+  agent_reply: 'Respuestas de los agentes',
+  recovery: 'Recuperación de clientes',
+  text: 'Textos con IA',
+  scoring: 'Puntaje de leads',
+};
 
 const ERROR_LABEL: Record<string, string> = {
   deepseek: 'DeepSeek',
@@ -114,7 +134,7 @@ function isAccountError(err: unknown): boolean {
   const msg = errText(err);
   return (
     / API error: /.test(msg) &&
-    /insufficient|balance|quota|billing|credential|authenticat|unauthori|invalid[^"]{0,20}(api[ _-]?)?key|permission|rate[ _-]?limit|overloaded/i.test(
+    /API usage limits|insufficient|balance|quota|billing|credential|authenticat|unauthori|invalid[^"]{0,20}(api[ _-]?)?key|permission|rate[ _-]?limit|overloaded/i.test(
       msg,
     )
   );
@@ -138,6 +158,8 @@ export class AiService {
     @Optional()
     @Inject(getModelToken(TenantConfig.name))
     private tenantConfigs?: Model<TenantConfig>,
+    // HU150; opcional para las pruebas unitarias.
+    @Optional() private alerts?: AiAlertsService,
   ) {
     this.deepseekKey = configService.get<string>('DEEPSEEK_API_KEY') ?? '';
     this.claudeKey = configService.get<string>('CLAUDE_API_KEY') ?? '';
@@ -191,6 +213,33 @@ export class AiService {
   }
 
   /**
+   * Llama al proveedor y anota si respondió (HU150). Con `failures` (modo
+   * "auto") el fallo se guarda ahí: aún no se sabe si otro proveedor lo cubre.
+   */
+  private async watched(
+    info: AiCallInfo,
+    call: () => Promise<string>,
+    failures?: AutoFailure[],
+  ): Promise<string> {
+    if (!this.alerts) return call();
+    if (!failures) return this.alerts.watch(info, call);
+    const started = new Date();
+    try {
+      const out = await call();
+      this.alerts.ok(info, started);
+      return out;
+    } catch (err) {
+      failures.push({ info, err });
+      throw err;
+    }
+  }
+
+  /** Avisa de los proveedores que fallaron; `servedBy`, el que respondió. */
+  private reportFailures(failures: AutoFailure[], servedBy?: string) {
+    for (const f of failures) this.alerts?.fail(f.info, f.err, servedBy);
+  }
+
+  /**
    * Ejecuta la llamada midiendo créditos si hay `meter`: comprueba saldo antes
    * (salvo key propia o de la plataforma) y anota tokens y modelo al terminar.
    */
@@ -198,9 +247,21 @@ export class AiService {
     req: ChatReq,
     meter: AiOptions['meter'],
     source: KeySource,
-    run: (req: ChatReq) => Promise<string>,
-    onUsage?: AiOptions['onUsage'],
+    send: (req: ChatReq) => Promise<string>,
+    options: Pick<AiOptions, 'onUsage' | 'use' | 'auxiliary'> = {},
+    failures?: AutoFailure[],
   ): Promise<string> {
+    const { onUsage } = options;
+    const info: AiCallInfo = {
+      provider: req.provider,
+      model: req.model ?? DEFAULT_CHAT_MODEL[req.provider],
+      source,
+      tenantId: meter?.tenantId,
+      use:
+        options.use ?? (meter && ACTION_USE[meter.action]) ?? 'Textos con IA',
+      ...(options.auxiliary ? { auxiliary: true } : {}),
+    };
+    const run = (r: ChatReq) => this.watched(info, () => send(r), failures);
     const credits = meter ? this.credits : undefined;
     if (!credits && !onUsage) return run(req);
     if (meter && credits && source === 'credits')
@@ -268,6 +329,7 @@ export class AiService {
         options.meter,
         'platform',
         (r) => this.chatProvider.chat(r),
+        { use: options.use },
       );
 
     const keys = {
@@ -275,7 +337,7 @@ export class AiService {
       claude: this.claudeKey,
       openai: this.openaiKey,
     };
-    const run = (p: keyof typeof keys) =>
+    const run = (p: keyof typeof keys, failures?: AutoFailure[]) =>
       this.metered(
         {
           provider: p,
@@ -288,6 +350,8 @@ export class AiService {
         options.meter,
         'credits',
         (r) => this.chatProvider.chat(r),
+        { use: options.use },
+        failures,
       );
 
     if (provider !== 'auto') {
@@ -310,17 +374,24 @@ export class AiService {
         'No hay API key de IA configurada (DEEPSEEK_API_KEY, CLAUDE_API_KEY o OPENAI_API_KEY)',
       );
     let lastErr: unknown;
+    const failures: AutoFailure[] = [];
     for (const p of order) {
       try {
-        return await run(p);
+        const out = await run(p, failures);
+        this.reportFailures(failures, p);
+        return out;
       } catch (err) {
-        if (!isAccountError(err)) throw err;
+        if (!isAccountError(err)) {
+          this.reportFailures(failures);
+          throw err;
+        }
         lastErr = err;
         this.logger.warn(
           `IA "auto": ${p} no disponible (${errText(err).slice(0, 160)}); se prueba el siguiente proveedor`,
         );
       }
     }
+    this.reportFailures(failures);
     throw lastErr;
   }
 
@@ -408,6 +479,7 @@ export class AiService {
     req: ChatReq,
     source: KeySource,
     options: AiOptions,
+    failures?: AutoFailure[],
   ): Promise<string> {
     const { tools, runTool } = options;
     if (options.fast && req.provider === 'claude')
@@ -418,14 +490,16 @@ export class AiService {
         options.meter,
         source,
         (r) => this.chatProvider.chatWithTools({ ...r, tools, runTool }),
-        options.onUsage,
+        options,
+        failures,
       );
     return this.metered(
       req,
       options.meter,
       source,
       (r) => this.chatProvider.chat(r),
-      options.onUsage,
+      options,
+      failures,
     );
   }
 
@@ -444,6 +518,7 @@ export class AiService {
     const order = AUTO_ORDER.filter((p) => keys[p]);
     if (!order.length) this.resolveProvider('auto', keys);
     let lastErr: unknown;
+    const failures: AutoFailure[] = [];
     for (const p of order) {
       const source: KeySource = options.apiKeys?.[p]?.trim()
         ? 'byok'
@@ -451,7 +526,7 @@ export class AiService {
       try {
         // El modelo pedido vale para el primero; al cambiar de proveedor,
         // cada uno usa el suyo por defecto.
-        return await this.runChat(
+        const out = await this.runChat(
           {
             ...base,
             provider: p,
@@ -460,15 +535,22 @@ export class AiService {
           },
           source,
           options,
+          failures,
         );
+        this.reportFailures(failures, p);
+        return out;
       } catch (err) {
-        if (!isAccountError(err)) throw err;
+        if (!isAccountError(err)) {
+          this.reportFailures(failures);
+          throw err;
+        }
         lastErr = err;
         this.logger.warn(
           `IA "auto": ${p} no disponible (${errText(err).slice(0, 160)}); se prueba el siguiente proveedor`,
         );
       }
     }
+    this.reportFailures(failures);
     throw lastErr;
   }
 

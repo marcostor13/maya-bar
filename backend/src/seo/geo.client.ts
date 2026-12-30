@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { AiAlertsService } from '../ai/alerts/ai-alerts.service';
 import { ConfigService } from '@nestjs/config';
 import Anthropic from '@anthropic-ai/sdk';
 
@@ -25,7 +26,24 @@ const TIMEOUT_MS = 120_000;
  */
 @Injectable()
 export class GeoClient {
-  constructor(private readonly config: ConfigService) {}
+  constructor(
+    private readonly config: ConfigService,
+    // HU150; opcional para las pruebas unitarias.
+    @Optional() private readonly alerts?: AiAlertsService,
+  ) {}
+
+  private watch<T>(run: () => Promise<T>): Promise<T> {
+    if (!this.alerts) return run();
+    return this.alerts.watch(
+      {
+        provider: 'claude',
+        model: CLAUDE_MODEL,
+        source: 'credits',
+        use: 'Panel GEO',
+      },
+      run,
+    );
+  }
 
   /** Proveedores con clave configurada. */
   providers(): GeoProvider[] {
@@ -51,30 +69,32 @@ export class GeoClient {
     // `pause_turn`: la búsqueda llegó a su límite de iteraciones; se continúa
     // devolviendo la respuesta tal cual (máximo 3 vueltas).
     for (let turn = 0; turn < 3; turn++) {
-      const res = await client.beta.messages.create({
-        model: CLAUDE_MODEL,
-        max_tokens: 4000,
-        system: SYSTEM,
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
-        output_config: { effort: 'low' },
-        tools: [
-          {
-            type: 'web_search_20260318',
-            name: 'web_search',
-            max_uses: 3,
-            // La búsqueda de Claude rechaza `country: 'PE'` ("Country code PE
-            // is not supported"); ciudad y zona horaria sí se aceptan.
-            user_location: {
-              type: 'approximate',
-              city: 'Lima',
-              region: 'Lima',
-              timezone: 'America/Lima',
+      const res = await this.watch(() =>
+        client.beta.messages.create({
+          model: CLAUDE_MODEL,
+          max_tokens: 4000,
+          system: SYSTEM,
+          betas: ['server-side-fallback-2026-07-01'],
+          fallbacks: 'default',
+          output_config: { effort: 'low' },
+          tools: [
+            {
+              type: 'web_search_20260318',
+              name: 'web_search',
+              max_uses: 3,
+              // La búsqueda de Claude rechaza `country: 'PE'` ("Country code PE
+              // is not supported"); ciudad y zona horaria sí se aceptan.
+              user_location: {
+                type: 'approximate',
+                city: 'Lima',
+                region: 'Lima',
+                timezone: 'America/Lima',
+              },
             },
-          },
-        ],
-        messages,
-      });
+          ],
+          messages,
+        }),
+      );
       model = res.model;
       if (res.stop_reason === 'refusal')
         throw new Error('El modelo declinó responder');

@@ -1,3 +1,4 @@
+import { withProviderStatus } from '../alerts/ai-failure';
 import { Injectable, BadRequestException } from '@nestjs/common';
 import {
   AiChatProvider,
@@ -86,6 +87,14 @@ interface ModelListResponse {
   data?: { id?: string }[];
   models?: { name?: string; supportedGenerationMethods?: string[] }[];
 }
+
+/** Modelo de cada proveedor si no se pide otro. */
+export const DEFAULT_CHAT_MODEL: Record<AiProviderId, string> = {
+  claude: 'claude-haiku-5-5',
+  gemini: 'gemini-2.0-flash',
+  deepseek: 'deepseek-v4-flash',
+  openai: 'gpt-4o-mini',
+};
 
 /** Etiquetas por defecto de los mensajes de error (idénticas al código original). */
 const DEFAULT_ERROR_LABELS: Record<AiProviderId, string> = {
@@ -216,7 +225,7 @@ export class HttpAiProvider implements AiChatProvider {
     const turns = req.messages
       .filter((m) => m.role !== 'system')
       .map((m) => ({ role: m.role, content: m.content }));
-    const model = req.model ?? 'claude-haiku-5-5';
+    const model = req.model ?? DEFAULT_CHAT_MODEL.claude;
     const legacy = CLAUDE_ACCEPTS_TEMPERATURE.test(model);
     const maxTokens = req.maxTokens ?? DEFAULT_MAX_TOKENS;
     return {
@@ -251,8 +260,11 @@ export class HttpAiProvider implements AiChatProvider {
       body: JSON.stringify(body),
     });
     if (!res.ok)
-      throw new BadRequestException(
-        `${this.errorLabel(req)} API error: ${await res.text()}`,
+      throw withProviderStatus(
+        new BadRequestException(
+          `${this.errorLabel(req)} API error: ${await res.text()}`,
+        ),
+        res.status,
       );
     const data = (await res.json()) as ClaudeResponse;
     req.onUsage?.({
@@ -370,7 +382,7 @@ export class HttpAiProvider implements AiChatProvider {
         role: m.role === 'assistant' ? 'model' : 'user',
         parts: [{ text: m.content }],
       }));
-    const gModel = req.model ?? 'gemini-2.0-flash';
+    const gModel = req.model ?? DEFAULT_CHAT_MODEL.gemini;
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent?key=${req.apiKey}`,
       {
@@ -388,8 +400,11 @@ export class HttpAiProvider implements AiChatProvider {
       },
     );
     if (!res.ok)
-      throw new BadRequestException(
-        `${this.errorLabel(req)} API error: ${await res.text()}`,
+      throw withProviderStatus(
+        new BadRequestException(
+          `${this.errorLabel(req)} API error: ${await res.text()}`,
+        ),
+        res.status,
       );
     const data = (await res.json()) as {
       candidates?: { content?: { parts?: { text?: string }[] } }[];
@@ -408,9 +423,7 @@ export class HttpAiProvider implements AiChatProvider {
 
   /** Partes comunes de una petición OpenAI-compatible (deepseek / openai). */
   private openAiBase(req: AiChatRequest) {
-    const defaultModel =
-      req.provider === 'deepseek' ? 'deepseek-v4-flash' : 'gpt-4o-mini';
-    const model = req.model ?? defaultModel;
+    const model = req.model ?? DEFAULT_CHAT_MODEL[req.provider];
     const isOpenAi = req.provider === 'openai';
     const asked = req.maxTokens ?? DEFAULT_MAX_TOKENS;
     const maxTokens = isOpenAi ? asked : Math.max(asked, DEEPSEEK_MIN_TOKENS);
@@ -446,8 +459,11 @@ export class HttpAiProvider implements AiChatProvider {
       body: JSON.stringify(body),
     });
     if (!res.ok)
-      throw new BadRequestException(
-        `${this.errorLabel(req)} API error: ${await res.text()}`,
+      throw withProviderStatus(
+        new BadRequestException(
+          `${this.errorLabel(req)} API error: ${await res.text()}`,
+        ),
+        res.status,
       );
     const data = (await res.json()) as {
       model?: string;

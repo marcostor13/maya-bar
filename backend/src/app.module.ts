@@ -32,6 +32,7 @@ import { WhatsAppAccountsModule } from './whatsapp-accounts/whatsapp-accounts.mo
 import { InstagramAccountsModule } from './instagram-accounts/instagram-accounts.module';
 import { ChannelHealthModule } from './channel-health/channel-health.module';
 import { MessengerAccountsModule } from './messenger-accounts/messenger-accounts.module';
+import { AiAlertsModule } from './ai/alerts/ai-alerts.module';
 import { AiAgentsModule } from './ai-agents/ai-agents.module';
 import { ConversationsModule } from './conversations/conversations.module';
 import { LeadsModule } from './leads/leads.module';
@@ -102,6 +103,7 @@ import { AgencyModule } from './agency/agency.module';
     InstagramAccountsModule,
     ChannelHealthModule,
     MessengerAccountsModule,
+    AiAlertsModule,
     AiAgentsModule,
     ConversationsModule,
     LeadsModule,

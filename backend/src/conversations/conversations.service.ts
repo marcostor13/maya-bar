@@ -4254,6 +4254,7 @@ export class ConversationsService {
           filename: msg.filename,
         },
         keys,
+        String(conv.tenantId),
       );
       if (!result?.text) return;
       // Se lee con las keys de la empresa: queda anotado a 0 créditos (HU43).

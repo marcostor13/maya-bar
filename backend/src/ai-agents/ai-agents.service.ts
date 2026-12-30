@@ -763,6 +763,8 @@ export class AiAgentsService {
           maxTokens: 300,
           timeoutMs: TRIAGE_TIMEOUT_MS,
           apiKeys,
+          use: `Agente «${agent.name}»`,
+          auxiliary: true,
           meter: {
             tenantId: String(agent.tenantId),
             action: 'agent_reply',
@@ -949,6 +951,7 @@ export class AiAgentsService {
       systemCacheChars: fixed.length,
       ...(tools.length ? { tools, runTool } : {}),
       meter,
+      use: `Agente «${agent.name}»`,
     };
     let raw = '';
     let charged = false;
@@ -957,6 +960,7 @@ export class AiAgentsService {
         raw = await this.ai.chatMessages(messages, {
           ...callOptions,
           fast: true,
+          auxiliary: true,
         });
         charged = true;
       } catch (err) {
