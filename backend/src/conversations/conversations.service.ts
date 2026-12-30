@@ -3407,7 +3407,13 @@ export class ConversationsService {
         );
       }
 
-      if (handoff) {
+      if (handoff && forced && !conv.autoReply) {
+        // Ya lo atiende una persona: derivar le quitaría el chat (HU148).
+        await this.systemNote(
+          conv,
+          `El agente IA recomienda que siga una persona${handoff.reason ? `: ${handoff.reason}` : '.'}`,
+        );
+      } else if (handoff) {
         await this.escalateToHuman(conv, agent, handoff.reason, userMessage);
       }
       if (!sent.length) return 'El agente no escribió ninguna respuesta.';
@@ -3416,7 +3422,8 @@ export class ConversationsService {
         : 'El agente respondió, pero el mensaje no se pudo entregar. Míralo en el chat.';
     } catch (err) {
       // Sin créditos de IA: el chat pasa a una persona en vez de quedarse callado (HU43).
-      if (err instanceof AiCreditsException) {
+      // Al forzar, quien pulsó el botón ya ve el motivo y el chat no cambia.
+      if (err instanceof AiCreditsException && !forced) {
         await this.escalateToHuman(
           conv,
           agent,

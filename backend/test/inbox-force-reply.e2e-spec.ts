@@ -3,6 +3,7 @@ import request from 'supertest';
 import { getModelToken } from '@nestjs/mongoose';
 import { Types, type Model } from 'mongoose';
 import { AiAgentsService } from '../src/ai-agents/ai-agents.service';
+import { AiCreditsException } from '../src/billing/ai-credits.service';
 import { Conversation } from '../src/conversations/conversation.schema';
 import { ConversationsService } from '../src/conversations/conversations.service';
 import { Message } from '../src/conversations/message.schema';
@@ -126,6 +127,34 @@ describe('Bandeja: forzar la respuesta del agente (HU148, e2e)', () => {
     const saved = await convs.findById(conv._id).exec();
     expect(saved?.autoReply).toBe(false);
     expect(saved?.agentLockUntil).toBeUndefined();
+  });
+
+  it('C2: aunque el agente derive o no haya créditos, sigue atendiéndolo la misma persona', async () => {
+    const ana = new Types.ObjectId();
+    const conv = await makeConv({
+      autoReply: false,
+      takenOverBy: ana,
+      takenOverByName: 'Ana',
+    });
+    await say(conv, 'customer', 'quiero pagar en cuotas');
+    generate.mockRejectedValueOnce(new AiCreditsException());
+    expect(messageOf(await force(conv).expect(400))).toContain('créditos');
+    generate.mockResolvedValueOnce({
+      reply: 'Te paso con una asesora',
+      sources: 0,
+      filesToSend: [],
+      handoff: { reason: 'Pide cuotas' },
+      bookings: [],
+      silent: null,
+    });
+    await force(conv).expect(200);
+    const saved = await convs.findById(conv._id).exec();
+    expect(String(saved?.takenOverBy)).toBe(String(ana));
+    expect(saved?.escalated).toBeFalsy();
+    const notes = await msgs
+      .find({ conversationId: conv._id, author: 'system' })
+      .exec();
+    expect(notes.some((m) => m.text?.includes('Pide cuotas'))).toBe(true);
   });
 
   it('C3: si la IA vuelve a fallar dice por qué y se puede reintentar', async () => {
