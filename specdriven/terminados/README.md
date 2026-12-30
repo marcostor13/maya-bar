@@ -5,6 +5,8 @@ La más reciente arriba. Cada carpeta contiene `hu.md`, `spec.md`, `plan.md`,
 
 | Fecha | Historia | Estado | Verificación |
 |---|---|---|---|
+| 2026-12-30 | [HU149 — Editar las instrucciones del agente por secciones](2026-12-30-hu149-editor-instrucciones-agente/cierre.md) | Terminada | 2 CUMPLE · 4 CUMPLE (autoverificados); una vuelta, hallazgos corregidos después |
+| 2026-12-30 | [HU148 — Forzar la respuesta del agente](2026-12-30-hu148-forzar-respuesta-agente/cierre.md) | Terminada | 5 CUMPLE · 1 CUMPLE (autoverificado); una vuelta, hallazgo corregido después |
 | 2026-12-30 | [HU147 — Reiniciar el contexto del agente IA](2026-12-30-hu147-reiniciar-contexto-agente/cierre.md) | Terminada | 4 CUMPLE · 1 CUMPLE (autoverificado); una vuelta, hallazgo corregido después |
 | 2026-12-28 | [HU146 — Control automático de accesibilidad y diseño](2026-12-28-hu146-control-automatico-accesibilidad/cierre.md) | Terminada | 4 CUMPLE (autoverificados); una vuelta, hallazgos corregidos después |
 | 2026-12-28 | [HU145 — Campañas, plantillas y agentes más claros](2026-12-28-hu145-marketing-y-agentes/cierre.md) | Terminada | 3 CUMPLE · 2 CUMPLE (autoverificados); una vuelta, hallazgos corregidos después |

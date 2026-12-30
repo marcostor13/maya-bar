@@ -316,7 +316,7 @@ function blankAgent(): Agent {
                 [files]="agentFiles()" [filesReady]="filesReady()" />
               @if (form._id) {
                 <p class="field-hint prompt-history">Cada vez que guardas se conserva el texto anterior.
-                  <a [routerLink]="['/ai-agents', form._id, 'mejoras']">Ver y recuperar versiones</a></p>
+                  <a [href]="'/ai-agents/' + form._id + '/mejoras'" (click)="openVersions($event)">Ver y recuperar versiones</a></p>
               }
             }
 
@@ -494,7 +494,7 @@ function blankAgent(): Agent {
             @if (section() === 'files') {
               <p class="field-hint" style="margin-bottom:16px">
                 Sube archivos que el agente podrá enviar por WhatsApp cuando sea relevante.
-                En el prompt usa <code>{{ exampleToken }}</code> para indicar cuándo enviarlos.
+                En «Instrucciones» usa <code>{{ exampleToken }}</code> para indicar cuándo enviarlos.
               </p>
 
               @if (!form._id) {
@@ -621,7 +621,7 @@ function blankAgent(): Agent {
                   <label for="ai-agents-campo-9" class="field-label">Cuándo debe derivar</label>
                   <textarea id="ai-agents-campo-9" class="textarea" [(ngModel)]="form.handoffInstructions" rows="3"
                     placeholder="Ej: el cliente pide hablar con una persona, hay un reclamo, quiere cancelar una reserva o pide un descuento especial."></textarea>
-                  <span class="field-hint">Se agrega al prompt. El agente también puede usar el token <code>{{ handoffToken }}</code> por su cuenta.</span>
+                  <span class="field-hint">Se agrega a sus instrucciones. El agente también puede usar el token <code>{{ handoffToken }}</code> por su cuenta.</span>
                 </div>
 
                 <div class="field">
@@ -675,7 +675,7 @@ function blankAgent(): Agent {
                 </div>
                 <p class="field-hint">
                   Herramientas que recibe el agente: buscar_producto, enviar_foto_producto, generar_link_pago
-                  @if (form.handoffEnabled) { y derivar_a_humano }. Explícale en el prompt cuándo usarlas.
+                  @if (form.handoffEnabled) { y derivar_a_humano }. Explícale en «Instrucciones» cuándo usarlas.
                 </p>
               }
             }
@@ -1153,6 +1153,22 @@ export class AiAgentsComponent implements OnInit {
   }
 
   closeDrawer() { this.drawerOpen.set(false); }
+
+  /** Salir a las versiones cierra el editor: antes se avisa de lo no guardado. */
+  async openVersions(e: MouseEvent) {
+    // Con Ctrl o Cmd se abre en otra pestaña y aquí no se pierde nada.
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    const id = this.form._id;
+    const ok = !this.isDirty() || await this.confirmSvc.confirm({
+      title: 'Tienes cambios sin guardar',
+      message: 'Si sales ahora se pierden los cambios de este agente.',
+      confirmText: 'Salir sin guardar',
+      cancelText: 'Seguir editando',
+      danger: true,
+    });
+    if (ok) void this.router.navigate(['/ai-agents', id, 'mejoras']);
+  }
 
   /** Foto del formulario al abrirlo, para avisar de cambios sin guardar. */
   private formSnapshot = '';

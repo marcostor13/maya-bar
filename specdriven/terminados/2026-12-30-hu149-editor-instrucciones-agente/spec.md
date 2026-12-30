@@ -43,6 +43,7 @@ ojo y era fácil romper algo.
 - Un título es una línea que empieza con `#`. Se corta por el nivel más alto que
   se repite; los subtítulos quedan dentro de su sección.
 - Un prompt sin títulos se ve como una sola sección abierta.
+- Los saltos de línea de Windows se guardan como saltos normales al editar.
 - Editar abre primero «General», como antes.
 
 ## Preguntas abiertas

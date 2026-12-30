@@ -50,6 +50,25 @@ describe('PromptEditorComponent', () => {
     expect(titles()).toEqual(['Precios']);
   });
 
+  it('editar durante una búsqueda no hace desaparecer la sección', () => {
+    type('input[type=search]', '250');
+    toggles()[0].click();
+    f.detectChanges();
+    const ta = el().querySelector<HTMLTextAreaElement>('.body textarea')!;
+    ta.focus();
+    type('.body textarea', ta.value.replace('250', '26'));
+    expect(titles()).toEqual(['Precios']);
+    expect(document.activeElement).toBe(ta);
+    expect(f.componentInstance.value()).toContain('S/ 26\n');
+  });
+
+  it('renombrar cambia solo ese título', () => {
+    toggles()[2].click();
+    f.detectChanges();
+    type('.body input', 'Turnos');
+    expect(f.componentInstance.value()).toBe(TEXT.replace('# Horarios', '# Turnos'));
+  });
+
   it('mover conserva el foco y lo anuncia; en el borde no hace nada', async () => {
     toggles()[1].click();
     f.detectChanges();
@@ -83,6 +102,18 @@ describe('PromptEditorComponent', () => {
     button('Eliminar la sección Medios').click();
     await settle();
     expect(titles()).toHaveLength(4);
+    await settle();
+    expect((document.activeElement as HTMLElement).id).toBe(toggles()[3].id);
+
+    // Con una búsqueda activa el foco va a algo que sigue a la vista.
+    type('input[type=search]', 'precios');
+    toggles()[0].click();
+    f.detectChanges();
+    confirm.confirm.mockResolvedValueOnce(true);
+    button('Eliminar la sección Precios').click();
+    await settle();
+    await settle();
+    expect((document.activeElement as HTMLElement).id).toBe('pe-new');
   });
 
   it('inserta el archivo donde está el cursor y muestra su nombre', () => {

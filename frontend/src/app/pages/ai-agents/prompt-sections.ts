@@ -1,11 +1,12 @@
 /**
  * El prompt es un solo texto; para editarlo por partes se corta en sus títulos
- * («# Precios»). `joinPrompt(splitPrompt(t))` devuelve exactamente `t`: abrir el
- * editor no cambia nada que la persona no haya tocado.
+ * («# Precios»). `joinPrompt(splitPrompt(t))` devuelve exactamente `t` (solo pasa
+ * los saltos de Windows a `\n`, como hace el cuadro de texto): abrir el editor no
+ * cambia nada que la persona no haya tocado.
  */
 export interface PromptSection {
   id: number;
-  /** Marca del título («#», «##»…). Vacía en el texto anterior al primer título. */
+  /** Marca del título con sus espacios («# », «## »…). Vacía en el texto anterior al primer título. */
   mark: string;
   title: string;
   body: string;
@@ -15,7 +16,7 @@ export interface PromptSection {
 }
 
 export const UNTITLED = 'Sección sin título';
-const HEADING = /^(#{1,6})[ \t]+(\S.*)$/;
+const HEADING = /^(#{1,6})([ \t]+)(\S.*)$/;
 
 let seq = 0;
 
@@ -31,18 +32,19 @@ function splitLevel(marks: string[]): string {
   return levels.find(m => marks.filter(x => x === m).length > 1) ?? levels[0] ?? '';
 }
 
-export function splitPrompt(text: string): PromptSection[] {
-  const heads: { mark: string; title: string; from: number; to: number }[] = [];
+export function splitPrompt(source: string): PromptSection[] {
+  const text = source.replace(/\r\n/g, '\n');
+  const heads: { level: string; mark: string; title: string; from: number; to: number }[] = [];
   let at = 0;
   let fenced = false;
   for (const line of text.split('\n')) {
     if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
     const h = fenced ? null : HEADING.exec(line);
-    if (h) heads.push({ mark: h[1], title: h[2], from: at, to: at + line.length });
+    if (h) heads.push({ level: h[1], mark: h[1] + h[2], title: h[3], from: at, to: at + line.length });
     at += line.length + 1;
   }
-  const level = splitLevel(heads.map(h => h.mark));
-  const cuts = heads.filter(h => h.mark === level);
+  const level = splitLevel(heads.map(h => h.level));
+  const cuts = heads.filter(h => h.level === level);
   const out: PromptSection[] = [];
   const intro = text.slice(0, cuts[0]?.from ?? text.length);
   if (intro.trim() || !cuts.length) out.push(section('', '', intro));
@@ -59,7 +61,7 @@ export function joinPrompt(list: PromptSection[]): string {
   return list
     .map((s, i) => {
       const last = i === list.length - 1;
-      const head = s.mark ? `${s.mark} ${s.title.trim() ? s.title : UNTITLED}` : '';
+      const head = s.mark ? s.mark + (s.title.trim() ? s.title : UNTITLED) : '';
       const lead = head && s.body && !s.lead.includes('\n') ? '\n\n' : s.lead;
       // Al mover o añadir, la siguiente tiene que empezar en su propia línea.
       const trail = !last && !(lead + s.body + s.trail).endsWith('\n') ? `${s.trail}\n\n` : s.trail;
@@ -69,7 +71,7 @@ export function joinPrompt(list: PromptSection[]): string {
 }
 
 export function newSection(list: PromptSection[], title: string, body = ''): PromptSection {
-  const mark = list.find(s => s.mark)?.mark.trim() || '#';
+  const mark = `${list.find(s => s.mark)?.mark.trim() || '#'} `;
   return { id: ++seq, mark, title, body, lead: '\n\n', trail: '\n\n' };
 }
 

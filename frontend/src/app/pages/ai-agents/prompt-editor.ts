@@ -49,7 +49,7 @@ const SUGGESTIONS = ['Quién es', 'Cómo escribe', 'Precios', 'Horarios', 'Medio
           <div class="search">
             <lucide-icon [img]="Search" [size]="16" [strokeWidth]="2.2"></lucide-icon>
             <input class="input" type="search" placeholder="Buscar: precio, horario…" aria-label="Buscar en las instrucciones"
-              [value]="query()" (input)="query.set($any($event.target).value)" />
+              [value]="query()" (input)="search($any($event.target).value)" />
           </div>
         }
         <button type="button" class="btn btn-sm btn-ghost" (click)="toggleAll()">{{ allOpen() ? 'Cerrar todas' : 'Abrir todas' }}</button>
@@ -213,7 +213,15 @@ export class PromptEditorComponent {
   /** Último texto que salió de aquí: lo que llega distinto viene de fuera. */
   private own: string | null = null;
 
-  visible = computed(() => this.sections().filter(s => matches(s, this.query())));
+  /**
+   * Resultados de la búsqueda, fijados al buscar: si se filtrara al escribir, la
+   * sección que se edita desaparecería al cambiar el texto buscado.
+   */
+  private found = signal<ReadonlySet<number> | null>(null);
+  visible = computed(() => {
+    const found = this.found();
+    return found ? this.sections().filter(s => found.has(s.id)) : this.sections();
+  });
   allOpen = computed(() => this.visible().length > 0 && this.visible().every(s => this.open().has(s.id)));
   missing = computed(() => {
     if (!this.filesReady()) return [];
@@ -241,8 +249,14 @@ export class PromptEditorComponent {
     this.own = text;
     const list = splitPrompt(text);
     this.sections.set(list);
+    this.search('');
     // Con una sola sección no hay nada que elegir: se abre ya.
     this.open.set(new Set(list.length === 1 ? [list[0].id] : []));
+  }
+
+  search(q: string) {
+    this.query.set(q);
+    this.found.set(q.trim() ? new Set(this.sections().filter(s => matches(s, q)).map(s => s.id)) : null);
   }
 
   private commit(list: PromptSection[]) {
@@ -254,7 +268,7 @@ export class PromptEditorComponent {
   setView(view: 'sections' | 'text') {
     if (view === this.view()) return;
     if (view === 'sections') this.parse(this.value());
-    this.query.set('');
+    this.search('');
     this.view.set(view);
   }
 
@@ -322,7 +336,7 @@ export class PromptEditorComponent {
     const title = this.newTitle().trim();
     if (!title) return;
     const s = newSection(this.sections(), title);
-    this.query.set('');
+    this.search('');
     // El texto vacío de un agente sin instrucciones no se queda como sección.
     this.commit([...this.sections().filter(x => x.mark || x.body), s]);
     this.open.update(set => new Set([...set, s.id]));
@@ -338,11 +352,11 @@ export class PromptEditorComponent {
       danger: true,
     });
     if (!ok) return;
-    const at = this.sections().findIndex(x => x.id === s.id);
-    const list = this.sections().filter(x => x.id !== s.id);
-    this.commit(list);
+    const at = this.visible().findIndex(x => x.id === s.id);
+    this.commit(this.sections().filter(x => x.id !== s.id));
     this.announcement.set(`Sección ${this.label(s)} eliminada`);
-    const next = list[Math.min(at, list.length - 1)];
+    const left = this.visible();
+    const next = left[Math.min(at, left.length - 1)];
     this.focus(next ? `pe-toggle-${next.id}` : 'pe-new');
   }
 

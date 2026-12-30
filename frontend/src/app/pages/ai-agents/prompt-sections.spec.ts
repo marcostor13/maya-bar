@@ -10,12 +10,18 @@ describe('secciones del prompt', () => {
     ['vacío', ''],
     ['solo espacios', '\n\n'],
     ['blancos antes del primer título', '\n\n# A\nuno\n\n# B'],
-    ['saltos de Windows', '# A\r\n\r\nuno\r\n# B\r\ndos'],
+    ['varios espacios tras la almohadilla', '#  A\nuno\n#\tB\ndos'],
     ['título sin texto', '# A\n# B\n\n\n# C'],
     ['un solo título de documento', '# Agente\n\n## Tono\nx\n\n## Precios\ny'],
     ['almohadilla dentro de un bloque de código', '# A\n```\n# no es título\n```\n# B\nx'],
   ])('separar y unir no cambia nada: %s', (_name, text) => {
     expect(joinPrompt(splitPrompt(text))).toBe(text);
+  });
+
+  it('los saltos de Windows también separan secciones', () => {
+    const list = splitPrompt('# A\r\n\r\nuno\r\n# B\r\ndos');
+    expect(list.map(s => [s.title, s.body])).toEqual([['A', 'uno'], ['B', 'dos']]);
+    expect(joinPrompt(list)).toBe('# A\n\nuno\n# B\ndos');
   });
 
   it('corta por el nivel que se repite y deja los subtítulos dentro', () => {
