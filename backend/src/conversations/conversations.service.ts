@@ -1354,6 +1354,46 @@ export class ConversationsService {
     return conv;
   }
 
+  /**
+   * El agente IA olvida lo hablado hasta ahora en este chat (HU147). No borra
+   * mensajes ni cambia quién lo atiende. Lo que el cliente ya escribió y sigue
+   * sin responder se responde igual.
+   */
+  async resetAgentContext(
+    id: string,
+    tenantId: string,
+    actor: Actor,
+  ): Promise<Conversation> {
+    const conv = await this.getConversation(id, tenantId);
+    this.assignment.assertCanControl(conv, actor);
+    conv.agentContextFrom = new Date();
+    conv.agentSilent = false;
+    await conv.save();
+    await this.assignment.note(
+      conv,
+      `${await this.assignment.nameOf(actor.userId)} reinició el contexto del agente IA: ya no tiene en cuenta los mensajes anteriores.`,
+    );
+    this.gateway.emitConversation(tenantId, conv);
+    return conv;
+  }
+
+  /** Lo mismo en todos los chats de la empresa, sin dejar una nota en cada uno. */
+  async resetAllAgentContexts(
+    tenantId: string,
+  ): Promise<{ reset: number; at: Date }> {
+    const at = new Date();
+    const res = await this.convModel
+      .updateMany(
+        { tenantId: new Types.ObjectId(tenantId) },
+        { $set: { agentContextFrom: at, agentSilent: false } },
+      )
+      .exec();
+    this.logger.log(
+      `Contexto del agente reiniciado (empresa ${tenantId}): ${res.matchedCount} conversaciones`,
+    );
+    return { reset: res.matchedCount, at };
+  }
+
   async setStatus(id: string, tenantId: string, status: 'open' | 'closed') {
     const conv = await this.getConversation(id, tenantId);
     conv.status = status;
@@ -3998,6 +4038,10 @@ export class ConversationsService {
         _id: { $nin: current.map((m) => m._id) },
         author: { $ne: 'system' },
         status: { $ne: 'failed' },
+        // Por cuándo se guardó y no por `at`, que lo pone el proveedor.
+        ...(conv.agentContextFrom
+          ? { createdAt: { $gte: conv.agentContextFrom } }
+          : {}),
       })
       .sort({ at: -1 })
       .limit(AI_HISTORY_LIMIT)

@@ -22,6 +22,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import {
   assertRole,
   CRM_ROLES,
+  isLeadSupervisor,
   LEAD_SUPERVISOR_ROLES,
   type AuthReq,
 } from '../auth/permissions';
@@ -667,6 +668,33 @@ export class ConversationsController {
     if (!tenantId || !Types.ObjectId.isValid(tenantId))
       throw new BadRequestException('Falta la empresa');
     return this.service.agentCatchUp(tenantId);
+  }
+
+  /** El agente IA olvida lo anterior en todos los chats de la empresa (HU147). */
+  @Audit({
+    action: 'conversations.agent_context_reset_all',
+    resource: 'conversation',
+  })
+  @Post('agent/reset-context')
+  @HttpCode(200)
+  resetAllAgentContexts(@Request() req: AuthReq) {
+    // `assertRole` deja pasar a los roles propios de la empresa; esto afecta a
+    // todos los chats y no se deshace, así que solo supervisores.
+    if (!isLeadSupervisor(req.user.role))
+      throw new ForbiddenException('Permiso insuficiente');
+    if (!Types.ObjectId.isValid(req.user.tenantId))
+      throw new BadRequestException('Falta la empresa');
+    return this.service.resetAllAgentContexts(req.user.tenantId);
+  }
+
+  /** El agente IA olvida lo anterior en esta conversación (HU147). */
+  @Patch(':id/reset-context')
+  resetAgentContext(@Param('id') id: string, @Request() req: AuthReq) {
+    assertRole(req.user.role, CRM_ROLES);
+    return this.service.resetAgentContext(id, req.user.tenantId, {
+      userId: req.user.userId,
+      role: req.user.role,
+    });
   }
 
   /** Enciende/apaga la respuesta automática del agente en esta conversación. */

@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { ConversationPanelComponent } from './conversation-panel';
 import { Conv, listTime } from './inbox-model';
 import { ToastService } from '../../shared/toast';
+import { ConfirmService } from '../../shared/confirm';
 import { environment } from '../../../environments/environment';
 
 const API = environment.apiUrl;
@@ -18,6 +19,7 @@ describe('ConversationPanelComponent', () => {
   let f: ComponentFixture<ConversationPanelComponent>;
   let http: HttpTestingController;
   const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
+  const confirm = { confirm: vi.fn() };
   const el = () => f.nativeElement as HTMLElement;
   const button = (text: string) =>
     [...el().querySelectorAll('button')].find(b => b.textContent!.includes(text)) as HTMLButtonElement;
@@ -27,7 +29,7 @@ describe('ConversationPanelComponent', () => {
     vi.clearAllMocks();
     TestBed.configureTestingModule({
       imports: [ConversationPanelComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: ToastService, useValue: toast }],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: ToastService, useValue: toast }, { provide: ConfirmService, useValue: confirm }],
     });
     http = TestBed.inject(HttpTestingController);
     f = TestBed.createComponent(ConversationPanelComponent);
@@ -59,6 +61,40 @@ describe('ConversationPanelComponent', () => {
     req.flush({ conversation: conv() });
     http.expectOne(`${API}/conversations/tags`).flush([]);
     expect(changed).toHaveBeenCalledWith(expect.objectContaining({ _id: 'c1', tags: ['VIP', 'Frecuente'] }));
+  });
+
+  it('reiniciar contexto pide confirmación y muestra desde cuándo lee el agente (HU147)', async () => {
+    flushCard();
+    const changed = vi.fn();
+    f.componentInstance.changed.subscribe(changed);
+    confirm.confirm.mockResolvedValueOnce(false);
+    button('Reiniciar contexto').click();
+    await f.whenStable();
+    http.expectNone(`${API}/conversations/c1/reset-context`);
+
+    confirm.confirm.mockResolvedValueOnce(true);
+    button('Reiniciar contexto').click();
+    await f.whenStable();
+    const req = http.expectOne(`${API}/conversations/c1/reset-context`);
+    expect(req.request.method).toBe('PATCH');
+    const updated = conv({ agentContextFrom: '2026-12-30T15:00:00Z' });
+    req.flush(updated);
+    expect(changed).toHaveBeenCalledWith(updated);
+    expect(toast.success).toHaveBeenCalled();
+    f.componentRef.setInput('conv', updated);
+    f.detectChanges();
+    expect(button('Reiniciar contexto').textContent).toContain('Reiniciado el 30');
+  });
+
+  it('si falla el reinicio avisa y el botón vuelve a estar disponible', async () => {
+    flushCard();
+    confirm.confirm.mockResolvedValueOnce(true);
+    button('Reiniciar contexto').click();
+    await f.whenStable();
+    http.expectOne(`${API}/conversations/c1/reset-context`).flush({ message: 'Lo atiende Ana' }, { status: 409, statusText: 'Conflict' });
+    f.detectChanges();
+    expect(toast.error).toHaveBeenCalledWith('Lo atiende Ana');
+    expect(button('Reiniciar contexto').disabled).toBe(false);
   });
 
   it('las etiquetas sin guardar no pasan al chat siguiente', () => {

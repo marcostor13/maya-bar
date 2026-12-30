@@ -83,6 +83,13 @@ export class Conversation extends Document {
   agentSilent: boolean;
 
   /**
+   * «Reiniciar contexto» (HU147): el agente IA solo lee los mensajes guardados
+   * desde aquí. El historial no se borra: el equipo lo sigue viendo.
+   */
+  @Prop({ type: Date })
+  agentContextFrom?: Date;
+
+  /**
    * Cuándo vence la espera para que el agente responda los mensajes
    * pendientes (cada mensaje nuevo la reinicia). Vacío = nada programado.
    */

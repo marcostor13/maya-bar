@@ -4,6 +4,8 @@ export type Channel = 'whatsapp' | 'instagram' | 'messenger' | 'email' | 'web';
 
 export interface Conv {
   _id: string;
+  /** El agente IA solo lee lo escrito desde esta fecha (HU147). */
+  agentContextFrom?: string;
   channel: Channel;
   accountId: string;
   contact: string;

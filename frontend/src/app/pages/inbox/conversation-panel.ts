@@ -1,13 +1,15 @@
 import { Component, ElementRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
   LucideAngularModule, ArrowLeft, Ban, Bot, CalendarClock, CalendarPlus, Check, CircleDollarSign, ContactRound,
-  ListChecks, ListTodo, Mail, Megaphone, Phone, PhoneCall, RefreshCw, ShieldBan, ShieldCheck, Target, Trash2,
+  ListChecks, ListTodo, Mail, Megaphone, Phone, PhoneCall, RefreshCw, RotateCcw, ShieldBan, ShieldCheck, Target, Trash2,
   UserPlus, UserRound, Users, X,
 } from 'lucide-angular';
 import { ToastService } from '../../shared/toast';
+import { ConfirmService } from '../../shared/confirm';
 import { silentRequest } from '../../shared/loader';
 import { DialogFocusDirective } from '../../shared/dialog-focus';
 import { environment } from '../../../environments/environment';
@@ -30,7 +32,7 @@ interface PanelCustomer { name: string; phone?: string; email?: string; notes?: 
 @Component({
   selector: 'app-conversation-panel',
   standalone: true,
-  imports: [FormsModule, LucideAngularModule, DialogFocusDirective],
+  imports: [DatePipe, FormsModule, LucideAngularModule, DialogFocusDirective],
   template: `
     <div class="panel" [attr.role]="modal() ? 'dialog' : 'complementary'" [attr.aria-modal]="modal() ? true : null"
       aria-label="Detalles del chat" [appDialogFocus]="modal()" (dialogEscape)="modal() && closed.emit()">
@@ -54,6 +56,11 @@ interface PanelCustomer { name: string; phone?: string; email?: string; notes?: 
               <small>{{ conv().autoReply ? 'Apágalo para responder tú' : 'Apagado: responde una persona' }}</small></span>
             <input #aiBox type="checkbox" role="switch" class="p-switch" [checked]="conv().autoReply" (change)="toggleAi.emit($event)" />
           </label>
+          <button type="button" class="p-row" [disabled]="resetting()" (click)="resetContext()">
+            <lucide-icon [img]="RotateCcw" [size]="18" [strokeWidth]="2.2"></lucide-icon>
+            <span class="p-row-text">Reiniciar contexto del agente
+              <small>@if (conv().agentContextFrom; as from) { Reiniciado el {{ from | date: 'd MMM, HH:mm' }} } @else { El agente olvida lo anterior; el historial no se borra }</small></span>
+          </button>
           <button type="button" class="p-row" (click)="assign.emit()">
             <lucide-icon [img]="Users" [size]="18" [strokeWidth]="2.2"></lucide-icon>
             <span class="p-row-text">Asignación <small>{{ conv().autoReply ? 'Lo atiende el agente IA' : owner() }}</small></span>
@@ -201,6 +208,7 @@ interface PanelCustomer { name: string; phone?: string; email?: string; notes?: 
       transition: background var(--transition-fast);
     }
     .p-row:hover { background: var(--color-bg-light); }
+    .p-row:disabled { opacity: .5; cursor: not-allowed; }
     .p-row > lucide-icon { flex-shrink: 0; color: var(--color-text-subtle); }
     .p-row.on > lucide-icon { color: var(--color-ai-text); }
     .p-row.warn > lucide-icon { color: var(--color-error-text); }
@@ -267,6 +275,7 @@ interface PanelCustomer { name: string; phone?: string; email?: string; notes?: 
 export class ConversationPanelComponent {
   private http = inject(HttpClient);
   private toast = inject(ToastService);
+  private confirmSvc = inject(ConfirmService);
   private router = inject(Router);
 
   readonly ArrowLeft = ArrowLeft;
@@ -284,6 +293,7 @@ export class ConversationPanelComponent {
   readonly Phone = Phone;
   readonly PhoneCall = PhoneCall;
   readonly RefreshCw = RefreshCw;
+  readonly RotateCcw = RotateCcw;
   readonly ShieldBan = ShieldBan;
   readonly ShieldCheck = ShieldCheck;
   readonly Target = Target;
@@ -326,6 +336,7 @@ export class ConversationPanelComponent {
   lead = signal<PanelLead | null>(null);
   saving = signal(false);
   savingDnc = signal(false);
+  resetting = signal(false);
   private knownTags = signal<string[]>([]);
   private leadStages = signal<{ key: string; label: string; outcome?: string }[]>([]);
   /** Etiquetas en edición; null = las guardadas. Se guardan con un botón porque
@@ -372,6 +383,7 @@ export class ConversationPanelComponent {
         this.draftTags.set(null);
         this.newTag = '';
         this.savingDnc.set(false);
+        this.resetting.set(false);
         // Un cambio a medias en el chat anterior no se queda pintado en este.
         const ai = this.aiBox()?.nativeElement;
         const dnc = this.dncBox()?.nativeElement;
@@ -447,6 +459,30 @@ export class ConversationPanelComponent {
       error: err => {
         this.saving.set(false);
         this.toast.error(err.error?.message || 'No se pudieron guardar las etiquetas');
+      },
+    });
+  }
+
+  /** El agente deja de leer lo anterior a ahora; los mensajes no se borran. */
+  async resetContext() {
+    const id = this.convId();
+    const ok = await this.confirmSvc.confirm({
+      title: 'Reiniciar contexto del agente',
+      message: `El agente IA atenderá a ${this.name() || 'este contacto'} como si fuera una conversación nueva. Los mensajes no se borran: tu equipo los seguirá viendo.`,
+      confirmText: 'Reiniciar',
+    });
+    if (!ok || this.resetting()) return;
+    this.resetting.set(true);
+    const done = () => { if (this.convId() === id) this.resetting.set(false); };
+    this.http.patch<Conv>(`${API}/conversations/${id}/reset-context`, {}).subscribe({
+      next: conv => {
+        done();
+        this.changed.emit(conv);
+        this.toast.success('Contexto reiniciado: el agente empieza de nuevo en este chat');
+      },
+      error: err => {
+        done();
+        this.toast.error(err.error?.message || 'No se pudo reiniciar el contexto');
       },
     });
   }
