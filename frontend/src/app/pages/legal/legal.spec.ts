@@ -39,4 +39,9 @@ describe('LegalComponent (páginas legales de la plataforma)', () => {
     for (const t of ['Cambios de plan', 'Cancelación', 'Cuándo te devolvemos el dinero', 'Cómo pedir una devolución', '29571']) expect(el.textContent).toContain(t);
     for (const href of ['/terminos', '/privacidad', '/libro-de-reclamaciones']) expect(el.querySelector(`.lg-nav a[href="${href}"]`), href).not.toBeNull();
   });
+
+  it('la privacidad explica los permisos de Google Calendar y el Uso Limitado que exige Google', () => {
+    const privacy = JSON.stringify(LEGAL_DOCS.privacy);
+    for (const x of ['calendar.freebusy', 'calendar.events', 'Uso Limitado', 'myaccount.google.com/permissions']) expect(privacy).toContain(x);
+  });
 });
