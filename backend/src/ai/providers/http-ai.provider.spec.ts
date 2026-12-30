@@ -686,6 +686,7 @@ describe('HttpAiProvider', () => {
         provider: prov,
         apiKey: 'sk',
         model,
+        maxTokens: 300,
         messages: userMessages,
         tools: [{ name: 't', description: 'd', parameters: {} }],
         runTool: () => Promise.resolve({}),
