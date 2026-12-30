@@ -30,7 +30,7 @@ const UPDATED = '5 de noviembre de 2026';
 export const LEGAL_DOCS: Record<PlatformDocKey, LegalDoc> = {
   privacy: {
     title: 'Política de privacidad',
-    updated: '23 de diciembre de 2026',
+    updated: '29 de diciembre de 2026',
     intro:
       'Maya CRM es una plataforma de ventas y marketing que permite a las empresas atender a sus clientes por WhatsApp, Messenger, Instagram, correo y SMS desde una sola bandeja. Esta política explica qué datos tratamos, para qué y cómo puedes ejercer tus derechos, conforme a la Ley N.° 29733 de Protección de Datos Personales del Perú y a las condiciones de la plataforma de Meta.',
     sections: [
@@ -60,6 +60,21 @@ export const LEGAL_DOCS: Record<PlatformDocKey, LegalDoc> = {
           'La suscripción a los webhooks de la Página para recibir esos mensajes en tiempo real (pages_manage_metadata).',
           'El nombre de usuario y datos básicos de la cuenta profesional de Instagram (instagram_business_basic).',
           'Los números, plantillas y mensajes de la cuenta de WhatsApp Business (whatsapp_business_management, whatsapp_business_messaging).',
+        ],
+      },
+      {
+        title: 'Datos que obtenemos de Google Calendar',
+        paragraphs: [
+          'Si un cliente conecta su Google Calendar, Maya CRM accede, con su autorización expresa, solo a lo necesario para agendar citas:',
+        ],
+        items: [
+          'El correo y el nombre de la cuenta de Google que conecta, para mostrar qué calendario está en uso (openid, email, profile).',
+          'Los horarios ocupados y libres, para ofrecer solo horas disponibles (calendar.freebusy). No leemos el título ni el contenido de sus otros eventos.',
+          'La creación de las citas que se agendan desde Maya CRM, con su enlace de videollamada y la invitación a los asistentes (calendar.events).',
+          'Los tokens de acceso, que guardamos cifrados. Al desconectar el calendario los borramos; el cliente también puede retirar el permiso en myaccount.google.com/permissions.',
+          'Si el cliente activa la agenda en su asistente de inteligencia artificial, el proveedor de IA que eligió recibe los horarios disponibles y los datos de la cita, solo para responder en esa conversación.',
+          'No vendemos estos datos, no los usamos para publicidad ni para entrenar modelos de inteligencia artificial, y nadie de nuestro equipo los lee salvo que el cliente lo autorice, por seguridad o por obligación legal.',
+          'El uso que Maya CRM hace de la información recibida de las API de Google, y su transferencia a otras aplicaciones, cumple la Política de Datos del Usuario de los Servicios de API de Google, incluidos los requisitos de Uso Limitado.',
         ],
       },
       {
