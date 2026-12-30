@@ -253,7 +253,7 @@ const EMOJIS = [
                         <lucide-icon [img]="Bot" [size]="16" [strokeWidth]="2.2"></lucide-icon> Responder pendientes con el agente
                       </button>
                       <button type="button" role="menuitem" (click)="resetAllContexts()">
-                        <lucide-icon [img]="RotateCcw" [size]="16" [strokeWidth]="2.2"></lucide-icon> Reiniciar contexto del agente
+                        <lucide-icon [img]="RotateCcw" [size]="16" [strokeWidth]="2.2"></lucide-icon> Reiniciar contexto en todos los chats
                       </button>
                     }
                   </div>

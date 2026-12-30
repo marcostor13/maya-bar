@@ -144,8 +144,7 @@ describe('Bandeja: reiniciar el contexto del agente (HU147, e2e)', () => {
     const url = `/conversations/${String(conv._id)}/reset-context`;
     await http().patch(url).expect(401);
     await http().patch(url).set(bearer(other)).expect(404);
-    const res = await http().patch(url).set(bearer(seller));
-    expect([403, 409]).toContain(res.status);
+    await http().patch(url).set(bearer(seller)).expect(409);
     expect((await fresh(conv)).agentContextFrom).toBeUndefined();
   });
 
@@ -154,6 +153,24 @@ describe('Bandeja: reiniciar el contexto del agente (HU147, e2e)', () => {
     const foreign = await makeConv(other, 'ig-ajeno');
     const url = '/conversations/agent/reset-context';
     await http().post(url).set(bearer(seller)).expect(403);
+    // Un rol propio con toda la bandeja tampoco: no es supervisor.
+    const role = await http()
+      .post('/roles')
+      .set(bearer(owner))
+      .send({ label: 'Asesor' })
+      .expect(201);
+    const key = (role.body as { key: string }).key;
+    await http()
+      .patch(`/roles/${key}`)
+      .set(bearer(owner))
+      .send({
+        modules: ['inbox'],
+        actions: { inbox: ['create', 'edit', 'delete'] },
+      })
+      .expect(200);
+    const advisor = await createUser(app, owner, key);
+    await http().get('/conversations').set(bearer(advisor)).expect(200);
+    await http().post(url).set(bearer(advisor)).expect(403);
     expect((await fresh(mine)).agentContextFrom).toBeUndefined();
     const total = await convs.countDocuments({ tenantId: tenantOf(owner) });
     const res = await http().post(url).set(bearer(owner)).expect(200);

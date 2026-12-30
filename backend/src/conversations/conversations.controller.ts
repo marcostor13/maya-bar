@@ -22,6 +22,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import {
   assertRole,
   CRM_ROLES,
+  isLeadSupervisor,
   LEAD_SUPERVISOR_ROLES,
   type AuthReq,
 } from '../auth/permissions';
@@ -677,7 +678,10 @@ export class ConversationsController {
   @Post('agent/reset-context')
   @HttpCode(200)
   resetAllAgentContexts(@Request() req: AuthReq) {
-    assertRole(req.user.role, LEAD_SUPERVISOR_ROLES);
+    // `assertRole` deja pasar a los roles propios de la empresa; esto afecta a
+    // todos los chats y no se deshace, así que solo supervisores.
+    if (!isLeadSupervisor(req.user.role))
+      throw new ForbiddenException('Permiso insuficiente');
     if (!Types.ObjectId.isValid(req.user.tenantId))
       throw new BadRequestException('Falta la empresa');
     return this.service.resetAllAgentContexts(req.user.tenantId);
