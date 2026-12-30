@@ -24,7 +24,10 @@ import {
 } from '../auth/permissions';
 import { ModuleGuard } from '../roles/module.guard';
 import { CalendarService } from './calendar.service';
-import { CalendarOAuthService } from './calendar-oauth.service';
+import {
+  CalendarOAuthService,
+  MissingCalendarScopesError,
+} from './calendar-oauth.service';
 import type { CalendarProvider } from './calendar-connection.schema';
 import { CreateCalendarEventDto } from './dto/calendar.dto';
 
@@ -139,7 +142,11 @@ export class CalendarOAuthCallbackController {
       return redirect({ calendar: 'connected', email: conn.email });
     } catch (err) {
       this.logger.error(`OAuth de calendario (${p}) falló: ${String(err)}`);
-      return fail('No se pudo completar la conexión del calendario');
+      return fail(
+        err instanceof MissingCalendarScopesError
+          ? err.message
+          : 'No se pudo completar la conexión del calendario',
+      );
     }
   }
 }
