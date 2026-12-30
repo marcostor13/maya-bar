@@ -1,5 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import type { AiApiKeys } from './ai.service';
+import { type AiCallInfo, AiAlertsService } from './alerts/ai-alerts.service';
+import { withProviderStatus } from './alerts/ai-failure';
 
 /** Tipos de adjunto que se pueden convertir a texto. */
 export type MediaKind = 'image' | 'video' | 'audio' | 'voice' | 'document';
@@ -34,6 +36,12 @@ const OPENAI_TRANSCRIBE_MODEL = 'gpt-4o-mini-transcribe';
 const OPENAI_VISION_MODEL = 'gpt-4o-mini';
 const CLAUDE_VISION_MODEL = 'claude-haiku-4-5';
 const GEMINI_MODEL = 'gemini-2.5-flash';
+
+/** Para el aviso de caída (HU150). */
+const MEDIA_MODEL: Partial<Record<MediaInterpretation['source'], string>> = {
+  claude: CLAUDE_VISION_MODEL,
+  gemini: GEMINI_MODEL,
+};
 
 const PROMPT_AUDIO =
   'Transcribe literalmente este audio. Devuelve solo la transcripción, sin comentarios ni introducción. Si no se entiende nada, responde exactamente: (audio inaudible).';
@@ -91,22 +99,27 @@ interface OpenAiChatResponse {
 export class MediaUnderstandingService {
   private readonly logger = new Logger(MediaUnderstandingService.name);
 
+  // HU150; opcional para las pruebas unitarias.
+  constructor(@Optional() private readonly alerts?: AiAlertsService) {}
+
+  /** `tenantId`: dueña de las claves, para avisarle si dejan de servir. */
   async interpret(
     media: MediaToInterpret,
     keys: AiApiKeys,
+    tenantId?: string,
   ): Promise<MediaInterpretation | null> {
     const mime = this.baseMime(media.mimeType);
 
     switch (media.kind) {
       case 'voice':
       case 'audio':
-        return this.transcribeAudio(media, mime, keys);
+        return this.transcribeAudio(media, mime, keys, tenantId);
       case 'image':
-        return this.describeImage(media, mime, keys);
+        return this.describeImage(media, mime, keys, tenantId);
       case 'video':
-        return this.describeVideo(media, mime, keys);
+        return this.describeVideo(media, mime, keys, tenantId);
       case 'document':
-        return this.readDocument(media, mime, keys);
+        return this.readDocument(media, mime, keys, tenantId);
       default:
         return null;
     }
@@ -121,9 +134,10 @@ export class MediaUnderstandingService {
     media: MediaToInterpret,
     mime: string,
     keys: AiApiKeys,
+    tenantId?: string,
   ) {
     if (this.tooBig(media, MAX_AUDIO_BYTES, 'audio')) return null;
-    return this.firstThatAnswers([
+    return this.firstThatAnswers(tenantId, [
       keys.openai
         ? {
             source: 'openai' as const,
@@ -145,9 +159,10 @@ export class MediaUnderstandingService {
     media: MediaToInterpret,
     mime: string,
     keys: AiApiKeys,
+    tenantId?: string,
   ) {
     if (this.tooBig(media, MAX_IMAGE_BYTES, 'imagen')) return null;
-    return this.firstThatAnswers([
+    return this.firstThatAnswers(tenantId, [
       keys.openai
         ? {
             source: 'openai' as const,
@@ -180,6 +195,7 @@ export class MediaUnderstandingService {
     media: MediaToInterpret,
     mime: string,
     keys: AiApiKeys,
+    tenantId?: string,
   ) {
     if (!keys.gemini) {
       this.logger.log(
@@ -188,7 +204,7 @@ export class MediaUnderstandingService {
       return null;
     }
     if (this.tooBig(media, MAX_VIDEO_BYTES, 'video')) return null;
-    return this.firstThatAnswers([
+    return this.firstThatAnswers(tenantId, [
       {
         source: 'gemini' as const,
         run: () =>
@@ -206,6 +222,7 @@ export class MediaUnderstandingService {
     media: MediaToInterpret,
     mime: string,
     keys: AiApiKeys,
+    tenantId?: string,
   ): Promise<MediaInterpretation | null> {
     if (this.tooBig(media, MAX_DOC_BYTES, 'documento')) return null;
 
@@ -219,7 +236,7 @@ export class MediaUnderstandingService {
       return { text: this.trim(local), source: 'local' };
 
     if (mime !== 'application/pdf') return null;
-    return this.firstThatAnswers([
+    return this.firstThatAnswers(tenantId, [
       keys.claude
         ? {
             source: 'claude' as const,
@@ -418,27 +435,51 @@ export class MediaUnderstandingService {
    * otra key configurada que sí puede leerlo.
    */
   private async firstThatAnswers(
+    tenantId: string | undefined,
     candidates: ({
       source: MediaInterpretation['source'];
       run: () => Promise<string>;
     } | null)[],
   ): Promise<MediaInterpretation | null> {
+    const failures: { info: AiCallInfo; err: unknown }[] = [];
+    const report = (servedBy?: string) => {
+      for (const f of failures) this.alerts?.fail(f.info, f.err, servedBy);
+    };
     for (const candidate of candidates) {
       if (!candidate) continue;
+      const info: AiCallInfo = {
+        provider: candidate.source,
+        model: MEDIA_MODEL[candidate.source],
+        source: 'byok',
+        tenantId,
+        use: 'Lectura de fotos, audios y documentos',
+        userFile: true,
+      };
+      const started = new Date();
       try {
         const text = (await candidate.run()).trim();
-        if (text) return { text: this.trim(text), source: candidate.source };
+        this.alerts?.ok(info, started);
+        if (text) {
+          report(candidate.source);
+          return { text: this.trim(text), source: candidate.source };
+        }
       } catch (err) {
+        failures.push({ info, err });
         this.logger.warn(
           `No se pudo interpretar el adjunto con ${candidate.source}: ${String(err)}`,
         );
       }
     }
+    report();
     return null;
   }
 
   private async json<T>(res: Response, label: string): Promise<T> {
-    if (!res.ok) throw new Error(`${label} API error: ${await res.text()}`);
+    if (!res.ok)
+      throw withProviderStatus(
+        new Error(`${label} API error: ${await res.text()}`),
+        res.status,
+      );
     return (await res.json()) as T;
   }
 

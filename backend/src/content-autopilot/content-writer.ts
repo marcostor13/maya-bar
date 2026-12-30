@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { AiAlertsService } from '../ai/alerts/ai-alerts.service';
 import { ConfigService } from '@nestjs/config';
 import Anthropic from '@anthropic-ai/sdk';
 import type { GuidePage } from '../seo/seo.schemas';
@@ -97,7 +98,24 @@ export interface PlannedDay {
 /** Plan semanal, versiones por red y evaluación de calidad con Claude (HU130). */
 @Injectable()
 export class ContentWriter {
-  constructor(private readonly config: ConfigService) {}
+  constructor(
+    private readonly config: ConfigService,
+    // HU150; opcional para las pruebas unitarias.
+    @Optional() private readonly alerts?: AiAlertsService,
+  ) {}
+
+  private watch<T>(run: () => Promise<T>): Promise<T> {
+    if (!this.alerts) return run();
+    return this.alerts.watch(
+      {
+        provider: 'claude',
+        model: MODEL,
+        source: 'credits',
+        use: 'Contenido automático',
+      },
+      run,
+    );
+  }
 
   configured(): boolean {
     return !!this.config.get<string>('CLAUDE_API_KEY');
@@ -115,15 +133,17 @@ export class ContentWriter {
       timeout: 300_000,
       maxRetries: 1,
     });
-    const res = await client.beta.messages.create({
-      model: MODEL,
-      max_tokens: maxTokens,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      output_config: { effort, format: { type: 'json_schema', schema } },
-      system,
-      messages: [{ role: 'user', content: user }],
-    });
+    const res = await this.watch(() =>
+      client.beta.messages.create({
+        model: MODEL,
+        max_tokens: maxTokens,
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+        output_config: { effort, format: { type: 'json_schema', schema } },
+        system,
+        messages: [{ role: 'user', content: user }],
+      }),
+    );
     if (res.stop_reason === 'refusal') throw new Error('El modelo declinó');
     if (res.stop_reason === 'max_tokens')
       throw new Error('La respuesta quedó cortada (límite de tokens)');
