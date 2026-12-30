@@ -21,14 +21,14 @@ nombre, ni el teléfono, ni el correo del cliente.
 
 Lo hace quien administra la app "Maya IA Prod" en developers.facebook.com:
 
-1. **Casos de uso / Facebook Login for Business → Configuraciones**: abre la
-   configuración cuyo id es `FACEBOOK_LOGIN_CONFIG_ID` y añade el permiso
-   **`whatsapp_business_manage_events`** (debe seguir también
-   `whatsapp_business_management`).
-2. **Revisión de la app**: pide **acceso avanzado** a
-   `whatsapp_business_manage_events`. Meta pide un video del flujo: conectar
-   WhatsApp, activar "Enviar conversiones a Meta Ads" y ver el evento en el
-   Administrador de eventos.
+1. **Revisión de la app**: pide **acceso avanzado** a
+   `whatsapp_business_manage_events`. Meta pide una descripción, un video y
+   confirmar el uso permitido: guion y textos en
+   [`meta-app-review/guion-conversiones.md`](meta-app-review/guion-conversiones.md).
+2. **Cuando esté aprobado**, en **Facebook Login for Business → Configuraciones**
+   abre la configuración cuyo id es `FACEBOOK_LOGIN_CONFIG_ID` y añade el permiso
+   (debe seguir también `whatsapp_business_management`). No lo dejes puesto antes:
+   podría impedir que se conecten los clientes sin rol en la app.
 3. Meta exige además el nivel de acceso de la **Marketing API** en la app.
 
 Hasta que el permiso esté aprobado, activar la función responde con un error
@@ -102,6 +102,6 @@ Meta necesita al menos ~100 personas reconocidas para usar el público en anunci
 
 | Mensaje en la tarjeta | Qué hacer |
 | --- | --- |
-| Permissions error / Requires whatsapp_business_manage_events | Reconectar el número (paso 2.1) o esperar la aprobación del permiso (paso 1) |
+| Permissions error / Requires whatsapp_business_manage_events | Reconectar el número (paso 2.1) o esperar la aprobación del permiso (paso 1.1) |
 | Tiene más de 7 días: Meta ya no lo acepta | Nada: Meta solo acepta eventos de los últimos 7 días |
 | Envío a Meta desactivado o cuenta de WhatsApp sin conectar | El envío se apagó o el número se desconectó |
