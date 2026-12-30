@@ -48,6 +48,19 @@ interface OpenAiMessage {
 const OPENAI_FIXED_TEMPERATURE = /^(gpt-[5-9]|o\d)/i;
 
 /**
+ * Desde GPT-5.4, Chat Completions rechaza las herramientas si el modelo razona:
+ * hay que apagarlo con `reasoning_effort: 'none'`. Los anteriores (gpt-5, serie
+ * o) no conocen ese valor y fallarían, por eso no se envía a todos.
+ */
+const OPENAI_TOOLS_NEED_NO_REASONING = /^gpt-5\.([4-9]|\d{2})/i;
+
+/** OpenAI pide apagar el razonamiento (modelos que la lista de arriba no conoce). */
+const asksForNoReasoning = (err: unknown) =>
+  err instanceof BadRequestException &&
+  /reasoning_effort/.test(err.message) &&
+  /to 'none'/.test(err.message);
+
+/**
  * Claude solo acepta `temperature` hasta la generación 4.6 (Haiku 4.5, Sonnet/Opus
  * ≤ 4.6, familia 3). Desde Opus 4.7 y en toda la 5.x responde
  * "`temperature` is deprecated for this model", así que se omite.
@@ -459,7 +472,10 @@ export class HttpAiProvider implements AiChatProvider {
   }
 
   private async openAiWithTools(req: AiToolChatRequest): Promise<string> {
-    const base = this.openAiBase(req);
+    const base: Record<string, unknown> = this.openAiBase(req);
+    const isOpenAi = req.provider === 'openai';
+    if (isOpenAi && OPENAI_TOOLS_NEED_NO_REASONING.test(String(base.model)))
+      base.reasoning_effort = 'none';
     const messages: unknown[] = [...req.messages];
     const tools = req.tools.map((t) => ({
       type: 'function',
@@ -472,11 +488,18 @@ export class HttpAiProvider implements AiChatProvider {
     const rounds = req.maxRounds ?? DEFAULT_TOOL_ROUNDS;
     for (let round = 0; ; round++) {
       const last = round >= rounds;
-      const msg = await this.postOpenAi(req, {
-        ...base,
-        tools,
-        ...(last ? { tool_choice: 'none' } : {}),
-        messages,
+      const send = () =>
+        this.postOpenAi(req, {
+          ...base,
+          tools,
+          ...(last ? { tool_choice: 'none' } : {}),
+          messages,
+        });
+      const msg = await send().catch((err: unknown) => {
+        if (!isOpenAi || base.reasoning_effort || !asksForNoReasoning(err))
+          throw err;
+        base.reasoning_effort = 'none';
+        return send();
       });
       const calls = msg?.tool_calls ?? [];
       if (last || !calls.length) return String(msg?.content ?? '');

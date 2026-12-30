@@ -279,4 +279,91 @@ describe('CalendarToolSession', () => {
     expect(res.error).toMatch(/No hay ningún calendario/);
     expect(res.horarios).toBeUndefined();
   });
+
+  const day = { desde: '2026-11-10', hasta: '2026-11-10' };
+  const starts = (list: { inicio: string }[]) =>
+    list.map((h) => h.inicio.slice(11));
+
+  it('muestra el día entero, también la tarde', async () => {
+    const { session } = setup();
+    const res = await run(session, 'consultar_disponibilidad', day);
+    expect(starts(res.horarios)).toHaveLength(18);
+    expect(starts(res.horarios).at(-1)).toBe('17:30');
+    expect(res.nota).not.toMatch(/Hay más horarios/);
+  });
+
+  it('filtra por la franja que pide el cliente, sin lo ocupado', async () => {
+    const { session } = setup({
+      busy: [
+        {
+          start: new Date('2026-11-10T21:00:00Z'), // 16:00-16:30 Lima
+          end: new Date('2026-11-10T21:30:00Z'),
+        },
+      ],
+    });
+    const res = await run(session, 'consultar_disponibilidad', {
+      ...day,
+      desde_hora: '15:00',
+      hasta_hora: '18:00',
+    });
+    expect(starts(res.horarios)).toEqual([
+      '15:00',
+      '15:30',
+      '16:30',
+      '17:00',
+      '17:30',
+    ]);
+  });
+
+  it('avisa cuando la lista queda cortada', async () => {
+    const { session } = setup();
+    const res = await run(session, 'consultar_disponibilidad', {
+      desde: '2026-11-10',
+      hasta: '2026-11-12',
+    });
+    expect(res.horarios).toHaveLength(20);
+    expect(res.nota).toMatch(/Hay más horarios libres/);
+  });
+
+  it('una franja fuera del horario de atención no amplía el horario', async () => {
+    const { session } = setup();
+    const res = await run(session, 'consultar_disponibilidad', {
+      ...day,
+      desde_hora: '19:00',
+    });
+    expect(res.horarios).toEqual([]);
+  });
+
+  it('rechaza horas mal escritas o al revés', async () => {
+    const { session } = setup();
+    for (const horas of [
+      { desde_hora: '3 pm' },
+      { desde_hora: '18:00', hasta_hora: '15:00' },
+    ])
+      expect(
+        (await run(session, 'consultar_disponibilidad', { ...day, ...horas }))
+          .error,
+      ).toMatch(/hora/);
+  });
+
+  it('las alternativas son las más cercanas a la hora pedida', async () => {
+    const { session } = setup({
+      busy: [
+        {
+          start: new Date('2026-11-10T20:00:00Z'), // 15:00-15:30 Lima
+          end: new Date('2026-11-10T20:30:00Z'),
+        },
+      ],
+    });
+    const res = await run(session, 'agendar_cita', {
+      inicio: '2026-11-10T15:00',
+      nombre: 'Ana',
+    });
+    expect(starts(res.alternativas)).toEqual([
+      '14:00',
+      '14:30',
+      '15:30',
+      '16:00',
+    ]);
+  });
 });
