@@ -19,8 +19,9 @@ correlativo, fecha y hora, la envía al correo del consumidor y permite imprimir
 
 ## Antes de publicar
 
-1. **RUC y razón social.** Define `COMPANY_RUC` y `COMPANY_LEGAL_NAME` en Coolify (backend) y también en las variables del repositorio de GitHub (frontend, ver `docs/deploy.md`)
-   en el **backend** (variables de entorno) y en el **frontend** (build args).
+1. **RUC y razón social.** Define `COMPANY_RUC` y `COMPANY_LEGAL_NAME` en dos
+   sitios: en Coolify, en las variables del **backend**, y en GitHub, en las
+   variables del repositorio (para el **frontend**, ver `docs/deploy.md`).
    Tienen que ser los de tu ficha RUC. Sin ellos la hoja sale incompleta y no
    cumple con el Anexo I del reglamento.
 2. **Domicilio.** Si el de tu ficha RUC no es el que muestra el pie de la web, define
