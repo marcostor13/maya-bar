@@ -20,10 +20,9 @@ on:
 
 jobs:
   image:
+    # Sin `permissions` a propósito: hereda los de quien lo llama. En un PR, solo
+    # lectura (el valor del repositorio); al desplegar, `packages: write`.
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
     strategy:
       fail-fast: false
       matrix:
@@ -66,9 +65,20 @@ jobs:
       - name: El Dockerfile de Coolify funciona sobre esta imagen
         run: docker build --builder default --build-arg IMAGE_TAG=${{ github.sha }} -t coolify-${{ matrix.app }} ${{ matrix.app }}
 
-      - name: El backend carga con sus dependencias de producción
+      # La imagen de producción de verdad, contra una Mongo vacía. Red del host
+      # porque el backend usa DNS públicos y no vería el nombre del contenedor.
+      - name: El backend arranca y responde
         if: matrix.app == 'backend'
-        run: docker run --rm coolify-backend node -e "require('./dist/app.module'); process.exit(0)"
+        run: |
+          docker run -d --name mongo --network host mongo:7 --bind_ip 127.0.0.1
+          docker run -d --name api --network host -e PORT=3080 \
+            -e MONGODB_URI=mongodb://127.0.0.1:27017/prueba \
+            -e JWT_SECRET="$(openssl rand -hex 32)" coolify-backend
+          for i in $(seq 1 30); do
+            curl -fsS --max-time 5 http://127.0.0.1:3080/healthz && exit 0
+            sleep 3
+          done
+          docker logs --tail 80 api; echo "::error::El backend no respondió en /healthz"; exit 1
 
       - name: El frontend arranca y pasa su healthcheck
         if: matrix.app == 'frontend'

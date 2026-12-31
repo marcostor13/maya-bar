@@ -159,6 +159,28 @@ el que usa Coolify, solo tiene `FROM <imagen>:${IMAGE_TAG}`.
 node scripts/deploy.js backend --tag <hash completo del commit>
 ```
 
+Solo sirven commits que construyeron **esa** app (uno que solo tocó el backend no
+tiene imagen del frontend) y posteriores a la HU151. Para ir más atrás hay que
+revertir el PR de la HU151, que devuelve la construcción a Coolify.
+
+### Primer despliegue con imágenes
+
+Antes de fusionar, en Coolify:
+
+1. **Servers → Terminal**, `uname -m` tiene que decir `x86_64`. Las imágenes son
+   `amd64`; en un servidor ARM (`aarch64`) no arrancan.
+2. En las dos apps, **Docker Build Secrets** (Advanced) tiene que estar
+   desactivado: con él, Coolify no pasa `IMAGE_TAG` y la construcción falla.
+
+Después de fusionar, si `deploy-backend` y `deploy-frontend` fallan con «no se
+puede descargar sin credenciales», GitHub creó los paquetes como privados.
+Producción sigue con la versión anterior. En GitHub, **Packages →** cada uno de los
+**dos** paquetes **→ Package settings → Change visibility → Public**, y en el
+workflow, **Re-run failed jobs**.
+
+Hasta que termine, no redespliegues desde el panel de Coolify ni des de alta
+dominios: todavía no existe `IMAGE_TAG` y la construcción fallaría.
+
 Motivo: el 31-dic-2026 el servidor construía el frontend y la web, la API y
 Coolify dejaron de responder unos 13 minutos.
 

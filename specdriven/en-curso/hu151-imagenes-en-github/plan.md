@@ -13,7 +13,7 @@
 
 ## Seguridad
 
-- Solo el job que publica tiene `packages: write`; en un PR no se publica.
+- `packages: write` solo se da al llamar desde `deploy.yml`; en un PR el token es de lectura.
 - `.dockerignore` excluye `.env`, y el workflow lo comprueba dentro de la imagen.
 - La etiqueta se valida como hash de commit antes de enviarla.
 
@@ -23,6 +23,7 @@
 |---|---|
 | Imagen privada en GHCR | Se comprueba antes de tocar Coolify |
 | Servidor ARM | Falla la construcción y sigue la versión anterior |
+| «Docker Build Secrets» activado en Coolify | Se comprueba antes de fusionar (`docs/deploy.md`) |
 | Falta `IMAGE_TAG` | Sin valor por defecto: falla a la vista, no despliega algo viejo |
 | Hay que deshacer el cambio | Revertir el PR devuelve la construcción a Coolify |
 

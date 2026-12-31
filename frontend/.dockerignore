@@ -2,6 +2,8 @@ node_modules
 dist
 .angular
 .vscode
+.env
+.env.*
 *.log
 coverage
 bun.lock

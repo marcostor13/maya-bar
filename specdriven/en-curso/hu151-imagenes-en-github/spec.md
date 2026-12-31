@@ -53,4 +53,5 @@ Que desplegar no consuma la CPU ni la memoria con la que se atiende a los client
 
 ## Preguntas abiertas
 
-- Arquitectura del servidor (`uname -m`), por confirmar con el usuario.
+- Por confirmar con el usuario: arquitectura del servidor (`uname -m`) y que
+  «Docker Build Secrets» esté desactivado en las dos apps.
