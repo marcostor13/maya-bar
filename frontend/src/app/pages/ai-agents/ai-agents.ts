@@ -1,5 +1,5 @@
 import { PlatformAiNoticeComponent } from './platform-ai-notice';
-import { Component, inject, signal, OnInit, HostListener, ViewChild, ElementRef } from '@angular/core';
+import { Component, inject, signal, OnInit, HostListener } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -17,6 +17,7 @@ import {
 } from './agent-calendar-section';
 import { FormPageComponent, snapshotOf } from '../../shared/form-page';
 import { AgentPlaygroundComponent } from './agent-playground';
+import { PromptEditorComponent } from './prompt-editor';
 import { environment } from '../../../environments/environment';
 import { DialogFocusDirective } from '../../shared/dialog-focus';
 
@@ -125,7 +126,7 @@ interface AgentFile {
   contentType?: string;
 }
 
-type Section = 'general' | 'channels' | 'knowledge' | 'files' | 'store' | 'calendar' | 'handoff' | 'advanced';
+type Section = 'general' | 'prompt' | 'channels' | 'knowledge' | 'files' | 'store' | 'calendar' | 'handoff' | 'advanced';
 
 /** Snippet de WooCommerce para el link de pago con varios productos. */
 const CART_SNIPPET = `<?php
@@ -172,7 +173,7 @@ function blankAgent(): Agent {
 @Component({
   selector: 'app-ai-agents',
   standalone: true,
-  imports: [DialogFocusDirective, FormsModule, AgentPlaygroundComponent, LucideAngularModule, RouterLink, AgentCalendarSection, FormPageComponent, PlatformAiNoticeComponent],
+  imports: [DialogFocusDirective, FormsModule, AgentPlaygroundComponent, PromptEditorComponent, LucideAngularModule, RouterLink, AgentCalendarSection, FormPageComponent, PlatformAiNoticeComponent],
   template: `
     <div class="page animate-fade-in">
       <div class="page-header">
@@ -300,27 +301,6 @@ function blankAgent(): Agent {
                 <input id="ai-agents-campo-2" class="input" [(ngModel)]="form.description" placeholder="Breve descripción interna" />
               </div>
               <div class="field">
-                <label for="ai-agents-campo-3" class="field-label">Prompt del sistema *</label>
-                <textarea id="ai-agents-campo-3" class="textarea" #promptTextarea [(ngModel)]="form.systemPrompt" rows="7"
-                  placeholder="Define la personalidad, el rol y las reglas del agente…"></textarea>
-                <span class="field-hint">Instrucciones base que guían todas las respuestas del agente.</span>
-                @if (agentFiles().length > 0) {
-                  <div class="token-helper">
-                    <span class="token-helper-label">
-                      <lucide-icon [img]="Paperclip" [size]="13"></lucide-icon>
-                      Insertar token de archivo:
-                    </span>
-                    <div class="token-chips">
-                      @for (f of agentFiles(); track f._id) {
-                        <button type="button" class="token-chip" (click)="insertToken(f.alias)" [title]="f.name">
-                          {{ fileToken(f.alias) }}
-                        </button>
-                      }
-                    </div>
-                  </div>
-                }
-              </div>
-              <div class="field">
                 <label for="ai-agents-campo-4" class="field-label">Mensaje de saludo (opcional)</label>
                 <input id="ai-agents-campo-4" class="input" [(ngModel)]="form.greeting" placeholder="¡Hola! ¿En qué puedo ayudarte?" />
               </div>
@@ -328,6 +308,16 @@ function blankAgent(): Agent {
                 <label for="ai-agents-campo-5" class="field-label">Mensaje de respaldo</label>
                 <input id="ai-agents-campo-5" class="input" [(ngModel)]="form.fallbackMessage" placeholder="Cuando no encuentra respuesta" />
               </div>
+            }
+
+            <!-- INSTRUCCIONES -->
+            @if (section() === 'prompt') {
+              <app-prompt-editor [value]="form.systemPrompt" (valueChange)="form.systemPrompt = $event"
+                [files]="agentFiles()" [filesReady]="filesReady()" />
+              @if (form._id) {
+                <p class="field-hint prompt-history">Cada vez que guardas se conserva el texto anterior.
+                  <a [href]="'/ai-agents/' + form._id + '/mejoras'" (click)="openVersions($event)">Ver y recuperar versiones</a></p>
+              }
             }
 
             <!-- CANALES -->
@@ -504,7 +494,7 @@ function blankAgent(): Agent {
             @if (section() === 'files') {
               <p class="field-hint" style="margin-bottom:16px">
                 Sube archivos que el agente podrá enviar por WhatsApp cuando sea relevante.
-                En el prompt usa <code>{{ exampleToken }}</code> para indicar cuándo enviarlos.
+                En «Instrucciones» usa <code>{{ exampleToken }}</code> para indicar cuándo enviarlos.
               </p>
 
               @if (!form._id) {
@@ -631,7 +621,7 @@ function blankAgent(): Agent {
                   <label for="ai-agents-campo-9" class="field-label">Cuándo debe derivar</label>
                   <textarea id="ai-agents-campo-9" class="textarea" [(ngModel)]="form.handoffInstructions" rows="3"
                     placeholder="Ej: el cliente pide hablar con una persona, hay un reclamo, quiere cancelar una reserva o pide un descuento especial."></textarea>
-                  <span class="field-hint">Se agrega al prompt. El agente también puede usar el token <code>{{ handoffToken }}</code> por su cuenta.</span>
+                  <span class="field-hint">Se agrega a sus instrucciones. El agente también puede usar el token <code>{{ handoffToken }}</code> por su cuenta.</span>
                 </div>
 
                 <div class="field">
@@ -685,7 +675,7 @@ function blankAgent(): Agent {
                 </div>
                 <p class="field-hint">
                   Herramientas que recibe el agente: buscar_producto, enviar_foto_producto, generar_link_pago
-                  @if (form.handoffEnabled) { y derivar_a_humano }. Explícale en el prompt cuándo usarlas.
+                  @if (form.handoffEnabled) { y derivar_a_humano }. Explícale en «Instrucciones» cuándo usarlas.
                 </p>
               }
             }
@@ -842,7 +832,7 @@ function blankAgent(): Agent {
 
     .tabs { display: flex; gap: 4px; margin-bottom: 24px; border-bottom: 1px solid var(--color-border); flex-shrink: 0; overflow-x: auto; }
     .editor-body { display: flex; flex-direction: column; }
-    .tab { display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; border: none; background: none; color: var(--color-text-muted); font-size: 13px; font-weight: 600; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+    .tab { display: inline-flex; align-items: center; gap: 6px; padding: 10px 9px; border: none; background: none; color: var(--color-text-muted); font-size: 13px; font-weight: 600; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
     .tab.active { color: var(--color-brand); border-bottom-color: var(--color-brand); }
 
 
@@ -853,12 +843,8 @@ function blankAgent(): Agent {
     .field-hint { font-size: 12px; color: var(--color-text-muted); }
     .textarea { resize: vertical; min-height: 90px; }
 
-    /* Token helper */
-    .token-helper { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding: 10px 14px; background: var(--color-bg-app); border-radius: var(--radius-lg); border: 1px solid var(--color-border); }
-    .token-helper-label { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: var(--color-text-muted); }
-    .token-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-    .token-chip { display: inline-flex; align-items: center; padding: 4px 10px; background: var(--color-brand-light); color: var(--color-brand); border: 1px solid var(--color-brand); border-radius: var(--radius-pill); font-size: 11px; font-family: monospace; font-weight: 600; cursor: pointer; transition: all var(--transition-fast); }
-    .token-chip:hover { background: var(--color-brand); color: #fff; }
+    .prompt-history { margin: 16px 0 0; color: var(--color-text-subtle); }
+    .prompt-history a { color: var(--color-brand-text); font-weight: 600; }
 
     /* Handoff tab */
     .target-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -938,8 +924,6 @@ export class AiAgentsComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
 
-  @ViewChild('promptTextarea') promptTextareaEl?: ElementRef<HTMLTextAreaElement>;
-
   readonly exampleToken = '{{SEND_FILE:alias}}';
   readonly handoffToken = '{{HANDOFF:motivo}}';
   fileToken(alias: string) { return '{{SEND_FILE:' + alias + '}}'; }
@@ -956,6 +940,7 @@ export class AiAgentsComponent implements OnInit {
 
   readonly sections: { key: Section; label: string; icon: typeof Bot }[] = [
     { key: 'general', label: 'General', icon: Bot },
+    { key: 'prompt', label: 'Instrucciones', icon: FileText },
     { key: 'channels', label: 'Canales', icon: Smartphone },
     { key: 'knowledge', label: 'Conocimiento', icon: BookOpen },
     { key: 'files', label: 'Archivos', icon: Paperclip },
@@ -985,6 +970,8 @@ export class AiAgentsComponent implements OnInit {
 
   // agent files
   agentFiles = signal<AgentFile[]>([]);
+  /** Ya se sabe qué archivos tiene el agente abierto. */
+  filesReady = signal(false);
   uploadingFile = signal(false);
   newFileAlias = '';
   newFileName = '';
@@ -1111,6 +1098,7 @@ export class AiAgentsComponent implements OnInit {
     this.form = blankAgent();
     this.docs.set([]);
     this.agentFiles.set([]);
+    this.filesReady.set(false);
     this.newFileAlias = '';
     this.newFileName = '';
     this.section.set('general');
@@ -1144,6 +1132,7 @@ export class AiAgentsComponent implements OnInit {
     this.section.set('general');
     this.docs.set([]);
     this.agentFiles.set([]);
+    this.filesReady.set(false);
     this.newFileAlias = '';
     this.newFileName = '';
     this.formSnapshot = snapshotOf(this.form);
@@ -1164,6 +1153,22 @@ export class AiAgentsComponent implements OnInit {
   }
 
   closeDrawer() { this.drawerOpen.set(false); }
+
+  /** Salir a las versiones cierra el editor: antes se avisa de lo no guardado. */
+  async openVersions(e: MouseEvent) {
+    // Con Ctrl o Cmd se abre en otra pestaña y aquí no se pierde nada.
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    const id = this.form._id;
+    const ok = !this.isDirty() || await this.confirmSvc.confirm({
+      title: 'Tienes cambios sin guardar',
+      message: 'Si sales ahora se pierden los cambios de este agente.',
+      confirmText: 'Salir sin guardar',
+      cancelText: 'Seguir editando',
+      danger: true,
+    });
+    if (ok) void this.router.navigate(['/ai-agents', id, 'mejoras']);
+  }
 
   /** Foto del formulario al abrirlo, para avisar de cambios sin guardar. */
   private formSnapshot = '';
@@ -1250,7 +1255,9 @@ export class AiAgentsComponent implements OnInit {
 
   save() {
     if (!this.form.name.trim() || !this.form.systemPrompt.trim()) {
-      this.toast.error('Nombre y prompt son obligatorios');
+      const noName = !this.form.name.trim();
+      this.section.set(noName ? 'general' : 'prompt');
+      this.toast.error(noName ? 'Ponle un nombre al agente' : 'Escribe las instrucciones del agente');
       return;
     }
     if (this.form.handoffEnabled && this.form.handoffTargets.length === 0) {
@@ -1358,7 +1365,7 @@ export class AiAgentsComponent implements OnInit {
   loadFiles(agentId: string) {
     if (!agentId) return;
     this.http.get<AgentFile[]>(`${API}/ai-agents/${agentId}/files`).subscribe({
-      next: f => this.agentFiles.set(f),
+      next: f => { this.agentFiles.set(f); this.filesReady.set(true); },
       error: () => {},
     });
   }
@@ -1421,25 +1428,6 @@ export class AiAgentsComponent implements OnInit {
       next: () => { this.toast.success('Archivo eliminado'); this.loadFiles(this.form._id); },
       error: (err) => this.toast.error(err?.error?.message || 'Error al eliminar'),
     });
-  }
-
-  insertToken(alias: string) {
-    const token = `{{SEND_FILE:${alias}}}`;
-    const ta = this.promptTextareaEl?.nativeElement;
-    if (ta) {
-      const start = ta.selectionStart ?? this.form.systemPrompt.length;
-      const end = ta.selectionEnd ?? start;
-      this.form = {
-        ...this.form,
-        systemPrompt: this.form.systemPrompt.slice(0, start) + token + this.form.systemPrompt.slice(end),
-      };
-      setTimeout(() => {
-        ta.selectionStart = ta.selectionEnd = start + token.length;
-        ta.focus();
-      });
-    } else {
-      this.form = { ...this.form, systemPrompt: this.form.systemPrompt + ' ' + token };
-    }
   }
 
   copyToken(alias: string) {

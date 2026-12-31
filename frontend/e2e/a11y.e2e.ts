@@ -43,6 +43,14 @@ const screens: { name: string; route: string; open: (p: Page) => Promise<void>; 
   { name: 'chat abierto', route: '/inbox', open: (p) => p.getByText('Carla Mendoza').first().click() },
   { name: 'oportunidad', route: '/leads', open: (p) => p.getByRole('button', { name: /Blanqueamiento/ }).first().click() },
   { name: 'agente IA', route: '/ai-agents', open: (p) => p.getByRole('button', { name: /Nuevo agente/ }).first().click(), tabs: '[role="tablist"] [role="tab"]' },
+  {
+    name: 'instrucciones del agente', route: '/ai-agents',
+    open: async (p) => {
+      await p.getByRole('button', { name: 'Editar' }).first().click();
+      await p.getByRole('tab', { name: 'Instrucciones' }).click();
+      await p.getByRole('button', { name: 'Abrir todas' }).click();
+    },
+  },
   { name: 'detalle', route: '/dashboard', open: () => Promise.resolve(), tabs: '[role="tablist"] [role="tab"]' },
   { name: 'tablero', route: '/leads', open: (p) => p.getByRole('button', { name: /ver tablero/i }).first().click() },
   { name: 'campaña de correo', route: '/campaigns', open: campaign('Email'), tabs: '.step' },
@@ -64,6 +72,9 @@ async function seed(request: Parameters<typeof registerByApi>[0]) {
   await post('/customers', { name: 'Pedro Ruiz', phone: '51999000111' });
   await post('/leads', { title: 'Blanqueamiento', customerId: customer._id });
   await post('/campaigns', { name: 'Promo verano', type: 'email', subject: 'Hola', body: 'Texto', targeting: 'all' });
+  await post('/ai-agents', {
+    name: 'Vendedora', systemPrompt: '# Quién eres\n\nEres Ana.\n\n# Precios\n\n- Un mes: S/ 250 {{SEND_FILE:no-existe}}\n\n# Horarios\n\nLunes a viernes\n\n# Límites\n\nNo inventes.',
+  });
   await post('/message-templates', { name: 'Recordatorio', channel: 'sms', body: 'Hola {nombre}' });
 
   // Los chats solo entran por webhook: se siembran en la Mongo en memoria del backend e2e.
