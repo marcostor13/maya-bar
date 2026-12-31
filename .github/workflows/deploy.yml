@@ -1,7 +1,8 @@
 name: Deploy to Coolify
 
 # Push a main -> se detecta qué parte del monorepo cambió, se pasan los checks
-# de CI solo de esa parte y se lanzan los jobs de despliegue en Coolify.
+# de CI solo de esa parte, se construyen sus imágenes aquí, en GitHub, y Coolify
+# las descarga: el servidor no compila nada (HU151, docs/deploy.md).
 on:
   push:
     branches: [main]
@@ -77,8 +78,20 @@ jobs:
       backend: ${{ needs.changes.outputs.backend == 'true' }}
       frontend: ${{ needs.changes.outputs.frontend == 'true' }}
 
+  images:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/images.yml
+    with:
+      backend: ${{ needs.changes.outputs.backend == 'true' }}
+      frontend: ${{ needs.changes.outputs.frontend == 'true' }}
+      push: true
+
   deploy-backend:
-    needs: [changes, ci]
+    needs: [changes, ci, images]
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     environment: production
@@ -92,20 +105,16 @@ jobs:
           COOLIFY_URL: ${{ secrets.COOLIFY_URL }}
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
           COOLIFY_BACKEND_UUID: ${{ secrets.COOLIFY_BACKEND_UUID }}
-        run: node scripts/deploy.js backend
+        run: node scripts/deploy.js backend --tag ${{ github.sha }}
 
-  # El frontend espera al backend A PROPÓSITO, aunque no dependan entre sí:
-  # Coolify construye ambas imágenes en el mismo servidor y lanzarlas a la vez
-  # lo tumba. El 2026-09-04 los dos contenedores de build murieron con 100 ms de
-  # diferencia (exit 255, sin una sola línea de salida) mientras coincidían dos
-  # `npm ci` y un `nest build`: el host se quedó sin recursos, no falló el código.
+  # El frontend espera al backend a propósito, aunque no dependan entre sí: el
+  # servidor descarga y arranca una imagen cada vez, no las dos a la vez.
   #
   # `!cancelled()` en vez del salto por defecto: si el backend no cambió (job
-  # omitido) o su despliegue falló, el frontend debe desplegarse igual — para
-  # entonces el servidor ya está libre, que es lo único que importa aquí.
+  # omitido) o su despliegue falló, el frontend debe desplegarse igual.
   deploy-frontend:
-    needs: [changes, ci, deploy-backend]
-    if: ${{ !cancelled() && needs.changes.outputs.frontend == 'true' && needs.ci.result == 'success' }}
+    needs: [changes, ci, images, deploy-backend]
+    if: ${{ !cancelled() && needs.changes.outputs.frontend == 'true' && needs.ci.result == 'success' && needs.images.result == 'success' }}
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -118,7 +127,7 @@ jobs:
           COOLIFY_URL: ${{ secrets.COOLIFY_URL }}
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
           COOLIFY_FRONTEND_UUID: ${{ secrets.COOLIFY_FRONTEND_UUID }}
-        run: node scripts/deploy.js frontend
+        run: node scripts/deploy.js frontend --tag ${{ github.sha }}
 
   # Después de desplegar: la web y la API responden en producción. Coolify da el
   # despliegue por bueno al pasar su healthcheck interno; esto comprueba además

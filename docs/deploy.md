@@ -1,7 +1,7 @@
 # Despliegue — Coolify + Cloudflare + GitHub Actions
 
 Monorepo con dos aplicaciones desplegadas en la misma instancia de Coolify
-(`98.87.37.45`, `https://coolify.marcostorresalarcon.com`), cada una desde su propio `Dockerfile`:
+(`98.87.37.45`, `https://coolify.marcostorresalarcon.com`), cada una con su imagen, que construye GitHub:
 
 | App        | Ruta        | Dominio                | Puerto | UUID en Coolify            |
 | ---------- | ----------- | ---------------------- | ------ | -------------------------- |
@@ -140,6 +140,28 @@ host (dominio activo y evento publicado). Las rutas `/public/events*` y
 - Quitar un dominio lo saca de Coolify sin redesplegar: deja de servirse en el
   siguiente despliegue del frontend.
 
+## Imágenes (HU151)
+
+**El servidor no compila.** GitHub construye cada imagen con `Dockerfile.build`,
+la prueba y la publica en `ghcr.io/marcostor13/maya-bar-backend` y
+`maya-bar-frontend`, etiquetada con el commit. El `Dockerfile` de cada app, que es
+el que usa Coolify, solo tiene `FROM <imagen>:${IMAGE_TAG}`.
+
+- `IMAGE_TAG` es una variable de cada app en Coolify; la fija `deploy.js --tag`.
+  Un redespliegue lanzado desde el panel, o por un dominio nuevo, repite la última.
+- Los paquetes tienen que ser **públicos**: Coolify los descarga sin credenciales.
+  Si no lo son, el despliegue se para antes de tocar producción.
+- No añadas `RUN` ni `COPY` al `Dockerfile`: volvería a compilar en el servidor.
+
+**Volver a una versión anterior**, sin reconstruir:
+
+```bash
+node scripts/deploy.js backend --tag <hash completo del commit>
+```
+
+Motivo: el 31-dic-2026 el servidor construía el frontend y la web, la API y
+Coolify dejaron de responder unos 13 minutos.
+
 ## CI/CD
 
 `.github/workflows/deploy.yml` corre en cada push a `main`:
@@ -149,10 +171,13 @@ host (dominio activo y evento publicado). Las rutas `/public/events*` y
    `package.json`, `.github/workflows/`, que redespliegan ambas).
 2. **ci** — invoca `.github/workflows/ci.yml` (reusable) solo para las partes
    que cambiaron: lint, typecheck, tests y build.
-3. **deploy-backend / deploy-frontend** — solo si CI pasa. Llaman a
-   `scripts/deploy.js`, que lanza el despliegue por la API de Coolify y espera
-   a que el deployment termine, fallando el job si el build falla.
-4. **smoke** — tras desplegar, comprueba que `https://mayacrm.site/healthz`,
+3. **images** — a la vez que `ci`, construye, prueba y publica las imágenes de
+   lo que cambió (`images.yml`).
+4. **deploy-backend / deploy-frontend** — solo si `ci` e `images` pasan. Llaman a
+   `scripts/deploy.js --tag <commit>`, que comprueba la imagen, lanza el
+   despliegue por la API de Coolify y espera a que termine. Si Coolify deja de
+   contestar mientras tanto, sigue preguntando hasta 20 minutos.
+5. **smoke** — tras desplegar, comprueba que `https://mayacrm.site/healthz`,
    `https://api.mayacrm.site/healthz` y la portada responden 200 desde fuera
    (DNS, Traefik y certificado incluidos). Reintenta durante 2 minutos.
 
@@ -170,14 +195,10 @@ La app Android tiene su propio workflow, `.github/workflows/android.yml`: ver
 
 `workflow_dispatch` permite lanzar `all | backend | frontend` a mano.
 
-**Los dos despliegues van en serie, no en paralelo.** Coolify construye ambas
-imágenes en el mismo servidor y lanzarlas a la vez lo tumba: el 2026-09-04 los
-dos contenedores de build murieron con 100 ms de diferencia (`exit 255`, sin
-una sola línea de salida) mientras coincidían dos `npm ci` y un `nest build`.
-Por eso `deploy-frontend` declara `needs: deploy-backend` aunque no dependan
-entre sí, y usa `!cancelled()` para desplegarse igual si el backend no cambió o
-si su despliegue falló — para entonces el servidor ya está libre. El precio es
-que un push que toca las dos partes tarda la suma de ambos, no el máximo.
+**Los dos despliegues van en serie, no en paralelo**, para que el servidor
+descargue y arranque una imagen cada vez. Por eso `deploy-frontend` declara
+`needs: deploy-backend` aunque no dependan entre sí, y usa `!cancelled()` para
+desplegarse igual si el backend no cambió o si su despliegue falló.
 
 Si un despliegue vuelve a morir con `exit 255` y sin salida del build, el
 problema está en el servidor, no en el código: mira memoria libre, `dmesg -T |
@@ -209,7 +230,7 @@ despliegue queda en espera hasta que se apruebe.
 ## Despliegue manual
 
 ```bash
-npm run deploy               # ambas
+npm run deploy               # ambas, con la imagen que ya tienen
 npm run deploy:backend
 npm run deploy:frontend
 node scripts/deploy.js all --force      # ignora la caché de Docker
@@ -241,9 +262,11 @@ Si el correo de recuperación no llega, busca en el log del backend
 ## Variables que incrusta el build del frontend
 
 `frontend/scripts/set-env.js` reescribe `src/environments/environment.prod.ts`
-en cada build a partir de `BACKEND_URL`, `SITE_URL` y `WHATSAPP_NUMBER`. En
-Coolify están marcadas como build-time, así que **cambiarlas exige un
-redespliegue**, no basta con reiniciar el contenedor.
+en cada build a partir de `BACKEND_URL`, `SITE_URL` y `WHATSAPP_NUMBER`, cuyos
+valores están en `frontend/Dockerfile.build`. `COMPANY_RUC` y `COMPANY_LEGAL_NAME`
+salen de las **variables del repositorio en GitHub** (Settings → Secrets and
+variables → Actions → Variables). Las que haya en Coolify con esos nombres **ya
+no tienen efecto**. Cambiar cualquiera exige construir y desplegar de nuevo.
 
 `NG_ALLOWED_HOSTS` sí es de runtime: amplía la lista de hosts permitidos de
 `angular.json` (`build.options.security.allowedHosts`). Angular valida tanto la
