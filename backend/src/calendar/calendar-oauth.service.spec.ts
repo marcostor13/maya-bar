@@ -1,4 +1,7 @@
-import { CalendarOAuthService } from './calendar-oauth.service';
+import {
+  CalendarOAuthService,
+  MissingCalendarScopesError,
+} from './calendar-oauth.service';
 
 const env: Record<string, string> = {
   GOOGLE_OAUTH_CLIENT_ID: 'gid',
@@ -54,5 +57,47 @@ describe('CalendarOAuthService', () => {
     });
     expect(svc.verifyState(state, 'microsoft')).toBeNull();
     expect(svc.verifyState(`${state}x`, 'google')).toBeNull();
+  });
+
+  describe('permisos concedidos', () => {
+    const EVENTS = 'https://www.googleapis.com/auth/calendar.events';
+    const FREEBUSY = 'https://www.googleapis.com/auth/calendar.freebusy';
+    let fetchSpy: jest.SpyInstance;
+    const answer = (scope?: string) =>
+      fetchSpy.mockResolvedValue({
+        ok: true,
+        json: () =>
+          Promise.resolve({ access_token: 'a', refresh_token: 'r', scope }),
+      });
+
+    beforeEach(() => {
+      fetchSpy = jest.spyOn(global, 'fetch');
+    });
+    afterEach(() => fetchSpy.mockRestore());
+
+    it.each([
+      ['ninguno', 'openid email'],
+      ['solo eventos', `openid ${EVENTS}`],
+      ['solo disponibilidad', `openid ${FREEBUSY}`],
+    ])('rechaza Google con %s marcado', async (_, scope) => {
+      answer(scope);
+      await expect(svc.exchangeCode('google', 'c')).rejects.toBeInstanceOf(
+        MissingCalendarScopesError,
+      );
+    });
+
+    it('acepta Google con los dos permisos', async () => {
+      answer(`openid ${FREEBUSY} ${EVENTS}`);
+      const tokens = await svc.exchangeCode('google', 'c');
+      expect(tokens.refreshToken).toBe('r');
+      expect(tokens).not.toHaveProperty('scope');
+    });
+
+    it('no exige los permisos de Google a Microsoft', async () => {
+      answer('Calendars.ReadWrite User.Read');
+      await expect(svc.exchangeCode('microsoft', 'c')).resolves.toMatchObject({
+        accessToken: 'a',
+      });
+    });
   });
 });

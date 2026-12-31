@@ -10,6 +10,8 @@ import {
 export function agentFailureReason(err: unknown): string {
   if (err instanceof AiCreditsException) return NO_CREDITS_MESSAGE;
   const msg = err instanceof Error ? err.message : String(err);
+  if (/API usage limits/i.test(msg))
+    return 'La cuenta de IA llegó a su tope de gasto. Súbelo en la cuenta de tu proveedor y vuelve a intentarlo.';
   if (/insufficient|balance|quota|billing/i.test(msg))
     return 'La cuenta de IA se quedó sin saldo. Recárgala con tu proveedor y vuelve a intentarlo.';
   if (

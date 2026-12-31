@@ -61,6 +61,21 @@ function specs(tenant: string): Record<CalendarProvider, ProviderSpec> {
   };
 }
 
+/** Permisos sin los que no se puede agendar; el usuario puede desmarcarlos. */
+const GOOGLE_REQUIRED_SCOPES = [
+  'https://www.googleapis.com/auth/calendar.events',
+  'https://www.googleapis.com/auth/calendar.freebusy',
+];
+
+/** El usuario autorizó sin marcar los permisos de calendario. */
+export class MissingCalendarScopesError extends Error {
+  constructor() {
+    super(
+      'Faltan permisos de Google Calendar. Vuelve a conectar y marca las dos casillas: ver y editar eventos, y consultar tu disponibilidad.',
+    );
+  }
+}
+
 export const PROVIDER_LABEL: Record<CalendarProvider, string> = {
   google: 'Google Calendar',
   microsoft: 'Microsoft 365',
@@ -132,11 +147,16 @@ export class CalendarOAuthService {
     provider: CalendarProvider,
     code: string,
   ): Promise<OAuthTokens> {
-    const tokens = await this.tokenRequest(provider, {
+    const { scope, ...tokens } = await this.tokenRequest(provider, {
       grant_type: 'authorization_code',
       code,
       redirect_uri: this.redirectUri(provider),
     });
+    if (provider === 'google' && scope !== undefined) {
+      const granted = scope.split(' ');
+      if (!GOOGLE_REQUIRED_SCOPES.every((s) => granted.includes(s)))
+        throw new MissingCalendarScopesError();
+    }
     if (!tokens.refreshToken)
       throw new Error(
         'El proveedor no devolvió un refresh token; vuelve a autorizar',
@@ -161,7 +181,7 @@ export class CalendarOAuthService {
   private async tokenRequest(
     provider: CalendarProvider,
     body: Record<string, string>,
-  ): Promise<OAuthTokens> {
+  ): Promise<OAuthTokens & { scope?: string }> {
     const { clientId, clientSecret } = this.credentials(provider);
     const res = await fetch(this.spec(provider).tokenUrl, {
       method: 'POST',
@@ -177,6 +197,7 @@ export class CalendarOAuthService {
       refresh_token?: string;
       expires_in?: number;
       id_token?: string;
+      scope?: string;
       error?: string;
       error_description?: string;
     };
@@ -191,6 +212,7 @@ export class CalendarOAuthService {
       expiresAt: new Date(Date.now() + (data.expires_in ?? 3600) * 1000),
       email: (claims.email || claims.preferred_username)?.toLowerCase(),
       name: claims.name,
+      scope: data.scope,
     };
   }
 

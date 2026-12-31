@@ -78,11 +78,14 @@ export const CALENDAR_TOOL_NAMES = [
 ] as const;
 
 const MAX_RANGE_DAYS = 14;
-const MAX_SLOTS = 10;
+/** Cabe un día entero de 9 a 18 con citas de 30 min. */
+const MAX_SLOTS = 20;
+const MAX_ALTERNATIVES = 4;
 /** Citas futuras por conversación: evita que un chat llene la agenda. */
 const MAX_UPCOMING_PER_CONVERSATION = 2;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const AVAILABILITY_TOOL: AiTool = {
   name: 'consultar_disponibilidad',
@@ -98,6 +101,16 @@ const AVAILABILITY_TOOL: AiTool = {
       hasta: {
         type: 'string',
         description: `Último día a revisar, AAAA-MM-DD. Opcional; máximo ${MAX_RANGE_DAYS} días después de "desde".`,
+      },
+      desde_hora: {
+        type: 'string',
+        description:
+          'Hora local desde la que le sirve al cliente, HH:MM de 24 h. Opcional; por ejemplo "12:00" si pide por la tarde.',
+      },
+      hasta_hora: {
+        type: 'string',
+        description:
+          'Hora local a la que debe haber terminado la cita, HH:MM de 24 h. Opcional; por ejemplo "12:00" si pide por la mañana.',
       },
     },
   },
@@ -160,7 +173,7 @@ export class CalendarToolSession {
   run = async (call: AiToolCall): Promise<unknown> => {
     try {
       if (call.name === 'consultar_disponibilidad')
-        return await this.availability(call.input.desde, call.input.hasta);
+        return await this.availability(call.input);
       if (call.name === 'agendar_cita') return await this.book(call.input);
       return { error: `Herramienta desconocida: ${call.name}` };
     } catch (err) {
@@ -187,8 +200,12 @@ export class CalendarToolSession {
     };
   }
 
-  private async slotsBetween(from: Date, to: Date, limit: number) {
-    const rules = slotRules(this.cfg);
+  private async slotsBetween(
+    from: Date,
+    to: Date,
+    limit: number,
+    rules = slotRules(this.cfg),
+  ) {
     const now = this.now();
     const win = bookingWindow(rules, now);
     const a = new Date(Math.max(from.getTime(), win.start.getTime()));
@@ -204,7 +221,16 @@ export class CalendarToolSession {
     return freeSlots(rules, busy, { start: a, end: b }, now, limit);
   }
 
-  private async availability(desde: unknown, hasta: unknown) {
+  private async availability(input: Record<string, unknown>) {
+    const { desde, hasta } = input;
+    const desdeHora = clip(input.desde_hora, 5);
+    const hastaHora = clip(input.hasta_hora, 5);
+    if ([desdeHora, hastaHora].some((h) => h && !TIME.test(h)))
+      return {
+        error: '"desde_hora" y "hasta_hora" van en formato HH:MM de 24 horas.',
+      };
+    if (desdeHora && hastaHora && desdeHora >= hastaHora)
+      return { error: '"hasta_hora" debe ser posterior a "desde_hora".' };
     const now = this.now();
     const from = this.dayStart(desde) ?? now;
     const maxTo = new Date(from.getTime() + MAX_RANGE_DAYS * 86_400_000);
@@ -214,17 +240,29 @@ export class CalendarToolSession {
       : new Date(from.getTime() + 7 * 86_400_000);
     if (to <= from) return { error: '"hasta" debe ser posterior a "desde".' };
 
-    const slots = await this.slotsBetween(from, to, MAX_SLOTS);
+    const rules = slotRules(this.cfg);
+    // La franja que pide el cliente recorta el horario de atención.
+    rules.hours = rules.hours
+      .map((h) => ({
+        ...h,
+        start: desdeHora > h.start ? desdeHora : h.start,
+        end: hastaHora && hastaHora < h.end ? hastaHora : h.end,
+      }))
+      .filter((h) => h.start < h.end);
+    // Uno de más para saber si la lista quedó cortada.
+    const found = await this.slotsBetween(from, to, MAX_SLOTS + 1, rules);
+    const slots = found.slice(0, MAX_SLOTS);
+    const more = found.length > MAX_SLOTS;
     return {
       zona_horaria: this.cfg.timeZone,
       duracion_minutos: this.cfg.durationMinutes,
       horarios: slots.map((s) => this.slotView(s)),
       ...(slots.length
         ? {
-            nota: 'Ofrece 2 o 3 opciones al cliente con el campo "texto". Al agendar usa el campo "inicio" exacto.',
+            nota: `Ofrece 2 o 3 opciones al cliente con el campo "texto". Al agendar usa el campo "inicio" exacto.${more ? ' Hay más horarios libres después del último de esta lista: si el cliente quiere otro día u otra hora, vuelve a consultar con esas fechas y horas antes de decir que no hay.' : ''}`,
           }
         : {
-            nota: `No hay horarios libres en ese rango. Prueba otras fechas (se agenda hasta ${this.cfg.maxDaysAhead} días adelante).`,
+            nota: `No hay horarios libres en ese rango. Prueba otras fechas u horas (se agenda hasta ${this.cfg.maxDaysAhead} días adelante).`,
           }),
     };
   }
@@ -232,8 +270,14 @@ export class CalendarToolSession {
   private async alternatives(near: Date) {
     const from = new Date(near.getTime() - 12 * 3_600_000);
     const to = new Date(near.getTime() + 3 * 86_400_000);
-    const slots = await this.slotsBetween(from, to, 4);
-    return slots.map((s) => this.slotView(s));
+    const slots = await this.slotsBetween(from, to, Infinity);
+    // Las más cercanas a la hora pedida, no las primeras de la mañana.
+    const gap = (s: Date) => Math.abs(s.getTime() - near.getTime());
+    return slots
+      .sort((a, b) => gap(a) - gap(b))
+      .slice(0, MAX_ALTERNATIVES)
+      .sort((a, b) => a.getTime() - b.getTime())
+      .map((s) => this.slotView(s));
   }
 
   private async book(input: Record<string, unknown>) {

@@ -670,4 +670,62 @@ describe('HttpAiProvider', () => {
       expect(fetchSpy).not.toHaveBeenCalled();
     });
   });
+
+  describe('OpenAI: herramientas y razonamiento', () => {
+    const REASONING_ERROR = JSON.stringify({
+      error: {
+        message:
+          "On this model, function tools conflict with the default 'reasoning_effort' in Chat Completions. To disable reasoning in Chat, set 'reasoning_effort' to 'none'.",
+        param: 'reasoning_effort',
+      },
+    });
+    const ok = () =>
+      mockResponse({ choices: [{ message: { content: 'listo' } }] });
+    const ask = (model: string, prov: 'openai' | 'deepseek' = 'openai') =>
+      provider.chatWithTools({
+        provider: prov,
+        apiKey: 'sk',
+        model,
+        maxTokens: 300,
+        messages: userMessages,
+        tools: [{ name: 't', description: 'd', parameters: {} }],
+        runTool: () => Promise.resolve({}),
+      });
+
+    it.each(['gpt-5.4-mini', 'gpt-5.5'])(
+      '%s apaga el razonamiento al usar herramientas',
+      async (model) => {
+        fetchSpy.mockResolvedValue(ok());
+        await expect(ask(model)).resolves.toBe('listo');
+        expect(fetchSpy).toHaveBeenCalledTimes(1);
+        expect(lastFetchCall(fetchSpy).body.reasoning_effort).toBe('none');
+      },
+    );
+
+    it.each(['gpt-4o-mini', 'gpt-4.1-mini', 'gpt-5-mini', 'o3'])(
+      '%s no recibe el parámetro',
+      async (model) => {
+        fetchSpy.mockResolvedValue(ok());
+        await ask(model);
+        expect(lastFetchCall(fetchSpy).body).not.toHaveProperty(
+          'reasoning_effort',
+        );
+      },
+    );
+
+    it('un modelo desconocido que lo pide se reintenta una vez', async () => {
+      fetchSpy
+        .mockResolvedValueOnce(mockResponse({}, false, REASONING_ERROR))
+        .mockResolvedValueOnce(ok());
+      await expect(ask('gpt-6-mini')).resolves.toBe('listo');
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(lastFetchCall(fetchSpy).body.reasoning_effort).toBe('none');
+    });
+
+    it('otros errores no se reintentan', async () => {
+      fetchSpy.mockResolvedValue(mockResponse({}, false, 'sin saldo'));
+      await expect(ask('gpt-6-mini')).rejects.toThrow('sin saldo');
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    });
+  });
 });

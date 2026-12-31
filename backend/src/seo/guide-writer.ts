@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { AiAlertsService } from '../ai/alerts/ai-alerts.service';
 import { ConfigService } from '@nestjs/config';
 import Anthropic from '@anthropic-ai/sdk';
 import type { GuidePage } from './seo.schemas';
@@ -97,7 +98,24 @@ Cómo escribes:
 /** Redacta la guía semanal con Claude y salida estructurada (HU104). */
 @Injectable()
 export class GuideWriter {
-  constructor(private readonly config: ConfigService) {}
+  constructor(
+    private readonly config: ConfigService,
+    // HU150; opcional para las pruebas unitarias.
+    @Optional() private readonly alerts?: AiAlertsService,
+  ) {}
+
+  private watch<T>(run: () => Promise<T>): Promise<T> {
+    if (!this.alerts) return run();
+    return this.alerts.watch(
+      {
+        provider: 'claude',
+        model: MODEL,
+        source: 'credits',
+        use: 'Guía semanal del blog',
+      },
+      run,
+    );
+  }
 
   configured(): boolean {
     return !!this.config.get<string>('CLAUDE_API_KEY');
@@ -124,18 +142,20 @@ export class GuideWriter {
     ]
       .filter(Boolean)
       .join('\n\n');
-    const res = await client.beta.messages.create({
-      model: MODEL,
-      max_tokens: 16000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      output_config: {
-        effort: 'medium',
-        format: { type: 'json_schema', schema: SCHEMA },
-      },
-      system: SYSTEM,
-      messages: [{ role: 'user', content: user }],
-    });
+    const res = await this.watch(() =>
+      client.beta.messages.create({
+        model: MODEL,
+        max_tokens: 16000,
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+        output_config: {
+          effort: 'medium',
+          format: { type: 'json_schema', schema: SCHEMA },
+        },
+        system: SYSTEM,
+        messages: [{ role: 'user', content: user }],
+      }),
+    );
     if (res.stop_reason === 'refusal')
       throw new Error('El modelo declinó escribir la guía');
     if (res.stop_reason === 'max_tokens')

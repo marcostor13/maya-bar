@@ -477,10 +477,11 @@ Responde SOLO con JSON: {"items":[{"id":"","stage":"","note":"","name":""}]}`,
           maxTokens: MAX_OUTPUT_TOKENS,
           temperature: 0.1,
           ...ai,
-          meter:
-            ai.meter && !charged
-              ? { ...ai.meter, action: 'recovery', units: chunk.length }
-              : undefined,
+          meter: ai.meter && {
+            ...ai.meter,
+            action: 'recovery',
+            units: charged ? 0 : chunk.length,
+          },
         });
         charged = true;
         const parsed = this.ai.parseJson<

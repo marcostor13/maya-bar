@@ -132,7 +132,7 @@ export class RagService implements OnModuleInit {
     const docs: Partial<KnowledgeChunk>[] = [];
     for (let b = 0; b < pieces.length; b += 100) {
       const batch = pieces.slice(b, b + 100);
-      const vecs = await this.embeddings.embed(batch);
+      const vecs = await this.embeddings.embed(batch, tId);
       batch.forEach((piece, k) => {
         docs.push({
           tenantId: new Types.ObjectId(tenantId),
@@ -174,7 +174,7 @@ export class RagService implements OnModuleInit {
       .countDocuments({ agentId: new Types.ObjectId(agentId) })
       .exec();
     if (total === 0) return [];
-    const queryVector = await this.embeddings.embedOne(query);
+    const queryVector = await this.embeddings.embedOne(query, String(tenantId));
 
     if (this.vectorReady) {
       try {

@@ -46,6 +46,7 @@ tarda hasta 20 días). Resultado de la primera solicitud:
 | `VOICE_REALTIME_MODEL` | Opcional; si falta se usa `gpt-realtime`. No hace falta ponerla. | — |
 | `META_LEAD_ADS_ENABLED` | Ver 1.7 | `false` hasta que Meta apruebe |
 | `SALES_NOTIFY_EMAIL` | Aviso de cada venta (HU75). Opcional: si falta va a `admin@ignia.site`. | — |
+| `AI_ALERT_EMAIL` | Aviso si una IA deja de funcionar (HU150). Opcional: si falta va a `SALES_NOTIFY_EMAIL`. Ver `docs/aviso-ia-caida.md`. | — |
 | `INVOICING_AUTO` | Emisión automática con Nubefact. Déjala sin poner (o `false`): facturas a mano desde Facturación > Comprobantes > Por facturar. | `false` |
 | `SEO_MONITOR_ENABLED` | Monitoreo SEO/GEO (HU103). No hace falta: en producción ya corre. Ponla en `false` para apagarlo. | — |
 | `NUBEFACT_URL`, `NUBEFACT_TOKEN` | Solo cuando quieras facturación automática. Ver `docs/facturacion-nubefact.md`. | pendiente |
@@ -54,6 +55,7 @@ tarda hasta 20 días). Resultado de la primera solicitud:
 
 | Historia | Qué probar |
 |---|---|
+| HU150, aviso de IA caída | Los pasos de `docs/aviso-ia-caida.md`, en una empresa de prueba. |
 | HU69, chat web | Pegar el código del widget (Configuración > Chat web) en un sitio real y conversar desde otro dispositivo. |
 | HU70, puntaje de leads | Recibir mensajes reales y comprobar que el puntaje y el motivo tienen sentido (usa créditos de IA). |
 | HU72, agencia | Activar el Plan Agencia en una empresa (Empresas > detalle). Para el dominio del panel: CNAME de la agencia hacia la app y el dominio añadido en Coolify (TLS). |
