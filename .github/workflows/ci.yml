@@ -70,8 +70,8 @@ jobs:
       - name: Unit tests
         run: npx ng test --watch false
       - name: Build SSR
-        # Mismo comando que corre el Dockerfile, para que un fallo de build se
-        # vea aquí y no a mitad del despliegue en Coolify.
+        # Mismo comando que corre Dockerfile.build, para que un fallo de build se
+        # vea aquí y no al construir la imagen.
         run: node scripts/set-env.js && npx ng build frontend --configuration production
 
   # Navegador real contra frontend + backend. En cada PR y antes de cada

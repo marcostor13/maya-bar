@@ -16,6 +16,8 @@ class Coolify {
         ...(body ? { 'Content-Type': 'application/json' } : {}),
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
+      // Con el servidor saturado la conexión se abre pero nadie contesta.
+      signal: AbortSignal.timeout(30_000),
     });
     const text = await res.text();
     let json = null;
@@ -25,9 +27,11 @@ class Coolify {
       /* respuesta no-JSON: se reporta el texto crudo */
     }
     if (!res.ok) {
-      throw new Error(
+      const err = new Error(
         `Coolify ${method} ${path} -> ${res.status}: ${text.slice(0, 500)}`,
       );
+      err.status = res.status;
+      throw err;
     }
     return json;
   }
