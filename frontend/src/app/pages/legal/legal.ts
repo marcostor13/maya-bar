@@ -31,7 +31,7 @@ const LEGAL_PATHS: Record<PlatformDocKey, string> = {
       }
     </nav>
 
-    <main class="lg-wrap lg-main animate-fade-in">
+    <main class="lg-wrap lg-main">
       <h1>{{ doc().title }}</h1>
       <p class="lg-updated">Última actualización: {{ doc().updated }}</p>
       <p class="lg-intro">{{ doc().intro }}</p>
@@ -65,11 +65,11 @@ const LEGAL_PATHS: Record<PlatformDocKey, string> = {
   `,
   styles: [
     `
-      :host { display: block; min-height: 100vh; min-height: 100dvh; background: var(--color-bg-app); }
+      :host { display: block; min-height: 100vh; min-height: 100dvh; background: linear-gradient(var(--color-maya) 260px, var(--color-white) 260px); }
       .lg-wrap { width: 100%; max-width: 820px; margin: 0 auto; padding: 0 24px; box-sizing: border-box; }
       .lg-main { padding-top: 28px; padding-bottom: 64px; }
-      h1 { font-family: var(--font-heading); font-size: 32px; color: var(--color-text-main); margin: 0 0 8px; }
-      .lg-updated { color: var(--color-text-muted); font-size: 13px; margin: 0 0 24px; }
+      h1 { font-family: var(--font-heading); font-size: clamp(34px, 5.4vw, 60px); font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--color-ink); margin: 0 0 16px; text-wrap: balance; }
+      .lg-updated { color: var(--color-ink); font-size: 13px; margin: 0 0 24px; }
       .lg-intro { color: var(--color-text-main); line-height: 1.7; margin: 0 0 24px; }
       .lg-section { padding: 24px; margin-bottom: 16px; }
       .lg-section:hover { transform: none; box-shadow: var(--shadow-sm); }

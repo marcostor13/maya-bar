@@ -34,7 +34,7 @@ const emptyForm = () => ({
   imports: [FormsModule, RouterLink, LucideAngularModule, TurnstileComponent, SiteHeaderComponent, SiteFooterComponent, ComplaintSheetComponent],
   template: `
     <app-site-header />
-    <main class="wrap animate-fade-in">
+    <main class="wrap">
       @if (created(); as c) {
         <section class="done" role="status" data-test="registrada">
           <lucide-icon [img]="CheckCircle2" [size]="40" aria-hidden="true" />
@@ -148,7 +148,7 @@ const emptyForm = () => ({
     `
       :host { display: block; min-height: 100vh; min-height: 100dvh; background: var(--color-bg-app); }
       .wrap { width: 100%; max-width: 760px; margin: 0 auto; padding: 40px 24px 64px; box-sizing: border-box; }
-      h1 { font-size: clamp(28px, 5vw, 36px); line-height: 1.2; margin: 0 0 12px; }
+      h1 { font-family: var(--font-heading); font-size: clamp(34px, 5.4vw, 60px); font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--color-ink); margin: 0 0 16px; text-wrap: balance; }
       .head p { margin: 0 0 12px; line-height: 1.65; color: var(--color-text-muted); }
       .head .prov { margin-bottom: 28px; font-size: 14px; color: var(--color-text-main); }
       form { display: grid; gap: 20px; }

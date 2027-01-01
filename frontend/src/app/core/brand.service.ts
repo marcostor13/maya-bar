@@ -25,7 +25,7 @@ export class BrandService {
   private http = inject(HttpClient);
   readonly brand = signal<Brand>(MAYA);
   readonly custom = computed(() => this.brand().appName !== MAYA.appName);
-  readonly logo = computed(() => this.brand().logo || (this.custom() ? '' : '/logo.png?v=2'));
+  readonly logo = computed(() => this.brand().logo || (this.custom() ? '' : '/logo.png?v=3'));
   readonly agency = computed(() => !!this.brand().agency);
 
   /** Al arrancar: si el host es el panel de una agencia, carga su marca. */

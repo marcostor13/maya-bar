@@ -36,7 +36,7 @@ export function longDate(iso: string): string {
           <span>{{ kindLabel(p) }}</span>
         </nav>
 
-        <article class="animate-fade-in">
+        <article>
           <header class="art-head">
             <h1>{{ p.h1 }}</h1>
             <p class="updated">Actualizado el <time [attr.datetime]="p.updated">{{ date(p.updated) }}</time></p>
@@ -88,7 +88,7 @@ export function longDate(iso: string): string {
           <div class="cta-actions">
             <a class="btn btn-primary btn-lg" [href]="demoUrl()" target="_blank" rel="noopener">Pide tu demo <lucide-icon [img]="ArrowRight" [size]="18" /></a>
             <a class="btn btn-secondary btn-lg" routerLink="/demo">Explora la demo sin registrarte</a>
-            <a class="btn btn-ghost btn-lg" routerLink="/precios">Ver precios</a>
+            <a class="btn btn-ghost btn-lg cta-prices" routerLink="/precios">Ver precios</a>
           </div>
         </section>
 
@@ -145,14 +145,14 @@ export function longDate(iso: string): string {
   `,
   styles: [
     `
-      .crumbs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--color-text-muted); margin-bottom: 20px; }
-      .crumbs a { color: var(--color-text-muted); text-decoration: none; }
-      .crumbs a:hover { color: var(--color-brand); }
-      h1 { font-family: var(--font-heading); font-size: clamp(28px, 5vw, 40px); line-height: 1.15; color: var(--color-text-main); margin: 0 0 8px; }
-      .updated { color: var(--color-text-muted); font-size: 13px; margin: 0 0 24px; }
-      .answer { font-size: 18px; line-height: 1.7; color: var(--color-text-main); background: var(--color-white); border-left: 4px solid var(--color-brand); border-radius: var(--radius-md, 12px); padding: 20px 24px; margin: 0 0 32px; box-shadow: var(--shadow-sm); }
+      .crumbs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--color-ink); margin-bottom: 20px; }
+      .crumbs a { color: var(--color-ink); text-decoration: none; }
+      .crumbs a:hover { text-decoration: underline; }
+      h1 { font-family: var(--font-heading); font-size: clamp(34px, 5.4vw, 60px); font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--color-ink); margin: 0 0 16px; text-wrap: balance; }
+      .updated { color: var(--color-ink); font-size: 14px; margin: 0 0 24px; }
+      .answer { font-size: 18px; line-height: 1.7; color: var(--color-text-main); background: var(--color-ink); color: var(--color-white); border-radius: 32px 32px 32px 6px; padding: 28px 32px; margin: 0 0 48px; }
       .block { margin-bottom: 36px; }
-      h2 { font-family: var(--font-heading); font-size: 24px; color: var(--color-text-main); margin: 0 0 14px; }
+      h2 { font-family: var(--font-heading); font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; color: var(--color-text-main); margin: 0 0 14px; }
       h3 { font-family: var(--font-heading); font-size: 17px; color: var(--color-text-main); margin: 0 0 6px; }
       p, li { color: var(--color-text-main); line-height: 1.75; font-size: 16px; }
       p { margin: 0 0 12px; }
@@ -183,7 +183,8 @@ export function longDate(iso: string): string {
       .sources summary { cursor: pointer; color: var(--color-text-muted); }
       .sources li { font-size: 14px; }
       .sources a, .faq a { color: var(--color-brand); }
-      .cta { padding: 28px; margin: 8px 0 40px; text-align: center; }
+      .cta-prices { color: var(--color-ink); }
+      .cta { padding: 48px 32px; margin: 8px 0 48px; text-align: center; background: var(--color-maiz); box-shadow: none; }
       .cta h2 { margin-bottom: 8px; }
       .cta-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }
       .cta-actions .btn { box-sizing: border-box; }
@@ -193,7 +194,7 @@ export function longDate(iso: string): string {
       .rel:hover { box-shadow: var(--shadow-lg); }
       .rel:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
       .rel strong { color: var(--color-text-main); font-size: 15px; line-height: 1.4; }
-      .rel-kind { font-size: 12px; color: var(--color-brand); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+      .rel-kind { font-size: 12px; color: var(--color-brand-text); font-weight: 600; }
       @media (max-width: 640px) {
         .answer { font-size: 16px; padding: 16px 18px; }
         h2 { font-size: 20px; }
@@ -252,7 +253,7 @@ export class ContentPageComponent {
       mainEntityOfPage: url,
       image: `${site}/og-image.png`,
       author: { '@type': 'Organization', name: 'Maya CRM', url: site },
-      publisher: { '@type': 'Organization', name: 'Maya CRM', logo: { '@type': 'ImageObject', url: `${site}/logo.png?v=2` } },
+      publisher: { '@type': 'Organization', name: 'Maya CRM', logo: { '@type': 'ImageObject', url: `${site}/logo.png?v=3` } },
     });
     if (p.kind === 'guia') this.seo.setRssFeed(`${site}/blog/rss.xml`, 'Blog de Maya CRM');
     this.seo.setJsonLd('breadcrumb', {

@@ -209,7 +209,7 @@ interface Row {
     }
   `,
   styles: [RECOVERY_SHARED_STYLES, `
-    .hero { display: flex; gap: 18px; align-items: center; background: linear-gradient(135deg, #FFF0F3, #F5F3FF); box-shadow: none; }
+    .hero { display: flex; gap: 18px; align-items: center; background: linear-gradient(135deg, var(--color-brand-light), #F5F3FF); box-shadow: none; }
     .hero-done { background: linear-gradient(135deg, #ECFDF5, #F0FDFA); }
     .hero-icon { width: 60px; height: 60px; border-radius: 20px; background: #fff; display: grid; place-items: center; color: var(--color-brand); box-shadow: var(--shadow-md); flex-shrink: 0; }
     .hero-done .hero-icon { color: var(--color-success-text); }

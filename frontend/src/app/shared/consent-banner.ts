@@ -17,7 +17,7 @@ import { MetaTrackingService } from '../core/meta-tracking.service';
         <p>
           Usamos cookies propias, de Google y de Meta para medir las visitas y nuestros anuncios.
           Puedes aceptarlas o quedarte solo con las necesarias.
-          <a routerLink="/privacidad">Más información</a>
+          <a routerLink="/privacidad">Cómo usamos tus datos</a>
         </p>
         <div class="actions">
           <button type="button" class="btn btn-secondary btn-sm" (click)="tracking.reject()">Solo necesarias</button>

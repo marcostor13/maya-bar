@@ -2,5 +2,5 @@
 <resources>
     <!-- Color de acento de las notificaciones. Es el mismo que la variable
          CSS color-brand del frontend. -->
-    <color name="maya_brand">#E11D48</color>
+    <color name="maya_brand">#0B6E78</color>
 </resources>

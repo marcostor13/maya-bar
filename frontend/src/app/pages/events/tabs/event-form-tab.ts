@@ -247,9 +247,9 @@ const FIELD_TYPE_LABELS: Record<FormFieldType, string> = {
     .field-item-label { flex: 1; font-size: 14px; font-weight: 600; color: var(--color-text-main); }
     .options-preview { font-size: 12px; color: var(--color-text-muted); background: var(--color-bg-app); padding: 2px 8px; border-radius: 6px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .field-item-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; flex-shrink: 0; }
-    .field-edit-card { background: var(--color-brand-light); border: 1px solid rgba(225,29,72,0.2); border-radius: 14px; padding: 20px; }
+    .field-edit-card { background: var(--color-brand-light); border: 1px solid color-mix(in srgb, var(--color-brand) 20%, transparent); border-radius: 14px; padding: 20px; }
     .field-edit-row { display: flex; gap: 16px; align-items: flex-start; }
-    .field-edit-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(225,29,72,0.15); }
+    .field-edit-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; padding-top: 16px; border-top: 1px solid color-mix(in srgb, var(--color-brand) 15%, transparent); }
     .required-toggle { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; cursor: pointer; }
     .required-toggle input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; }
 
@@ -260,7 +260,7 @@ const FIELD_TYPE_LABELS: Record<FormFieldType, string> = {
     .chip-phone { background: #fff7ed; color: #d97706; }
     .chip-number { background: #faf5ff; color: #7c3aed; }
     .chip-textarea { background: #f0f9ff; color: #0284c7; }
-    .chip-select { background: #fff1f2; color: var(--color-brand); }
+    .chip-select { background: var(--color-brand-light); color: var(--color-brand); }
     .chip-checkbox { background: #f8fafc; color: #64748b; }
     .chip-date { background: #fefce8; color: #ca8a04; }
 

@@ -49,7 +49,7 @@ import { money, planTotal, type Billing, type PaidPlanId } from './pricing.math'
           </p>
           <p class="billed">{{ billedNote(plan) }}</p>
 
-          <a class="btn btn-lg cta" [class.btn-primary]="plan.featured" [class.btn-secondary]="!plan.featured" routerLink="/checkout"
+          <a class="btn btn-lg cta" [class.btn-accent]="plan.featured" [class.btn-secondary]="!plan.featured" routerLink="/checkout"
             [attr.data-buy]="plan.id" [queryParams]="{ plan: plan.id, periodo: state.periodParam(), moneda: state.currencyParam() }">
             Contratar {{ plan.name }}
           </a>
@@ -92,23 +92,26 @@ import { money, planTotal, type Billing, type PaidPlanId } from './pricing.math'
       :host { display: block; }
       .founder { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; width: fit-content; max-width: 100%; box-sizing: border-box;
         margin: 0 auto 20px; padding: 10px 18px; border-radius: var(--radius-pill); background: var(--color-brand-light); font-size: 14px; text-align: center; }
-      .founder a { color: var(--color-brand); font-weight: 700; }
+      .founder a { color: var(--color-brand-text); font-weight: 700; }
       .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 40px; }
       .billing-toggle { display: flex; gap: 4px; padding: 5px; border-radius: var(--radius-pill); background: var(--color-bg-light); border: 1px solid var(--color-border); }
       .billing-toggle button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 20px; border: 0; border-radius: var(--radius-pill); background: transparent;
         font: 600 14px var(--font-base); color: var(--color-text-muted); cursor: pointer; transition: background var(--transition-fast), color var(--transition-fast); }
       .billing-toggle button.active { background: var(--color-white); color: var(--color-text-main); box-shadow: var(--shadow-md); }
       .billing-toggle button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; }
-      .save { padding: 3px 9px; border-radius: var(--radius-pill); background: var(--color-brand-light); color: var(--color-brand); font-size: 11.5px; white-space: nowrap; }
+      .save { padding: 3px 9px; border-radius: var(--radius-pill); background: var(--color-maya); color: var(--color-ink); font-size: 12px; white-space: nowrap; }
 
       .plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; align-items: stretch; }
       .plan-card { position: relative; display: flex; flex-direction: column; padding: 32px 28px; background: var(--color-white); border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
-      .plan-card.featured { border: 2px solid var(--color-brand); box-shadow: var(--shadow-brand); }
-      .flag { position: absolute; top: -14px; left: 28px; padding: 5px 14px; border-radius: var(--radius-pill); background: var(--color-brand); color: var(--color-white); font: 600 12px var(--font-heading); }
-      h3 { font-size: 22px; margin: 0 0 4px; }
+      .plan-card.featured { border: 0; background: var(--color-ink); color: var(--color-white); }
+      .plan-card.featured :is(h3, .tagline, .period, .was, .billed, .today, dt, dd) { color: var(--color-white); }
+      .plan-card.featured .checks lucide-icon { color: var(--color-maya); }
+      .plan-card.featured .limits { border-color: rgba(255, 255, 255, 0.24); }
+      .flag { position: absolute; top: -14px; left: 28px; padding: 5px 14px; border-radius: var(--radius-pill); background: var(--color-achiote); color: var(--color-ink); font: 700 14px var(--font-heading); }
+      h3 { font-size: 28px; font-weight: 800; margin: 0 0 4px; }
       .tagline { margin: 0 0 20px; font-size: 14.5px; color: var(--color-text-muted); }
       .plan-price { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; margin: 0; font-family: var(--font-heading); }
-      .amount { font-size: 44px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+      .amount { font-size: 54px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
       .period { font-size: 14.5px; color: var(--color-text-muted); }
       .was { font-size: 18px; color: var(--color-text-muted); }
       .billed { margin: 10px 0 20px; font-size: 13.5px; line-height: 1.5; min-height: 3em; color: var(--color-text-muted); }

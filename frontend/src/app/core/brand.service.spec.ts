@@ -47,6 +47,6 @@ describe('Marca blanca del panel (HU72)', () => {
   it('en el dominio de Maya no consulta nada y usa el logo de Maya', async () => {
     setHostForTests('mayacrm.site');
     await svc.initFromHost();
-    expect(svc.logo()).toBe('/logo.png?v=2');
+    expect(svc.logo()).toBe('/logo.png?v=3');
   });
 });

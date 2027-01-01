@@ -72,7 +72,7 @@ jobs:
       - name: Build SSR
         # Mismo comando que corre Dockerfile.build, para que un fallo de build se
         # vea aquí y no al construir la imagen.
-        run: node scripts/set-env.js && npx ng build frontend --configuration production
+        run: node scripts/set-env.js && npx ng build frontend --configuration production && node scripts/prerender-defer.mjs
 
   # Navegador real contra frontend + backend. En cada PR y antes de cada
   # despliegue (deploy.yml): añade unos minutos, pero nada llega a producción

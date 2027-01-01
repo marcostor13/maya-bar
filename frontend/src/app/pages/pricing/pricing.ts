@@ -63,6 +63,7 @@ const COMPARE: { title: string; rows: { label: string; values: (string | boolean
         <div class="wrap">
           <h1>Un precio por equipo, no por vendedor</h1>
           <p class="lead">Elige tu plan. Nosotros lo dejamos funcionando contigo.</p>
+          <h2 class="sr-only">Planes</h2>
           <app-pricing-plans />
         </div>
       </section>
@@ -188,14 +189,14 @@ const COMPARE: { title: string; rows: { label: string; values: (string | boolean
   styles: [
     `
       :host { display: block; background: var(--color-white); }
-      .wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 24px; box-sizing: border-box; }
+      .wrap { width: 100%; max-width: 1240px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 56px); box-sizing: border-box; }
       .narrow { max-width: 760px; }
-      .hero { padding: 64px 0; background: radial-gradient(900px 380px at 50% -120px, var(--color-brand-light), transparent 70%), var(--color-white); }
-      h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.08; font-weight: 700; text-align: center; text-wrap: balance; max-width: 22ch; margin: 0 auto 14px; }
-      .lead { text-align: center; font-size: 18px; color: var(--color-text-muted); margin: 0 0 32px; }
+      .hero { padding: 64px 0; background: linear-gradient(var(--color-maiz) min(62%, 620px), var(--color-white) min(62%, 620px)); }
+      h1 { font-size: clamp(40px, 6.4vw, 92px); line-height: 0.96; letter-spacing: -0.035em; font-weight: 800; text-align: center; text-wrap: balance; max-width: 22ch; margin: 0 auto 14px; }
+      .lead { text-align: center; font-size: 20px; color: var(--color-ink); margin: 0 0 32px; }
       .band { padding: 72px 0; }
       .alt { background: var(--color-bg-light); }
-      h2 { font-size: clamp(26px, 3.4vw, 34px); line-height: 1.2; margin: 0 0 12px; text-wrap: balance; }
+      h2 { font-size: clamp(30px, 4vw, 54px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.02; margin: 0 0 12px; text-wrap: balance; }
       .sub { margin: 0 0 28px; color: var(--color-text-muted); font-size: 16px; }
       .foot { margin: 24px 0 0; font-size: 14.5px; color: var(--color-text-muted); line-height: 1.6; }
       .foot a { color: var(--color-brand); }
@@ -254,19 +255,20 @@ const COMPARE: { title: string; rows: { label: string; values: (string | boolean
       .faq[open] summary lucide-icon { transform: rotate(180deg); }
       .faq p { margin: 0 0 20px; line-height: 1.7; color: var(--color-text-muted); }
 
-      .end { padding: 72px 0; background: var(--color-brand); text-align: center; }
-      .end h2, .end p { color: var(--color-white); }
+      .end { padding: 96px 0; background: var(--color-achiote); text-align: center; }
+      .end h2, .end p { color: var(--color-ink); }
       .end p { margin: 0 0 24px; font-size: 17px; }
       .end-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-      .end-main { background: var(--color-white); color: var(--color-brand); }
-      .end-ghost { background: transparent; color: var(--color-white); border: 1px solid rgba(255, 255, 255, 0.6); }
+      .end-main { background: var(--color-ink); color: var(--color-white); }
+      .end-main:hover { background: var(--color-white); color: var(--color-ink); }
+      .end-ghost { background: transparent; color: var(--color-ink); box-shadow: inset 0 0 0 2px var(--color-ink); }
+      .end-ghost:hover { background: var(--color-ink); color: var(--color-white); }
       .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
       @media (max-width: 860px) { .calc { grid-template-columns: 1fr; gap: 28px; } .setup-grid { grid-template-columns: 1fr; } }
       @media (max-width: 640px) {
         .hero { padding: 44px 0 52px; }
         .band, .end { padding: 52px 0; }
-        .wrap { padding: 0 16px; }
         .receipt, .setup { padding: 22px 18px; }
         .addons { grid-template-columns: 1fr; }
         table { min-width: 0; font-size: 13px; }

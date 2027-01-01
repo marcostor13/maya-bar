@@ -18,7 +18,7 @@ const config: CapacitorConfig = {
       launchAutoHide: false,
       backgroundColor: '#FFFFFF',
       androidSpinnerStyle: 'small',
-      spinnerColor: '#E11D48',
+      spinnerColor: '#0B6E78',
     },
     Keyboard: {
       resize: 'native',

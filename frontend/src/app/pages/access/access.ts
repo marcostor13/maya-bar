@@ -16,7 +16,7 @@ import { ToastService } from '../../shared/toast';
   template: `
     <div class="access-page">
       <form class="card access animate-fade-in" (ngSubmit)="submit()">
-        <img src="/logo.png?v=2" alt="Maya CRM" class="logo" />
+        <img src="/logo.png?v=3" alt="Maya CRM" class="logo" />
         @if (expired()) {
           <lucide-icon [img]="Mail" [size]="36" class="icon" />
           <h1>El enlace ya se usó o venció</h1>

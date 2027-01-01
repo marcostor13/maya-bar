@@ -28,7 +28,7 @@ export const PARTNER_FAQS = [
   imports: [RouterLink, LucideAngularModule, ContentShellComponent],
   template: `
     <app-content-shell>
-      <article class="animate-fade-in">
+      <article>
         <h1>Programa de partners para agencias</h1>
         <p class="answer">Recomienda Maya CRM a los clientes de tu agencia y gana el <strong>20 % de la implementación</strong> y el <strong>20 % de las mensualidades durante 12 meses</strong> por cada cliente que contrate.</p>
         <p><a class="btn btn-primary btn-lg" [href]="waUrl" target="_blank" rel="noopener">Quiero ser partner <lucide-icon [img]="ArrowRight" [size]="18" /></a></p>
@@ -71,7 +71,7 @@ export const PARTNER_FAQS = [
   `,
   styles: [
     `
-      h1 { font-family: var(--font-heading); font-size: clamp(28px, 5vw, 40px); line-height: 1.15; color: var(--color-text-main); margin: 0 0 20px; }
+      h1 { font-family: var(--font-heading); font-size: clamp(34px, 5.4vw, 60px); font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--color-ink); margin: 0 0 16px; text-wrap: balance; }
       h2 { font-family: var(--font-heading); font-size: 24px; color: var(--color-text-main); margin: 0 0 14px; }
       h3 { font-family: var(--font-heading); font-size: 17px; color: var(--color-text-main); margin: 0 0 6px; }
       p, li { color: var(--color-text-main); line-height: 1.7; font-size: 16px; }

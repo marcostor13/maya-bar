@@ -32,7 +32,7 @@ const STATUS_LABEL: Record<DeletionStatusView['status'], string> = {
         <div class="lg-wrap"><span class="lg-brand">{{ p.name }}</span></div>
       </header>
 
-      <main class="lg-wrap lg-main animate-fade-in">
+      <main class="lg-wrap lg-main">
         @if (isStatus()) {
           <h1>Estado de tu solicitud</h1>
           @if (statusView(); as s) {

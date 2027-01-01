@@ -269,7 +269,7 @@ export class NativePushService implements OnModuleInit {
           priority: 'high',
           notification: {
             channelId: 'maya_default',
-            color: '#E11D48',
+            color: '#0B6E78',
             icon: 'ic_stat_maya',
             defaultSound: true,
             ...(payload.badge !== undefined

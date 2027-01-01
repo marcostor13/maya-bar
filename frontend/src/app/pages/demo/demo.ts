@@ -15,7 +15,7 @@ import { ToastService } from '../../shared/toast';
   template: `
     <div class="demo-page">
       <div class="card demo animate-fade-in">
-        <img src="/logo.png?v=2" alt="Maya CRM" class="logo" />
+        <img src="/logo.png?v=3" alt="Maya CRM" class="logo" />
         @if (error()) {
           <lucide-icon [img]="CircleAlert" [size]="36" class="icon" />
           <h1>No pudimos abrir la demo</h1>

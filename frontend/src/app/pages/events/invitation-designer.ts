@@ -1501,7 +1501,7 @@ function rgbaOpacity(rgba: string): number {
       align-items: center;
       justify-content: center;
     }
-    .bg-thumb.selected { border-color: var(--color-brand); outline: 2px solid rgba(var(--color-brand-rgb, 225,29,72), 0.3); }
+    .bg-thumb.selected { border-color: var(--color-brand); outline: 2px solid color-mix(in srgb, var(--color-brand) 30%, transparent); }
     .bg-thumb span { font-size: 9px; color: #fff; position: absolute; bottom: 2px; left: 0; right: 0; text-align: center; background: rgba(0,0,0,0.5); }
     .bg-thumb-color {
       width: 100%;
@@ -1746,7 +1746,7 @@ function rgbaOpacity(rgba: string): number {
       background: #fff;
       border-bottom: 1px solid var(--color-border);
     }
-    .d-btn-sm-cta { background: var(--color-brand-light); color: var(--color-brand); border-color: rgba(225,29,72,0.3); }
+    .d-btn-sm-cta { background: var(--color-brand-light); color: var(--color-brand); border-color: color-mix(in srgb, var(--color-brand) 30%, transparent); }
     .d-btn-sm-cta:hover { background: var(--color-brand); color: #fff; }
     .d-toolbar-sep { width: 1px; height: 20px; background: var(--color-border); }
     .d-toolbar-spacer { flex: 1; }
@@ -2172,7 +2172,7 @@ function rgbaOpacity(rgba: string): number {
       align-items: flex-start;
       gap: 8px;
       background: var(--color-brand-light);
-      border: 1px solid rgba(225,29,72,0.2);
+      border: 1px solid color-mix(in srgb, var(--color-brand) 20%, transparent);
       border-radius: 10px;
       padding: 10px 12px;
       font-size: 12px;
@@ -2219,7 +2219,7 @@ function rgbaOpacity(rgba: string): number {
     .d-btn-sm-on {
       background: var(--color-brand-light);
       color: var(--color-brand);
-      border-color: rgba(225,29,72,0.3);
+      border-color: color-mix(in srgb, var(--color-brand) 30%, transparent);
     }
 
     /* ── Music modal ── */

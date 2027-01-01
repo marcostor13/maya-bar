@@ -9,7 +9,7 @@ export interface EmailContent {
   text: string;
 }
 
-const BRAND = '#E11D48';
+const BRAND = '#0B6E78';
 export const esc = (v: string | number | undefined | null) =>
   String(v ?? '')
     .replace(/&/g, '&amp;')

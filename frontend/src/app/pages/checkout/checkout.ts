@@ -63,7 +63,7 @@ export function docValidator(group: AbstractControl): ValidationErrors | null {
   template: `
     <div class="checkout-page animate-fade-in">
       <header class="top">
-        <a routerLink="/" class="brand"><img src="/logo.png?v=2" alt="Maya CRM" /></a>
+        <a routerLink="/" class="brand"><img src="/logo.png?v=3" alt="Maya CRM" /></a>
         <span class="secure-badge"><lucide-icon [img]="ShieldCheck" [size]="15" /> Pago seguro</span>
       </header>
 

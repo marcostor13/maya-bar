@@ -181,7 +181,7 @@ export class NativePushService {
         importance: 5,
         visibility: 1,
         lights: true,
-        lightColor: '#E11D48',
+        lightColor: '#0B6E78',
         vibration: true,
       });
     } catch {
