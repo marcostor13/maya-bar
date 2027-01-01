@@ -13,10 +13,10 @@ import type { Slide } from './autopilot.schemas';
  * ffmpeg a partir de las láminas 1080×1920.
  */
 
-const BRAND = '#E11D48';
+const BRAND = '#0B6E78';
 const DARK = '#0F172A';
 const SLATE = '#475569';
-const SOFT = '#FFF1F2';
+const SOFT = '#E2F6F7';
 
 export type SlideFormat = 'feed' | 'story';
 const SIZE: Record<SlideFormat, { width: number; height: number }> = {

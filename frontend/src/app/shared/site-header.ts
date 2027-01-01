@@ -13,7 +13,7 @@ import { waDemoUrl } from '../pages/content/wa-link';
     <header class="sh">
       <div class="sh-wrap">
         <a class="sh-brand" routerLink="/" aria-label="Maya CRM, inicio">
-          <img src="/logo.png?v=2" alt="Maya CRM" width="147" height="40" />
+          <img src="/logo-light.svg?v=3" alt="Maya CRM" width="126" height="42" />
         </a>
         <nav class="sh-nav" aria-label="Principal">
           @for (l of links; track l.label) {
@@ -25,9 +25,9 @@ import { waDemoUrl } from '../pages/content/wa-link';
           }
         </nav>
         <div class="sh-actions">
-          <a class="btn btn-ghost btn-sm" routerLink="/login">Ingresar</a>
-          <a class="btn btn-secondary btn-sm" routerLink="/demo">Ver demo</a>
-          <a class="btn btn-primary btn-sm" [href]="wa" target="_blank" rel="noopener">Pide tu demo</a>
+          <a class="sh-login" routerLink="/login">Ingresar</a>
+          <a class="btn sh-demo" routerLink="/demo">Ver demo</a>
+          <a class="btn btn-accent" [href]="wa" target="_blank" rel="noopener">Pide tu demo</a>
         </div>
         <button type="button" class="sh-burger" (click)="open.set(!open())" [attr.aria-expanded]="open()"
           aria-controls="sh-menu" [attr.aria-label]="open() ? 'Cerrar menú' : 'Abrir menú'">
@@ -44,9 +44,9 @@ import { waDemoUrl } from '../pages/content/wa-link';
             }
           }
           <div class="sh-mobile-actions">
-            <a class="btn btn-secondary" routerLink="/login">Ingresar</a>
-            <a class="btn btn-secondary" routerLink="/demo">Ver demo</a>
-            <a class="btn btn-primary" [href]="wa" target="_blank" rel="noopener">Pide tu demo</a>
+            <a class="btn sh-demo" routerLink="/login">Ingresar</a>
+            <a class="btn sh-demo" routerLink="/demo">Ver demo</a>
+            <a class="btn btn-accent" [href]="wa" target="_blank" rel="noopener">Pide tu demo</a>
           </div>
         </div>
       }
@@ -55,23 +55,29 @@ import { waDemoUrl } from '../pages/content/wa-link';
   styles: [
     `
       :host { display: block; position: sticky; top: 0; z-index: 50; }
-      .sh { background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(12px); border-bottom: 1px solid var(--color-border); }
-      .sh-wrap { width: 100%; max-width: 1160px; margin: 0 auto; padding: 0 24px; box-sizing: border-box; height: 72px; display: flex; align-items: center; gap: 24px; }
+      .sh { background: var(--color-ink); color: var(--color-white); }
+      .sh-wrap { width: 100%; max-width: 1320px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 56px); box-sizing: border-box; height: 72px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
       .sh-brand { display: inline-flex; }
-      .sh-brand img { height: 40px; width: auto; max-width: 168px; object-fit: contain; }
-      .sh-nav { display: flex; gap: 28px; margin-left: auto; }
-      .sh-nav a { color: var(--color-text-muted); text-decoration: none; font-size: 14px; font-weight: 500; transition: color var(--transition-fast); }
-      .sh-nav a:hover, .sh-nav a.on { color: var(--color-brand); }
-      .sh-actions { display: flex; gap: 8px; }
-      .sh-burger { display: none; margin-left: auto; padding: 10px; background: none; border: 0; color: var(--color-text-main); cursor: pointer; }
-      .sh-mobile { display: grid; padding: 8px 24px 20px; border-top: 1px solid var(--color-border); }
-      .sh-mobile > a { color: var(--color-text-main); text-decoration: none; font-size: 15px; padding: 12px 0; }
-      .sh-mobile-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+      .sh-brand img { height: 42px; width: auto; }
+      .sh-nav { display: flex; gap: 4px; }
+      .sh-nav a, .sh-login { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: var(--radius-pill); color: var(--color-white); text-decoration: none; font: 600 15.5px var(--font-heading); transition: background-color var(--transition-fast), color var(--transition-fast); }
+      .sh-nav a:hover, .sh-login:hover { background: var(--color-maya); color: var(--color-ink); }
+      .sh-nav a.on { background: var(--color-white); color: var(--color-ink); }
+      .sh-actions { display: flex; align-items: center; gap: 8px; }
+      .btn { min-height: 44px; font-size: 15.5px; }
+      .sh-demo { background: transparent; color: var(--color-white); box-shadow: inset 0 0 0 2px var(--color-white); }
+      .sh-demo:hover { background: var(--color-white); color: var(--color-ink); }
+      /* El toque debe caer en el botón: el ícono se vuelve a dibujar al arrancar Angular y el toque se perdería. */
+      .sh-burger lucide-icon { pointer-events: none; }
+      .sh-burger { display: none; padding: 11px; background: none; border: 0; color: var(--color-white); cursor: pointer; }
+      .sh-mobile { display: grid; max-height: calc(100dvh - 64px); overflow-y: auto; padding: 8px 24px 24px; }
+      .sh-mobile > a { color: var(--color-white); text-decoration: none; font: 700 26px var(--font-heading); padding: 12px 0; }
+      .sh-mobile-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
       .sh-mobile-actions .btn { flex: 1 1 auto; }
-      a:focus-visible, button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; border-radius: var(--radius-sm); }
-      @media (min-width: 961px) { .sh-mobile { display: none; } }
-      @media (max-width: 960px) { .sh-nav, .sh-actions { display: none; } .sh-burger { display: inline-flex; } }
-      @media (max-width: 640px) { .sh-wrap { height: 64px; padding: 0 16px; } .sh-brand img { height: 34px; } .sh-mobile { padding: 8px 16px 20px; } }
+      a:focus-visible, button:focus-visible { outline-color: var(--color-maiz) !important; }
+      @media (min-width: 1081px) { .sh-mobile { display: none; } }
+      @media (max-width: 1080px) { .sh-nav, .sh-actions { display: none; } .sh-burger { display: inline-flex; } }
+      @media (max-width: 640px) { .sh-wrap { height: 64px; } .sh-brand img { height: 38px; } .sh-mobile { padding: 8px 16px 24px; } }
       @media print { :host { display: none; } }
     `,
   ],
@@ -83,7 +89,8 @@ export class SiteHeaderComponent {
   readonly wa = waDemoUrl(environment.whatsappNumber);
   /** Las secciones de la portada van con `href`: el router no hace scroll a las anclas. */
   readonly links: { label: string; route?: string; href?: string }[] = [
-    { label: 'Plataforma', href: '/#plataforma' },
+    { label: 'Clínicas', route: '/industrias/clinicas' },
+    { label: 'Funciones', href: '/#plataforma' },
     { label: 'Cómo funciona', href: '/#como-funciona' },
     { label: 'Precios', route: '/precios' },
     { label: 'Recursos', route: '/recursos' },

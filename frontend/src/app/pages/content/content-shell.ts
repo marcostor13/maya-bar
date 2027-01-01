@@ -14,8 +14,8 @@ import { SiteHeaderComponent } from '../../shared/site-header';
   `,
   styles: [
     `
-      :host { display: block; min-height: 100vh; min-height: 100dvh; background: var(--color-bg-app); }
-      .cs-main { width: 100%; max-width: 860px; margin: 0 auto; padding: 32px 24px 56px; box-sizing: border-box; }
+      :host { display: block; min-height: 100vh; min-height: 100dvh; background: linear-gradient(var(--color-maya) 420px, var(--color-white) 420px); }
+      .cs-main { width: 100%; max-width: 920px; margin: 0 auto; padding: 32px 24px 56px; box-sizing: border-box; }
       @media (max-width: 640px) { .cs-main { padding-left: 16px; padding-right: 16px; } }
     `,
   ],

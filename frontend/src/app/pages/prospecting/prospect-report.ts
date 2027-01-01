@@ -26,12 +26,12 @@ export function buildReportHtml(p: Prospect): string {
 <style>
   @page { margin: 18mm; }
   body { font-family: Inter, -apple-system, Segoe UI, Roboto, sans-serif; color: #111827; line-height: 1.55; font-size: 13px; margin: 0; }
-  h1, h2, h3 { font-family: Poppins, Inter, sans-serif; margin: 0; }
-  .cover { padding: 28px 0 20px; border-bottom: 3px solid #E11D48; margin-bottom: 24px; }
-  .eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: #E11D48; font-weight: 700; }
+  h1, h2, h3 { font-family: Gabarito, Figtree, sans-serif; margin: 0; }
+  .cover { padding: 28px 0 20px; border-bottom: 3px solid #0B6E78; margin-bottom: 24px; }
+  .eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: #0B6E78; font-weight: 700; }
   .cover h1 { font-size: 28px; margin: 8px 0 4px; }
   .muted { color: #6B7280; }
-  .score { display: inline-block; font: 700 34px Poppins, sans-serif; color: #E11D48; }
+  .score { display: inline-block; font: 700 34px Gabarito, sans-serif; color: #0B6E78; }
   h2 { font-size: 18px; margin: 28px 0 10px; }
   .headline { font-size: 16px; font-weight: 600; margin: 8px 0; }
   .area { border: 1px solid #E5E7EB; border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; page-break-inside: avoid; }

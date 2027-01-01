@@ -12,7 +12,7 @@ import { ToastService } from '../../shared/toast';
     <div class="register-page">
       <div class="register-card card animate-fade-in">
         <div class="register-header">
-          <img src="/logo.png?v=2" alt="Maya CRM" class="logo-img" />
+          <img src="/logo.png?v=3" alt="Maya CRM" class="logo-img" />
           @if (pendingEmail()) {
             <h1>Revisa tu correo</h1>
             <p>Enviamos un código de 6 dígitos a <strong>{{ pendingEmail() }}</strong>.</p>

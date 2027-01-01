@@ -404,7 +404,7 @@ import { activeItem, buildNav, closeNavNotice, navNoticeVisible, type NavGroup }
     .nav-toggle lucide-icon { display: flex; transition: transform var(--transition-fast); }
     .nav-toggle.open lucide-icon { transform: rotate(180deg); }
     .nav-sub { display: flex; flex-direction: column; gap: 1px; padding-bottom: 4px; }
-    .nav-item.sub { padding: 8px 16px 8px 52px; font-size: 13.5px; font-weight: 500; }
+    .nav-item.sub { padding: 7px 16px 7px 52px; font-size: 13.5px; font-weight: 500; }
     .sidebar.collapsed .nav-item.sub { padding: 9px; }
 
     .nav-notice { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 0 12px 12px; padding: 14px 16px; flex-shrink: 0;

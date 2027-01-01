@@ -1,50 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 352 96" width="352" height="96" role="img" aria-label="Maya CRM">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 288 96" width="288" height="96" role="img" aria-label="Maya CRM">
   <title>Maya CRM</title>
-  <!--
-    Lockup horizontal: isotipo + "maya" + descriptor "CRM".
-
-    "maya" va en minúsculas de trazo redondo, el mismo lenguaje que los
-    botones pill y las tarjetas de la app: cercano, no corporativo. En tinta
-    oscura, para que el único rojo sea el isotipo y el ojo vaya primero ahí.
-    "CRM" es un descriptor: más fino, gris y espaciado.
-
-    Todo son paths (sin fuentes), y el isotipo se alinea con la altura de x,
-    no con la caja entera, para que el conjunto se apoye en la misma línea.
-  -->
-
-  <!-- Isotipo (mismo dibujo que isotipo.svg) -->
-  <g transform="translate(0 2) scale(0.92)">
-    <path fill="#E11D48" fill-rule="evenodd" d="
-      M30 6 H66 A24 24 0 0 1 90 30 V52 A24 24 0 0 1 66 76 H43 L23.5 88.6 Q20.6 90.6 21 87.1 L22 74.6 A24 24 0 0 1 6 52 V30 A24 24 0 0 1 30 6 Z
-      M26.5 64.5Q21 64.5 21 59V35.5Q21 28.6 26.2 32.9L49.5 52.2L69.3 21.6Q75 14.6 75 23.6V59Q75 64.5 69.5 64.5Q64 64.5 64 59V38.8L53.6 56.8Q49.9 61.2 45.5 57.5L32 46.3V59Q32 64.5 26.5 64.5Z
-    " />
-  </g>
-
-  <!-- maya -->
-  <g transform="translate(106 8)" fill="none" stroke="#111827" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M0 46 V32 A10 10 0 0 1 20 32 V46 M20 32 A10 10 0 0 1 40 32 V46 M0 46 V22" />
-    <g transform="translate(58 0)">
-      <circle cx="12" cy="34" r="12" />
-      <path d="M24 22 V46" />
-    </g>
-    <g transform="translate(100 0)">
-      <path d="M0 22 V33 A12 12 0 0 0 24 33" />
-      <path d="M24 22 V54 A12 12 0 0 1 12 66 H7" />
-    </g>
-    <g transform="translate(142 0)">
-      <circle cx="12" cy="34" r="12" />
-      <path d="M24 22 V46" />
-    </g>
-  </g>
-
-  <!-- CRM: descriptor ligero -->
-  <g transform="translate(291 33.4) scale(1.3)" fill="none" stroke="#6B7280" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M9.6 3.4 A 6.4 6.4 0 1 0 9.6 12.6" />
-    <g transform="translate(14 0)">
-      <path d="M0 16 V0 H5.6 A4.3 4.3 0 0 1 5.6 8.6 H0 M4.6 8.6 L10 16" />
-    </g>
-    <g transform="translate(28.5 0)">
-      <path d="M0 16 V0 L6 9 L12 0 V16" />
-    </g>
-  </g>
+  <!-- Isotipo (isotipo.svg) + «maya» en Gabarito 800 convertida a trazados. -->
+  <path fill="#35C5CF" d="M30 6H66A26 26 0 0 1 92 32V50A26 26 0 0 1 66 76H42L21.4 89.6Q17 92.4 17.6 87.2L19.2 73.6A26 26 0 0 1 4 50V32A26 26 0 0 1 30 6Z"/>
+  <g fill="#06262D"><circle cx="27" cy="32" r="7.5"/><circle cx="48" cy="32" r="7.5"/></g><circle cx="69" cy="32" r="7.5" fill="#FF6A45"/><rect x="19.5" y="48" width="57" height="13" rx="6.5" fill="#06262D"/>
+  <path id="palabra" fill="#06262D" transform="translate(104 62)" d="M3.7 0V-38.2H13.1L15.6 -30.3L11 -30.8Q13 -33 15.5 -34.9Q18.1 -36.8 21.1 -38Q24.1 -39.2 27.5 -39.2Q31.2 -39.2 33.5 -37.9Q35.8 -36.6 37.1 -34.4Q38.3 -32.2 38.8 -29.3Q39.3 -26.5 39.3 -23.5V0H26.6V-22Q26.6 -25 25.7 -25.9Q24.8 -26.8 23.3 -26.8Q21.2 -26.8 19.2 -25.7Q17.2 -24.5 15.2 -22.6L12.5 -28.8H16.4V0ZM49.5 0V-22Q49.5 -25 48.6 -25.9Q47.7 -26.8 46.2 -26.8Q44.2 -26.8 42.1 -25.7Q40.1 -24.5 38.1 -22.6L33.9 -30.8Q35.9 -33 38.4 -34.9Q41 -36.8 44 -38Q47 -39.2 50.3 -39.2Q54 -39.2 56.4 -37.9Q58.7 -36.6 60 -34.4Q61.2 -32.2 61.7 -29.3Q62.2 -26.5 62.2 -23.5V0ZM79.2 1Q75.1 1 72 -0.6Q68.9 -2.2 67.1 -5.1Q65.3 -8 65.3 -11.8Q65.3 -15.9 67.3 -18.7Q69.2 -21.5 72.4 -23Q75.5 -24.5 79.3 -24.5Q85 -24.5 88.6 -21.9Q92.2 -19.3 93.3 -14.3L88.2 -15.5V-24.1Q88.2 -26.1 86.7 -27.5Q85.3 -28.9 82.4 -28.9Q80.2 -28.9 77.5 -28.3Q74.8 -27.8 71.8 -26.3L68.1 -35.2Q71.6 -37 75.8 -38.1Q79.9 -39.2 84.3 -39.2Q89.7 -39.2 93.4 -37.3Q97.1 -35.3 99 -31.8Q100.9 -28.2 100.9 -23.4V0H90.2L87.9 -7.5L93.3 -9.2Q92.1 -4.5 88.6 -1.7Q85.1 1 79.2 1ZM83.4 -7.6Q85.6 -7.6 87 -8.8Q88.3 -9.9 88.3 -11.8Q88.3 -13.6 87 -14.8Q85.6 -15.9 83.4 -15.9Q81.1 -15.9 79.8 -14.8Q78.5 -13.6 78.5 -11.8Q78.5 -9.9 79.8 -8.8Q81.1 -7.6 83.4 -7.6ZM118.4 -2.2 103 -38.2H115.7L130.7 -3.2ZM110.9 14.8 133.5 -38.2H146.2L123.6 14.8ZM160.5 1Q156.5 1 153.4 -0.6Q150.2 -2.2 148.5 -5.1Q146.7 -8 146.7 -11.8Q146.7 -15.9 148.6 -18.7Q150.5 -21.5 153.7 -23Q156.9 -24.5 160.7 -24.5Q166.3 -24.5 170 -21.9Q173.6 -19.3 174.7 -14.3L169.5 -15.5V-24.1Q169.5 -26.1 168.1 -27.5Q166.7 -28.9 163.7 -28.9Q161.6 -28.9 158.9 -28.3Q156.1 -27.8 153.1 -26.3L149.5 -35.2Q153 -37 157.1 -38.1Q161.2 -39.2 165.6 -39.2Q171.1 -39.2 174.8 -37.3Q178.5 -35.3 180.4 -31.8Q182.2 -28.2 182.2 -23.4V0H171.6L169.2 -7.5L174.7 -9.2Q173.4 -4.5 170 -1.7Q166.5 1 160.5 1ZM164.8 -7.6Q167 -7.6 168.3 -8.8Q169.6 -9.9 169.6 -11.8Q169.6 -13.6 168.3 -14.8Q167 -15.9 164.8 -15.9Q162.5 -15.9 161.2 -14.8Q159.9 -13.6 159.9 -11.8Q159.9 -9.9 161.2 -8.8Q162.5 -7.6 164.8 -7.6Z"/>
 </svg>

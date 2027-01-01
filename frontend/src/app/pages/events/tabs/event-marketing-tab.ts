@@ -91,7 +91,7 @@ import { EventDomainCardComponent } from '../event-domain-card';
     .ai-hero-text p { margin:0; font-size:15px; opacity:0.95; line-height:1.5; }
     .ai-tools-list { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:24px; }
     .ai-item-btn { display:flex; align-items:center; gap:16px; padding:24px; background:#fff; border:1px solid var(--color-border); border-radius:16px; text-align:left; cursor:pointer; transition:all 0.3s cubic-bezier(0.175,0.885,0.32,1.275); }
-    .ai-item-btn:hover:not(:disabled) { border-color:var(--color-brand); box-shadow:0 8px 24px rgba(225,29,72,0.12); transform:translateY(-4px); }
+    .ai-item-btn:hover:not(:disabled) { border-color:var(--color-brand); box-shadow:0 8px 24px color-mix(in srgb, var(--color-brand) 12%, transparent); transform:translateY(-4px); }
     .ai-item-icon { width:52px; height:52px; background:var(--color-brand-light); color:var(--color-brand); border-radius:14px; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:transform 0.3s; }
     .ai-item-btn:hover .ai-item-icon { transform:scale(1.1) rotate(-5deg); }
     .ai-item-info { display:flex; flex-direction:column; gap:4px; }

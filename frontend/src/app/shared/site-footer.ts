@@ -26,8 +26,8 @@ export const LEGAL_LINKS = [
     <footer class="sf">
       <div class="sf-wrap sf-top">
         <div class="sf-brand">
-          <a routerLink="/" aria-label="Maya CRM, inicio"><img src="/logo-light.png?v=2" alt="Maya CRM" width="132" height="36" /></a>
-          <p>Vende más por WhatsApp, Instagram y Messenger.</p>
+          <a routerLink="/" aria-label="Maya CRM, inicio"><img src="/logo-light.svg?v=3" alt="Maya CRM" width="192" height="64" /></a>
+          <p>Atiende y agenda por WhatsApp, Instagram y Messenger.</p>
           <ul class="sf-social" aria-label="Redes sociales">
             @for (s of social; track s.id) {
               <li>
@@ -83,18 +83,18 @@ export const LEGAL_LINKS = [
   `,
   styles: [
     `
-      .sf { background: var(--color-text-main); color: rgba(255, 255, 255, 0.72); font-size: 14px; }
-      .sf-wrap { width: 100%; max-width: 1160px; margin: 0 auto; padding: 0 24px; box-sizing: border-box; }
-      .sf-top { display: grid; grid-template-columns: 1.6fr 1fr 1.2fr auto; gap: 40px; padding-top: 52px; padding-bottom: 32px; align-items: start; }
-      .sf-brand img { height: 36px; width: auto; }
+      .sf { background: var(--color-ink); color: rgba(255, 255, 255, 0.82); font-size: 15px; }
+      .sf-wrap { width: 100%; max-width: 1320px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 56px); box-sizing: border-box; }
+      .sf-top { display: grid; grid-template-columns: 1.6fr 1fr 1.2fr auto; gap: 40px; padding-top: 80px; padding-bottom: 40px; align-items: start; }
+      .sf-brand img { height: 64px; width: auto; }
       .sf-brand p { margin: 12px 0 18px; line-height: 1.6; }
       .sf-social { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-      .sf-social a { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%;
-        background: rgba(255, 255, 255, 0.1); color: var(--color-white); transition: background var(--transition-fast); }
-      .sf-social a:hover { background: var(--color-brand); }
+      .sf-social a { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%;
+        background: rgba(255, 255, 255, 0.12); color: var(--color-white); transition: background var(--transition-fast); }
+      .sf-social a:hover { background: var(--color-maya); color: var(--color-ink); }
       nav { display: grid; gap: 10px; justify-items: start; }
-      h3 { color: var(--color-white); font-size: 14px; margin: 0 0 4px; }
-      a, .sf-link { color: rgba(255, 255, 255, 0.72); text-decoration: none; }
+      h3 { color: var(--color-white); font-size: 18px; margin: 0 0 4px; }
+      a, .sf-link { color: rgba(255, 255, 255, 0.82); text-decoration: none; }
       a:hover, .sf-link:hover { color: var(--color-white); }
       .sf-link { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; text-align: left; }
       .sf-more { padding-bottom: 24px; }
@@ -104,7 +104,7 @@ export const LEGAL_LINKS = [
       .sf-bottom::before { content: ''; flex-basis: 100%; border-top: 1px solid rgba(255, 255, 255, 0.14); margin-bottom: 8px; }
       a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--color-white); outline-offset: 3px; border-radius: 4px; }
       @media (max-width: 960px) { .sf-top { grid-template-columns: 1fr 1fr; } }
-      @media (max-width: 520px) { .sf-wrap { padding-left: 16px; padding-right: 16px; } .sf-top { grid-template-columns: 1fr; gap: 28px; padding-top: 40px; } }
+      @media (max-width: 520px) { .sf-top { grid-template-columns: 1fr; gap: 28px; padding-top: 40px; } }
       @media print { :host { display: none; } }
     `,
   ],

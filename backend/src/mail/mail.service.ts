@@ -27,7 +27,7 @@ export const DEFAULT_EMAIL_DESIGN: EmailDesign = {
   bannerImageUrl: '',
   title: '¡Tu entrada está lista!',
   intro: 'Hola {name}, te has registrado con éxito para {eventTitle}.',
-  accent: '#E11D48',
+  accent: '#0B6E78',
   bgColor: '#f3f4f6',
   cardColor: '#ffffff',
   textColor: '#111827',
@@ -176,8 +176,8 @@ export class MailService {
               ${intro}
             </p>
             
-            <div style="background-color: #fdf2f4; border: 2px dashed #fecdd3; padding: 24px; border-radius: 16px; margin-bottom: 32px;">
-              <span style="font-family: monospace; font-size: 42px; font-weight: 800; letter-spacing: 8px; color: #E11D48;">${code}</span>
+            <div style="background-color: #E2F6F7; border: 2px dashed #35C5CF; padding: 24px; border-radius: 16px; margin-bottom: 32px;">
+              <span style="font-family: monospace; font-size: 42px; font-weight: 800; letter-spacing: 8px; color: #0B6E78;">${code}</span>
             </div>
             
             <p style="color: #9ca3af; font-size: 13px;">
@@ -271,7 +271,7 @@ export class MailService {
             </div>
 
             <div style="text-align: center;">
-              <a href="${confirmationUrl}" style="background-color: #E11D48; color: #ffffff; padding: 20px 48px; border-radius: 9999px; text-decoration: none; font-size: 18px; font-weight: 700; display: inline-block; box-shadow: 0 10px 15px -3px rgba(225, 29, 72, 0.3);">
+              <a href="${confirmationUrl}" style="background-color: #0B6E78; color: #ffffff; padding: 20px 48px; border-radius: 9999px; text-decoration: none; font-size: 18px; font-weight: 700; display: inline-block; box-shadow: 0 10px 15px -3px rgba(11, 110, 120, 0.3);">
                 Confirmar mi Asistencia
               </a>
               <p style="color: #9ca3af; font-size: 14px; margin-top: 24px;">

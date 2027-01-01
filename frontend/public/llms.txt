@@ -1,20 +1,23 @@
 # Maya CRM
 
-> Maya CRM es una plataforma web de ventas y marketing para equipos comerciales en Latinoamérica.
-> Reúne la captación de contactos (formularios publicables, páginas de evento con registro,
-> importación masiva, promotores con enlace de referido), la base de datos de clientes
-> (contactos con etiquetas y campos propios, listas y segmentos), la conversación
-> (bandeja unificada de WhatsApp, Instagram y Messenger con agentes de inteligencia artificial) y la
-> activación (campañas masivas por WhatsApp y email). Todo funciona sobre la misma base de
-> datos, desde el navegador y sin instalar nada.
+> Maya CRM es una plataforma web que atiende el WhatsApp, el Instagram y el Messenger de clínicas y
+> negocios de servicios con agentes de inteligencia artificial. Responde dudas con los documentos de
+> la empresa, agenda citas en Google Calendar u Outlook y guarda cada conversación en una bandeja que
+> comparte todo el equipo. Incluye contactos, formularios, seguimiento de oportunidades y campañas por
+> WhatsApp y email. Funciona desde el navegador, sin instalar nada. Opera desde Lima, Perú.
 
-## Qué resuelve
+## Para quién es
 
-Los equipos de ventas y marketing suelen pagar entre cinco y siete herramientas distintas que no
-comparten datos: una para formularios, otra para mailing, una hoja de cálculo como CRM y el
-WhatsApp del comercial como canal de atención. Maya CRM sustituye ese conjunto por un solo
-sistema, de modo que quien llenó un formulario, quien se registró a un evento y quien escribió
-por Instagram o Messenger son el mismo contacto, con su origen registrado.
+Primero, para clínicas y consultorios (dentales, estéticos, dermatológicos y de otras especialidades)
+que reciben por WhatsApp más mensajes de los que su recepción puede contestar. También la usan
+academias, inmobiliarias y otros negocios que venden o agendan por mensaje.
+
+## Qué hace el agente y qué no
+
+- Informa sobre servicios, horarios, tarifas y requisitos con los documentos que sube la empresa.
+- Consulta los horarios libres del calendario conectado y crea la cita con el nombre y el motivo.
+- No está pensado para dar diagnósticos. Cada empresa define en las instrucciones lo que el agente no
+  responde y puede activar que avise a una persona del equipo.
 
 ## Módulos
 
@@ -65,11 +68,6 @@ instagram_business_manage_messages, pages_show_list, pages_manage_metadata y pag
 - Detalle de cada permiso: https://mayacrm.site/integraciones/whatsapp-instagram-messenger
 
 WhatsApp, Instagram y Messenger son marcas de Meta Platforms, Inc.
-
-## Para quién es
-
-Inmobiliarias, academias y centros de formación, clínicas y servicios profesionales, retail y
-showrooms, productoras de eventos, y agencias o consultoras que gestionan varias marcas.
 
 ## Cómo se contrata
 

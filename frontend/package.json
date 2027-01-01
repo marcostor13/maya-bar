@@ -6,7 +6,7 @@
     "catalog": "node scripts/sync-catalog.mjs",
     "catalog:check": "node scripts/sync-catalog.mjs --check",
     "start": "ng serve",
-    "build": "ng build frontend",
+    "build": "ng build frontend && node scripts/prerender-defer.mjs",
     "watch": "ng build frontend --watch --configuration development",
     "test": "ng test",
     "lint": "ng lint",

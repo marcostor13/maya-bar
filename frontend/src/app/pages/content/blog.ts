@@ -16,7 +16,7 @@ import { longDate } from './content-page';
   imports: [RouterLink, LucideAngularModule, ContentShellComponent],
   template: `
     <app-content-shell>
-      <header class="head animate-fade-in">
+      <header class="head">
         <h1>Blog de Maya CRM</h1>
         <p class="lead">Guías prácticas para vender por WhatsApp: costos, plantillas, campañas, IA y cómo elegir un CRM. Con datos y fuentes.</p>
         <a class="rss" href="/blog/rss.xml"><lucide-icon [img]="Rss" [size]="16" aria-hidden="true" /> Suscríbete por RSS</a>
@@ -38,9 +38,9 @@ import { longDate } from './content-page';
   `,
   styles: [
     `
-      h1 { font-family: var(--font-heading); font-size: clamp(28px, 5vw, 38px); margin: 0 0 8px; color: var(--color-text-main); }
-      .lead { color: var(--color-text-muted); font-size: 17px; margin: 0 0 12px; line-height: 1.6; }
-      .rss { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--color-brand); text-decoration: none; }
+      h1 { font-family: var(--font-heading); font-size: clamp(34px, 5.4vw, 60px); font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--color-ink); margin: 0 0 16px; text-wrap: balance; }
+      .lead { color: var(--color-ink); font-size: 17px; margin: 0 0 12px; line-height: 1.6; }
+      .rss { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--color-ink); text-decoration: underline; }
       .head { margin-bottom: 28px; }
       .posts { display: grid; gap: 16px; }
       .post { padding: 24px; display: grid; gap: 8px; }

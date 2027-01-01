@@ -58,7 +58,7 @@ export const CALC_FAQS = [
         <span>Herramientas</span>
       </nav>
 
-      <article class="animate-fade-in">
+      <article>
         <h1>Calculadora del costo de WhatsApp Business API</h1>
         <p class="updated">Tarifas de Meta vigentes desde el <time [attr.datetime]="effective">{{ effectiveLong }}</time></p>
         <p class="answer">{{ answer }}</p>
@@ -130,10 +130,10 @@ export const CALC_FAQS = [
   `,
   styles: [
     `
-      .crumbs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--color-text-muted); margin-bottom: 20px; }
-      .crumbs a { color: var(--color-text-muted); text-decoration: none; }
-      h1 { font-family: var(--font-heading); font-size: clamp(28px, 5vw, 40px); line-height: 1.15; color: var(--color-text-main); margin: 0 0 8px; }
-      .updated { color: var(--color-text-muted); font-size: 13px; margin: 0 0 24px; }
+      .crumbs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--color-ink); margin-bottom: 20px; }
+      .crumbs a { color: var(--color-ink); text-decoration: none; }
+      h1 { font-family: var(--font-heading); font-size: clamp(34px, 5.4vw, 60px); font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--color-ink); margin: 0 0 16px; text-wrap: balance; }
+      .updated { color: var(--color-ink); font-size: 13px; margin: 0 0 24px; }
       .answer { font-size: 18px; line-height: 1.7; color: var(--color-text-main); background: var(--color-white); border-left: 4px solid var(--color-brand); border-radius: var(--radius-md, 12px); padding: 20px 24px; margin: 0 0 32px; box-shadow: var(--shadow-sm); }
       h2 { font-family: var(--font-heading); font-size: 24px; color: var(--color-text-main); margin: 0 0 14px; }
       h3 { font-family: var(--font-heading); font-size: 17px; color: var(--color-text-main); margin: 0 0 6px; }

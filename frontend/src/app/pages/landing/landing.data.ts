@@ -9,7 +9,10 @@ import CATALOG from '../../shared/catalog.generated.json';
  * (Google AI Overviews, ChatGPT, Perplexity) puede citar sin más contexto.
  */
 
-export interface Pain {
+/** Acto de la portada: la palabra gigante es decorativa; lo que se lee es `title` y `body`. */
+export interface Act {
+  id: 'preguntan' | 'responde' | 'agenda' | 'decides';
+  word: string;
   title: string;
   body: string;
 }
@@ -93,16 +96,37 @@ export interface SetupPackage {
 
 /** Bloque de definición: la respuesta directa a «qué es Maya CRM», para AEO/GEO. */
 export const DEFINITION =
-  'Maya CRM es una plataforma de ventas y marketing que reúne la captación de contactos, la base de datos ' +
-  'de clientes, la conversación por WhatsApp e Instagram y el envío de campañas en un solo lugar. ' +
-  'Incluye formularios publicables, páginas de evento con registro, listas y segmentos, bandeja unificada ' +
-  'de mensajes, agentes de inteligencia artificial que responden solos y campañas masivas por WhatsApp y ' +
-  'email. Funciona desde el navegador, sin instalar nada.';
+  'Maya CRM es una plataforma que atiende el WhatsApp, el Instagram y el Messenger de clínicas y negocios de ' +
+  'servicios con agentes de inteligencia artificial. Responde dudas con los documentos de la empresa, agenda citas ' +
+  'en Google Calendar u Outlook y guarda cada conversación en una bandeja que comparte todo el equipo. Incluye ' +
+  'contactos, formularios, seguimiento de oportunidades y campañas por WhatsApp y email. Funciona desde el ' +
+  'navegador, sin instalar nada.';
 
-export const PAINS: Pain[] = [
-  { title: 'Leads perdidos', body: 'Llegan por Instagram, la web y tres WhatsApp. Nadie sabe quién los atendió.' },
-  { title: 'Respuestas tarde', body: 'Te escriben a las once de la noche. Al día siguiente ya compraron en otro lado.' },
-  { title: 'Todo por separado', body: 'Formularios, Excel, mailing y chat que no se hablan entre sí.' },
+export const ACTS: Act[] = [
+  {
+    id: 'preguntan',
+    word: 'Preguntan',
+    title: 'Tus pacientes escriben cuando la recepción ya cerró',
+    body: 'De noche, en domingo, mientras atiendes. Si nadie contesta, le escriben a la siguiente clínica.',
+  },
+  {
+    id: 'responde',
+    word: 'Responde',
+    title: 'Maya contesta con la información de tu clínica',
+    body: 'Le subes tus servicios, horarios y tarifas. Con eso responde en WhatsApp, Instagram y Messenger.',
+  },
+  {
+    id: 'agenda',
+    word: 'Agenda',
+    title: 'Busca un horario libre y agenda la cita',
+    body: 'Conectas Google Calendar u Outlook y la cita queda con el nombre del paciente y el motivo.',
+  },
+  {
+    id: 'decides',
+    word: 'Decides',
+    title: 'Tu equipo entra a la conversación cuando quiere',
+    body: 'Todos los chats llegan a una sola bandeja. Tú defines qué no responde Maya, como diagnósticos.',
+  },
 ];
 
 export const CAPABILITY_GROUPS: CapabilityGroup[] = [
@@ -118,16 +142,16 @@ export const CAPABILITY_GROUPS: CapabilityGroup[] = [
   },
   {
     id: 'conversacion',
-    title: 'Conversa',
+    title: 'Atiende',
     items: [
-      { icon: 'Bot', name: 'Agentes de IA', body: 'Responden con tus documentos, a toda hora.' },
+      { icon: 'Bot', name: 'Agentes de IA', body: 'Responden y agendan con tus documentos.' },
       { icon: 'MessagesSquare', name: 'Bandeja unificada', body: 'WhatsApp, Instagram y Messenger juntos.' },
       { icon: 'LayoutTemplate', name: 'Plantillas de WhatsApp', body: 'Aprobadas por Meta y listas para usar.' },
     ],
   },
   {
     id: 'base',
-    title: 'Vende',
+    title: 'Haz volver',
     items: [
       { icon: 'ContactRound', name: 'Contactos', body: 'Una ficha con todo el historial.' },
       { icon: 'List', name: 'Listas y segmentos', body: 'Por interés, ciudad o etapa.' },
@@ -136,9 +160,9 @@ export const CAPABILITY_GROUPS: CapabilityGroup[] = [
   },
   {
     id: 'equipo',
-    title: 'Controla',
+    title: 'Organiza',
     items: [
-      { icon: 'Gauge', name: 'Panel', body: 'Resultados por canal y por vendedor.' },
+      { icon: 'Gauge', name: 'Panel', body: 'Resultados por canal y por persona.' },
       { icon: 'Users', name: 'Permisos', body: 'Cada quien ve solo lo que le toca.' },
       { icon: 'Building2', name: 'Varias sedes', body: 'Datos separados, vista única.' },
     ],
@@ -146,15 +170,15 @@ export const CAPABILITY_GROUPS: CapabilityGroup[] = [
 ];
 
 export const STEPS: Step[] = [
-  { n: '1', title: 'Nos cuentas cómo vendes', body: 'Una conversación por WhatsApp.' },
-  { n: '2', title: 'Dejamos tu cuenta lista', body: 'Conectamos tus canales, importamos tu base y entrenamos tu agente de IA.' },
-  { n: '3', title: 'Tu equipo empieza a vender', body: 'Desde el navegador, con nuestro acompañamiento.' },
+  { n: '1', title: 'Nos cuentas cómo atiendes', body: 'Tus servicios, tus horarios y lo que más te preguntan.' },
+  { n: '2', title: 'Dejamos tu cuenta lista', body: 'Conectamos canales y calendario, importamos tu base y entrenamos tu agente.' },
+  { n: '3', title: 'Maya empieza a atender', body: 'Lo pruebas, lo publicas y te acompañamos los primeros días.' },
 ];
 
 export const SEGMENTS: Segment[] = [
-  { icon: 'Building2', name: 'Inmobiliarias', slug: 'industrias/inmobiliarias' },
-  { icon: 'GraduationCap', name: 'Academias', slug: 'industrias/academias' },
   { icon: 'HeartPulse', name: 'Clínicas', slug: 'industrias/clinicas' },
+  { icon: 'GraduationCap', name: 'Academias', slug: 'industrias/academias' },
+  { icon: 'Building2', name: 'Inmobiliarias', slug: 'industrias/inmobiliarias' },
   { icon: 'Store', name: 'Tiendas online', slug: 'industrias/tiendas-online' },
   { icon: 'Ticket', name: 'Eventos', slug: 'industrias/eventos' },
   { icon: 'Sparkles', name: 'Agencias', slug: 'industrias/agencias' },
@@ -369,23 +393,23 @@ const COST_FAQ: Faq = {
 export const FAQS: Faq[] = [
   {
     q: '¿Qué es Maya CRM?',
-    a: 'Maya CRM es una plataforma web de ventas y marketing que reúne en una sola cuenta tus contactos, tus conversaciones de WhatsApp, Instagram y Messenger, tus agentes de inteligencia artificial y tus campañas.',
+    a: 'Una plataforma web que atiende el WhatsApp, el Instagram y el Messenger de tu clínica o negocio con inteligencia artificial: responde dudas, agenda citas y guarda cada contacto. Incluye campañas y seguimiento de oportunidades.',
   },
   {
     q: '¿La conexión con WhatsApp, Instagram y Messenger es oficial?',
-    a: 'Sí. Maya CRM usa las API oficiales de Meta y su app fue revisada y aprobada por Meta para mensajería: conectas tus propias cuentas, sin intermediarios y sin recargo por mensaje. Por ahora atiende mensajes directos, no comentarios.',
+    a: 'Sí. Usa las API oficiales de Meta, con la app aprobada por Meta. Conectas tus propias cuentas y Maya no suma recargo por mensaje.',
   },
   {
-    q: '¿Cómo funcionan los agentes de inteligencia artificial?',
-    a: 'Le das instrucciones al agente y le subes tus documentos: catálogo, precios, políticas. Con eso responde a tus clientes por WhatsApp, Instagram y Messenger. Tú decides cuándo publicarlo y puedes entrar a la conversación cuando quieras.',
+    q: '¿Maya puede agendar citas en mi calendario?',
+    a: 'Sí, en Google Calendar u Outlook. También puede añadir el enlace de Meet o Teams para una teleconsulta.',
+  },
+  {
+    q: '¿El agente de IA puede dar diagnósticos?',
+    a: 'No debe. En sus instrucciones defines lo que no responde y puedes activar que avise a tu equipo.',
   },
   {
     q: '¿Cuánto tarda en estar funcionando?',
-    a: 'La mayoría de equipos queda operativo en la misma semana. La implementación incluye la conexión de tus canales, la importación de tu base y el entrenamiento de tu agente de inteligencia artificial.',
-  },
-  {
-    q: '¿Puedo traer mi base de datos actual?',
-    a: 'Sí. Importas desde Excel, CSV o pegando una tabla. Maya reconoce las columnas y controla los duplicados.',
+    a: 'La mayoría de equipos queda operativo en la misma semana.',
   },
   COST_FAQ,
 ];

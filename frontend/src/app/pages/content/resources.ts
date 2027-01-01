@@ -15,7 +15,7 @@ import type { ContentPage } from './content.model';
   imports: [RouterLink, ContentShellComponent],
   template: `
     <app-content-shell>
-      <h1 class="animate-fade-in">Recursos de Maya CRM</h1>
+      <h1>Recursos de Maya CRM</h1>
       <p class="lead">Funciones, casos por industria, comparativas y guías para vender mejor por WhatsApp.</p>
       <section class="group">
         <h2>Herramientas gratis</h2>
@@ -47,10 +47,10 @@ import type { ContentPage } from './content.model';
   `,
   styles: [
     `
-      h1 { font-family: var(--font-heading); font-size: clamp(28px, 5vw, 38px); margin: 0 0 8px; color: var(--color-text-main); }
-      .lead { color: var(--color-text-muted); font-size: 17px; margin: 0 0 32px; line-height: 1.6; }
+      h1 { font-family: var(--font-heading); font-size: clamp(34px, 5.4vw, 60px); font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--color-ink); margin: 0 0 16px; text-wrap: balance; }
+      .lead { color: var(--color-ink); font-size: 17px; margin: 0 0 32px; line-height: 1.6; }
       .group { margin-bottom: 32px; }
-      h2 { font-family: var(--font-heading); font-size: 20px; margin: 0 0 12px; color: var(--color-text-main); }
+      h2 { font-family: var(--font-heading); font-size: 28px; font-weight: 800; margin: 0 0 12px; color: var(--color-text-main); }
       .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
       .item { padding: 20px 24px; display: grid; gap: 6px; text-decoration: none; transition: box-shadow 0.2s; }
       .item:hover { box-shadow: var(--shadow-lg); }

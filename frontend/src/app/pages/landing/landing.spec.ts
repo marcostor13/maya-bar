@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ALT_NAMES, LandingComponent } from './landing';
-import { PLANS, ADDONS, SETUP_PACKAGES } from './landing.data';
+import { ACTS, PLANS, ADDONS, SETUP_PACKAGES } from './landing.data';
 import { PricingState } from '../pricing/pricing-state';
 import { SOCIAL_LINKS } from '../../shared/company';
 import CATALOG from '../../shared/catalog.generated.json';
@@ -167,5 +167,40 @@ describe('Landing: precios (HU56)', () => {
     const { el } = await render();
     const main = el.querySelector('main')!;
     expect(main.textContent!.trim().split(/\s+/).length).toBeLessThan(750);
+  });
+});
+
+/** HU152: la portada explica el producto sin depender de las animaciones. */
+describe('Landing: rediseño (HU152)', () => {
+  beforeEach(() => vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false })));
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function render() {
+    await TestBed.configureTestingModule({ imports: [LandingComponent], providers: [provideRouter([])] }).compileComponents();
+    const f = TestBed.createComponent(LandingComponent);
+    f.detectChanges();
+    await f.whenStable();
+    return f.nativeElement as HTMLElement;
+  }
+
+  it('C1: el único h1 nombra la clínica y la cita', async () => {
+    const h1 = (await render()).querySelectorAll('h1');
+    expect(h1.length).toBe(1);
+    expect(h1[0].textContent).toMatch(/clínica.*cita/i);
+  });
+
+  it('C2: cada acto tiene su título en el DOM y la palabra gigante no se lee dos veces', async () => {
+    const el = await render();
+    expect(el.querySelectorAll('.act').length).toBe(ACTS.length);
+    for (const a of ACTS) {
+      const act = el.querySelector(`#${a.id}`)!;
+      expect(act.querySelector('h2')!.textContent).toBe(a.title);
+      expect(act.textContent).toContain(a.body);
+      expect(act.querySelector('.word')!.getAttribute('aria-hidden')).toBe('true');
+    }
+  });
+
+  it('R6: no promete recordatorios automáticos, que aún no existen', async () => {
+    expect((await render()).querySelector('main')!.textContent).not.toMatch(/recordatorio/i);
   });
 });

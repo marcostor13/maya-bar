@@ -38,7 +38,7 @@ const MAX_POLLS = 60;
   imports: [RouterLink, LucideAngularModule, PaymentLogosComponent],
   template: `
     <div class="result-page">
-      <a routerLink="/" class="brand"><img src="/logo.png?v=2" alt="Maya CRM" /></a>
+      <a routerLink="/" class="brand"><img src="/logo.png?v=3" alt="Maya CRM" /></a>
       <div class="card result animate-fade-in" role="status" aria-live="polite">
         @switch (view()) {
           @case ('done') {

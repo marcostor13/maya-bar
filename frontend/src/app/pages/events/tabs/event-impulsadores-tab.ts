@@ -154,7 +154,7 @@ import { DialogFocusDirective } from '../../../shared/dialog-focus';
     .impulsador-section-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
     .impulsador-list { display:flex; flex-direction:column; gap:10px; }
     .impulsador-row { display:flex; align-items:center; gap:16px; padding:14px 18px; background:#fff; border:1px solid var(--color-border); border-radius:14px; transition:all 0.2s; }
-    .impulsador-row.is-assigned { background:var(--color-brand-light); border-color:rgba(225,29,72,0.2); }
+    .impulsador-row.is-assigned { background:var(--color-brand-light); border-color:color-mix(in srgb, var(--color-brand) 20%, transparent); }
     .impulsador-toggle { display:flex; align-items:center; gap:10px; cursor:pointer; font-weight:600; font-size:14px; flex:1; }
     .impulsador-toggle input[type="checkbox"] { width:18px; height:18px; cursor:pointer; accent-color:var(--color-brand); }
     .impulsador-name { color:var(--color-text-main); }

@@ -110,6 +110,7 @@ app.get(
     // un cambio de marca no se veía hasta que el navegador lo descartara.
     '/logo.png',
     '/logo-light.png',
+    '/logo-light.svg',
     '/logo.svg',
     '/isotipo.svg',
   ],
