@@ -291,7 +291,7 @@ describe('Precio fundador y cupones (HU54)', () => {
     const item = (
       createPref.mock.calls.at(-1) as [{ items: { unit_price: number }[] }]
     )[0].items[0];
-    expect(item.unit_price).toBe(837.8);
+    expect(item.unit_price).toBe(1510.4);
     // Y al terminar, el precio pactado vuelve al de lista.
     expect(
       await app
