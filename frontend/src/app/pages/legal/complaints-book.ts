@@ -117,7 +117,7 @@ const emptyForm = () => ({
                   <select class="select" name="currency" [(ngModel)]="f.currency"><option value="PEN">S/</option><option value="USD">US$</option></select></label>
               </div>
               <label class="wide">Descripción
-                <input class="input" name="goodDescription" maxlength="500" placeholder="Por ejemplo: plan Crece mensual" [(ngModel)]="f.goodDescription" /></label>
+                <input class="input" name="goodDescription" maxlength="500" placeholder="Por ejemplo: plan Recepción IA mensual" [(ngModel)]="f.goodDescription" /></label>
             </div>
           </fieldset>
 

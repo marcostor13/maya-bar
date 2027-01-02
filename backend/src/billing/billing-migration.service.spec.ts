@@ -1,3 +1,4 @@
+import { PLAN_IDS } from './plans.catalog';
 import { BillingMigrationService } from './billing-migration.service';
 
 describe('BillingMigrationService (HU40)', () => {
@@ -20,7 +21,7 @@ describe('BillingMigrationService (HU40)', () => {
     );
     // Barrido final: nada queda fuera del catálogo.
     expect(updateMany).toHaveBeenLastCalledWith(
-      { plan: { $nin: ['inicia', 'crece', 'escala', 'empresa'] } },
+      { plan: { $nin: [...PLAN_IDS] } },
       { $set: { plan: 'inicia', legacy: true } },
     );
   });

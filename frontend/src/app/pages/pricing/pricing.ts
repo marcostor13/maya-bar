@@ -118,7 +118,7 @@ const COMPARE: { title: string; rows: { label: string; values: (string | boolean
               </article>
             }
           </div>
-          <p class="foot">¿Varias sedes o una integración propia? Se cotiza a medida desde {{ state.currency() === 'pen' ? customSetup + ' con IGV' : 'US$1.200' }}.</p>
+          <p class="foot">¿Una integración propia o más de 12 usuarios? Se cotiza a medida desde {{ state.currency() === 'pen' ? customSetup + ' con IGV' : 'US$1.200' }}.</p>
         </div>
       </section>
 
@@ -297,7 +297,7 @@ export class PricingComponent {
   readonly creditPct = SETUP_CREDIT_PCT;
   readonly wa = waDemoUrl(environment.whatsappNumber, 'Precios');
 
-  readonly plan = signal<PaidPlanId>('crece');
+  readonly plan = signal<PaidPlanId>('recepcion');
   readonly setup = signal<SetupId>('puesta');
   readonly planName = computed(() => this.plans.find((p) => p.id === this.plan())!.name);
   readonly setupName = computed(() => this.setups.find((s) => s.id === this.setup())!.name);

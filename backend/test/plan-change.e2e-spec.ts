@@ -82,7 +82,7 @@ describe('Cambio de plan y cancelación (HU52)', () => {
     await app.close();
   });
 
-  it('C1: subir de Inicia a Crece a mitad de mes cobra la diferencia y activa Crece al aprobarse', async () => {
+  it('C1: subir de Inicia a Recepción IA a mitad de mes cobra la diferencia y lo activa al aprobarse', async () => {
     const owner = await registerTenant(app, 'Sube SAC');
     const tid = await paid(owner, 'inicia', 'pre-up');
     const opts = (
@@ -90,17 +90,19 @@ describe('Cambio de plan y cancelación (HU52)', () => {
     ).body as {
       plans: { plan: string; direction: string; dueNow: number }[];
     };
-    const crece = opts.plans.find((p) => p.plan === 'crece')!;
-    expect(crece.direction).toBe('up');
-    // 15 días de un periodo de ~30: la mitad de (249 − 99).
-    expect(crece.dueNow).toBeGreaterThan(70);
-    expect(crece.dueNow).toBeLessThan(80);
+    const target = opts.plans.find((p) => p.plan === 'recepcion')!;
+    expect(target.direction).toBe('up');
+    // HU153: los planes retirados no se ofrecen para subir.
+    expect(opts.plans.map((p) => p.plan)).toEqual(['recepcion', 'clinica']);
+    // 15 días de un periodo de ~30: la mitad de (449 − 99).
+    expect(target.dueNow).toBeGreaterThan(165);
+    expect(target.dueNow).toBeLessThan(185);
 
     const res = (
       await http()
         .post('/billing/plan/upgrade')
         .set(bearer(owner))
-        .send({ plan: 'crece' })
+        .send({ plan: 'recepcion' })
         .expect(201)
     ).body as { session: string; redirectUrl: string; total: number };
     expect(res.redirectUrl).toBe('https://mp.test/up');
@@ -126,15 +128,15 @@ describe('Cambio de plan y cancelación (HU52)', () => {
     await app.get(PaymentsService).syncFromMp(pay);
     await wait();
     const t = (await tenants.findById(tid).lean())!;
-    expect(t.plan).toBe('crece');
-    expect(t.subscription!.amount).toBe(249);
+    expect(t.plan).toBe('recepcion');
+    expect(t.subscription!.amount).toBe(449);
     expect(t.subscription!.currentPeriodEnd!.getTime()).toBe(endBefore); // no suma periodo
     expect((await app.get(PlanLimitsService).effective(tid)).limits.users).toBe(
       5,
     );
     // El mensual cobra el monto nuevo desde el siguiente ciclo.
     expect(updatePre).toHaveBeenCalledWith('pre-up', {
-      auto_recurring: { transaction_amount: 293.82, currency_id: 'PEN' },
+      auto_recurring: { transaction_amount: 529.82, currency_id: 'PEN' },
     });
   });
 
@@ -278,6 +280,32 @@ describe('Cambio de plan y cancelación (HU52)', () => {
       .expect(400);
   });
 
+  it('HU153: un plan retirado solo lo cotiza quien ya lo tiene, a su precio', async () => {
+    const quote = (p: string, a?: Session) => {
+      const url = a ? '/billing/checkout/quote' : '/public/checkout/quote';
+      const r = http().get(url).query({ plan: p, period: 'anual' });
+      return a ? r.set(bearer(a)) : r;
+    };
+    await quote('crece').expect(400);
+    // Plan puesto por el superadmin, sin suscripción: también es suyo.
+    const manual = await registerTenant(app, 'Manual SAC');
+    await quote('crece', manual).expect(200);
+    await quote('inicia', manual).expect(400);
+    await quote('recepcion', manual).expect(200);
+
+    const client = await registerTenant(app, 'Antigua SAC');
+    await paid(client, 'crece', 'pre-antigua');
+    const own = await quote('crece', client).expect(200);
+    expect((own.body as { subtotal: number }).subtotal).toBe(2490);
+    await quote('escala', client).expect(400);
+    // Crece tiene campañas de WhatsApp y Recepción IA no: no se ofrece.
+    await http()
+      .post('/billing/plan/upgrade')
+      .set(bearer(client))
+      .send({ plan: 'recepcion' })
+      .expect(400);
+  });
+
   it('no se abren dos pagos de subida a la vez; una subida vieja no se aplica', async () => {
     const owner = await registerTenant(app, 'Doble SAC');
     const tid = await paid(owner, 'inicia', 'pre-doble');
@@ -285,13 +313,13 @@ describe('Cambio de plan y cancelación (HU52)', () => {
       await http()
         .post('/billing/plan/upgrade')
         .set(bearer(owner))
-        .send({ plan: 'crece' })
+        .send({ plan: 'recepcion' })
         .expect(201)
     ).body as { session: string; total: number };
     await http()
       .post('/billing/plan/upgrade')
       .set(bearer(owner))
-      .send({ plan: 'escala' })
+      .send({ plan: 'clinica' })
       .expect(409);
     // Mientras tanto se renovó: la diferencia calculada ya no vale.
     await tenants.updateOne(

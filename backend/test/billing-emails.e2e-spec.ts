@@ -19,7 +19,7 @@ let seq = 0;
 const mpPay = (ref: string, extra: Partial<MpPayment> = {}): MpPayment => ({
   id: `mail-${++seq}`,
   status: 'approved',
-  transaction_amount: 2938.2,
+  transaction_amount: 5298.2,
   currency_id: 'PEN',
   external_reference: ref,
   payment_type_id: 'credit_card',
@@ -40,7 +40,7 @@ describe('Correos de cobro (HU50)', () => {
         await http()
           .post('/public/checkout')
           .send({
-            plan: 'crece',
+            plan: 'recepcion',
             period: 'anual',
             currency: 'PEN',
             buyer: { company: `Empresa ${email}`, name: 'Ana Pérez', email },
@@ -109,8 +109,8 @@ describe('Correos de cobro (HU50)', () => {
     const welcome = (await emails
       .findOne({ to: email, type: 'welcome' })
       .lean())!;
-    expect(welcome.html).toContain('Crece');
-    expect(welcome.html).toContain('S/ 2,938.20');
+    expect(welcome.html).toContain('Recepción IA');
+    expect(welcome.html).toContain('S/ 5,298.20');
     expect(welcome.html).toContain('/acceso?token=[oculto]');
     expect(welcome.redacted).toBe(true);
   });
@@ -122,7 +122,7 @@ describe('Correos de cobro (HU50)', () => {
         await http()
           .post('/public/checkout')
           .send({
-            plan: 'crece',
+            plan: 'recepcion',
             period: 'anual',
             currency: 'PEN',
             buyer: { company: 'Copia SAC', name: 'Ana', email },
@@ -177,7 +177,7 @@ describe('Correos de cobro (HU50)', () => {
           .post('/billing/checkout')
           .set(bearer(owner))
           .send({
-            plan: 'crece',
+            plan: 'recepcion',
             period: 'anual',
             currency: 'PEN',
             buyer: { company: 'Existente', name: 'Ana', email: owner.email },
@@ -227,7 +227,7 @@ describe('Correos de cobro (HU50)', () => {
     );
     const e = (await emails.findOne({ to: email, type: 'rejected' }).lean())!;
     expect(e.html).toContain('saldo suficiente');
-    expect(e.html).toContain('/checkout?plan=crece&amp;periodo=anual');
+    expect(e.html).toContain('/checkout?plan=recepcion&amp;periodo=anual');
   });
 
   it('créditos de IA: aviso al 80 % y al 100 %, una vez por umbral', async () => {

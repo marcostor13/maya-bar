@@ -30,7 +30,7 @@ describe('Conciliación de compras sin webhook (HU78, e2e)', () => {
         await http()
           .post('/public/checkout')
           .send({
-            plan: 'crece',
+            plan: 'recepcion',
             period,
             currency: 'PEN',
             buyer: { company: `Empresa ${email}`, name: 'Ana Pérez', email },
@@ -56,7 +56,7 @@ describe('Conciliación de compras sin webhook (HU78, e2e)', () => {
   const paid = (extra: Partial<MpPayment>): MpPayment => ({
     id: `rec-${++seq}`,
     status: 'approved',
-    transaction_amount: 293.82,
+    transaction_amount: 529.82,
     currency_id: 'PEN',
     payment_type_id: 'credit_card',
     date_approved: new Date().toISOString(),
@@ -100,7 +100,7 @@ describe('Conciliación de compras sin webhook (HU78, e2e)', () => {
           await http()
             .post('/public/checkout')
             .send({
-              plan: 'crece',
+              plan: 'recepcion',
               period: 'mensual',
               currency: 'PEN',
               setup: 'puesta',
@@ -129,7 +129,7 @@ describe('Conciliación de compras sin webhook (HU78, e2e)', () => {
       .mockImplementation((ref: string) =>
         Promise.resolve(
           ref === `${publicId}:setup`
-            ? [paid({ external_reference: ref, transaction_amount: 578.2 })]
+            ? [paid({ external_reference: ref, transaction_amount: 1168.2 })]
             : [],
         ),
       );

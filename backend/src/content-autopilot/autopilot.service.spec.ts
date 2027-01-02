@@ -349,7 +349,7 @@ describe('publicación', () => {
   it('editar los textos vuelve a pasar los controles', async () => {
     await svc.updateConfig({ mode: 'review' });
     const p = await svc.generateFor(TUESDAY);
-    const pen = PLANS.inicia.monthly!.PEN;
+    const pen = PLANS.recepcion.monthly!.PEN;
     const ok = await svc.updateDerivatives(String(p._id), {
       facebook: `Desde S/ ${pen} al mes`,
     });

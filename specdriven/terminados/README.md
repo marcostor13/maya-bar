@@ -5,6 +5,7 @@ La más reciente arriba. Cada carpeta contiene `hu.md`, `spec.md`, `plan.md`,
 
 | Fecha | Historia | Estado | Verificación |
 |---|---|---|---|
+| 2027-01-01 | [HU153 — Precios nuevos](2027-01-01-hu153-precios-nuevos/cierre.md) | Terminada con pendientes | 7 CUMPLE · 1 PARCIAL · 1 NO CUMPLE · 1 NO VERIFICADO; una vuelta, hallazgos corregidos después |
 | 2027-01-01 | [HU152 — Rediseño de marca y web](2027-01-01-hu152-rediseno-marca-web/cierre.md) | Terminada con pendientes | 5 CUMPLE · 3 PARCIAL · 1 NO VERIFICADO; una vuelta, hallazgos corregidos después |
 | 2026-12-30 | [HU149 — Editar las instrucciones del agente por secciones](2026-12-30-hu149-editor-instrucciones-agente/cierre.md) | Terminada | 2 CUMPLE · 4 CUMPLE (autoverificados); una vuelta, hallazgos corregidos después |
 | 2026-12-30 | [HU148 — Forzar la respuesta del agente](2026-12-30-hu148-forzar-respuesta-agente/cierre.md) | Terminada | 5 CUMPLE · 1 CUMPLE (autoverificado); una vuelta, hallazgo corregido después |

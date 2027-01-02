@@ -14,6 +14,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { CHECKOUT_PLAN_IDS } from '../plans.catalog';
 
 /** Alta y edición de cupones desde superadmin (HU54). */
 export class CouponDto {
@@ -37,7 +38,7 @@ export class CouponDto {
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(3)
-  @IsIn(['inicia', 'crece', 'escala'], { each: true })
+  @IsIn(CHECKOUT_PLAN_IDS, { each: true })
   plans?: string[];
 
   @IsOptional()

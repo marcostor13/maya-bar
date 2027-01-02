@@ -48,7 +48,7 @@ describe('Implementación en el checkout (HU55)', () => {
     http()
       .post('/public/checkout')
       .send({
-        plan: 'crece',
+        plan: 'recepcion',
         period,
         currency: 'PEN',
         buyer: {
@@ -110,12 +110,12 @@ describe('Implementación en el checkout (HU55)', () => {
     await app.close();
   });
 
-  it('C1: Crece anual con Puesta en marcha muestra S/ 490 y su descuento, y el total coincide con Mercado Pago', async () => {
+  it('C1: Recepción IA anual con Puesta en marcha muestra S/ 990 y su descuento, y el total coincide con Mercado Pago', async () => {
     const q = (
       await http()
         .get('/public/checkout/quote')
         .query({
-          plan: 'crece',
+          plan: 'recepcion',
           period: 'anual',
           currency: 'PEN',
           setup: 'puesta',
@@ -131,15 +131,15 @@ describe('Implementación en el checkout (HU55)', () => {
       };
       dueToday: number;
     };
-    // 10 % de 2.490 = 249 de descuento sobre los 490.
+    // 10 % de 4.490 = 449 de descuento sobre los 990.
     expect(q.setup).toMatchObject({
-      price: 490,
-      discount: 249,
-      subtotal: 241,
-      total: 284.38,
+      price: 990,
+      discount: 449,
+      subtotal: 541,
+      total: 638.38,
     });
-    expect(q.total).toBe(2938.2);
-    expect(q.dueToday).toBe(3222.58);
+    expect(q.total).toBe(5298.2);
+    expect(q.dueToday).toBe(5936.58);
 
     createPref.mockClear();
     const res = (await buy('onb-anual@e2e.test', 'anual', 'puesta').expect(201))
@@ -185,11 +185,11 @@ describe('Implementación en el checkout (HU55)', () => {
     const req = issue.mock.calls
       .map((c) => (c as [InvoiceRequest])[0])
       .find((r) => r.lines?.length === 2)!;
-    expect(req.total).toBe(3222.58);
+    expect(req.total).toBe(5936.58);
     expect(req.lines![1]).toMatchObject({
-      base: 241,
-      total: 284.38,
-      discount: 249,
+      base: 541,
+      total: 638.38,
+      discount: 449,
     });
     expect(req.lines![1].description).toContain(
       'Servicio de implementación: Puesta en marcha',
@@ -198,15 +198,15 @@ describe('Implementación en el checkout (HU55)', () => {
       items: { subtotal: number; descuento?: number }[];
       total_descuento?: number;
     };
-    expect(body.items[1]).toMatchObject({ subtotal: 241, descuento: 249 });
-    expect(body.total_descuento).toBe(249);
+    expect(body.items[1]).toMatchObject({ subtotal: 541, descuento: 449 });
+    expect(body.total_descuento).toBe(449);
   });
 
   it('HU98 C1/C2: el alta pública exige implementación; la cotización usa la Puesta por defecto', async () => {
     const q = (
       await http()
         .get('/public/checkout/quote')
-        .query({ plan: 'inicia', period: 'mensual', currency: 'PEN' })
+        .query({ plan: 'recepcion', period: 'mensual', currency: 'PEN' })
         .expect(200)
     ).body as {
       setup: { id: string; first?: boolean; total: number };
@@ -243,7 +243,7 @@ describe('Implementación en el checkout (HU55)', () => {
       setup: { total: number; discount: number; first?: boolean };
     };
     expect(res.setup).toMatchObject({ discount: 0, first: true });
-    expect(res.dueToday).toBe(1758.2);
+    expect(res.dueToday).toBe(2348.2);
     // Primero se paga la implementación.
     expect(res.redirectUrl).toBe('https://mp.test/pref');
     const pre = (
@@ -265,7 +265,7 @@ describe('Implementación en el checkout (HU55)', () => {
     )[0];
     expect(pref.external_reference).toBe(`${res.session}:setup`);
     expect(pref.items).toHaveLength(1);
-    expect(pref.items[0].unit_price).toBe(1758.2);
+    expect(pref.items[0].unit_price).toBe(2348.2);
 
     type St = {
       status: string;
@@ -300,8 +300,8 @@ describe('Implementación en el checkout (HU55)', () => {
 
     // C4: dos avisos del mismo pago → una cuenta, un periodo, una tarea.
     sendHtml.mockClear();
-    await approve(`${res.session}:setup`, 1758.2, { id: 'hu98-setup' });
-    await approve(`${res.session}:setup`, 1758.2, { id: 'hu98-setup' });
+    await approve(`${res.session}:setup`, 2348.2, { id: 'hu98-setup' });
+    await approve(`${res.session}:setup`, 2348.2, { id: 'hu98-setup' });
     expect(await list()).toHaveLength(1);
     st = (await http().get(`/public/checkout/${res.session}`).expect(200))
       .body as St;
@@ -320,7 +320,7 @@ describe('Implementación en el checkout (HU55)', () => {
     const s = (await sessions.findOne({ publicId: res.session }).lean())!;
     const tenants = app.get<Model<Tenant>>(getModelToken(Tenant.name));
     const t = (await tenants.findById(s.tenantId).lean())!;
-    expect(t.plan).toBe('crece');
+    expect(t.plan).toBe('recepcion');
     expect(t.subscription?.status).toBe('active');
     expect(t.subscription?.currentPeriodEnd?.getTime()).toBe(start.getTime());
     expect(t.subscription?.mpPreapprovalId).toBe('pre-onb');
@@ -333,13 +333,13 @@ describe('Implementación en el checkout (HU55)', () => {
       .map((c) => (c as [{ html: string; subject: string }])[0])
       .find((m) => m.subject === 'Tu cuenta de Maya CRM está lista')!;
     expect(welcome.html).toContain('https://mp.test/pre');
-    expect(welcome.html).toContain(money(1758.2, 'PEN'));
+    expect(welcome.html).toContain(money(2348.2, 'PEN'));
 
     // Comprobante del pago de hoy: una línea, la implementación, con los datos del checkout.
     await app.get(InvoicingService).drain();
     const inv = issue.mock.calls
       .map((c) => (c as [InvoiceRequest])[0])
-      .find((r) => r.total === 1758.2)!;
+      .find((r) => r.total === 2348.2)!;
     // Una sola línea: el comprobante simple, sin el plan.
     expect(inv.lines).toBeUndefined();
     expect((inv as unknown as { description: string }).description).toContain(
@@ -367,7 +367,7 @@ describe('Implementación en el checkout (HU55)', () => {
         .post('/billing/checkout')
         .set(bearer(owner))
         .send({
-          plan: 'crece',
+          plan: 'recepcion',
           period: 'mensual',
           currency: 'PEN',
           buyer: {
@@ -396,7 +396,7 @@ describe('Implementación en el checkout (HU55)', () => {
       .post('/billing/checkout')
       .set(bearer(owner))
       .send({
-        plan: 'crece',
+        plan: 'recepcion',
         period: 'mensual',
         currency: 'PEN',
         buyer: {
@@ -436,12 +436,12 @@ describe('Implementación en el checkout (HU55)', () => {
     expect(await mine()).toHaveLength(1);
   });
 
-  it('Escala anual: el descuento de la implementación llega como mucho a su precio; los correos usan el monto cobrado', async () => {
+  it('Clínica anual: el descuento de la implementación es el 10 % del año; los correos usan el monto cobrado', async () => {
     const q = (
       await http()
         .get('/public/checkout/quote')
         .query({
-          plan: 'escala',
+          plan: 'clinica',
           period: 'anual',
           currency: 'PEN',
           setup: 'puesta',
@@ -452,9 +452,9 @@ describe('Implementación en el checkout (HU55)', () => {
       total: number;
       dueToday: number;
     };
-    // 10 % de 5.490 = 549 > 490: se descuenta entero.
-    expect(q.setup).toMatchObject({ discount: 490, total: 0 });
-    expect(q.dueToday).toBe(q.total);
+    // 10 % de 7.990 = 799 sobre 990: quedan 191 + IGV.
+    expect(q.setup).toMatchObject({ discount: 799, total: 225.38 });
+    expect(q.dueToday).toBeCloseTo(q.total + 225.38, 2);
 
     const res = (await buy('onb-cip@e2e.test', 'anual', 'pro').expect(201))
       .body as { session: string; dueToday: number; total: number };

@@ -12,6 +12,7 @@ import { Tenant } from '../tenants/tenant.schema';
 import { User } from '../users/user.schema';
 import {
   LIMIT_KEYS,
+  PLAN_MOVES,
   PLAN_RANK,
   PLANS,
   isPlanId,
@@ -27,8 +28,6 @@ import { MercadoPagoClient } from './mercadopago/mercadopago.client';
 import { CheckoutService } from './checkout.service';
 import { BillingMailer } from './emails/billing-mailer.service';
 import { T } from './emails/billing-email.templates';
-
-const SELF_SERVE: PlanId[] = ['inicia', 'crece', 'escala'];
 
 export interface Excess {
   key: LimitKey;
@@ -126,7 +125,7 @@ export class PlanChangeService {
       .lean()
       .exec();
     const plans = await Promise.all(
-      SELF_SERVE.filter((p) => p !== current).map(async (plan) => {
+      PLAN_MOVES[current].map(async (plan) => {
         const up = PLAN_RANK[plan] > PLAN_RANK[current];
         const price = paid
           ? agreedPrice(t, plan, sub.period!, sub.currency!)
@@ -176,7 +175,10 @@ export class PlanChangeService {
   /** Subir: cobra la diferencia prorrateada; el plan cambia al aprobarse (C1). */
   async upgrade(tenantId: string, userId: string, plan: PlanId) {
     const { t, sub } = await this.paidTenant(tenantId);
-    if (!SELF_SERVE.includes(plan) || PLAN_RANK[plan] <= PLAN_RANK[t.plan])
+    if (
+      !PLAN_MOVES[t.plan].includes(plan) ||
+      PLAN_RANK[plan] <= PLAN_RANK[t.plan]
+    )
       throw new BadRequestException(
         'Ese plan no es una subida desde tu plan actual',
       );
@@ -333,7 +335,10 @@ export class PlanChangeService {
    */
   async downgrade(tenantId: string, plan: PlanId, keepUserIds?: string[]) {
     const { t, sub } = await this.paidTenant(tenantId);
-    if (!SELF_SERVE.includes(plan) || PLAN_RANK[plan] >= PLAN_RANK[t.plan])
+    if (
+      !PLAN_MOVES[t.plan].includes(plan) ||
+      PLAN_RANK[plan] >= PLAN_RANK[t.plan]
+    )
       throw new BadRequestException(
         'Ese plan no es una bajada desde tu plan actual',
       );

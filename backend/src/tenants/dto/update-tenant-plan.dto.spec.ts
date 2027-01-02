@@ -1,6 +1,7 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { UpdateTenantDto } from './create-tenant.dto';
+import { PLAN_IDS } from '../../billing/plans.catalog';
 
 describe('UpdateTenantDto.plan (HU40 C4)', () => {
   const errorsFor = async (plan: string) =>
@@ -14,7 +15,6 @@ describe('UpdateTenantDto.plan (HU40 C4)', () => {
   });
 
   it('acepta los planes del catálogo', async () => {
-    for (const p of ['inicia', 'crece', 'escala', 'empresa'])
-      expect(await errorsFor(p)).toHaveLength(0);
+    for (const p of PLAN_IDS) expect(await errorsFor(p)).toHaveLength(0);
   });
 });

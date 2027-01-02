@@ -107,7 +107,7 @@ export class TenantsService {
 
     // Sin prueba gratis (HU87): el plan lo activa el pago o el superadmin.
     const tenant = new this.tenantModel({
-      plan: 'crece',
+      plan: 'recepcion',
       ...data,
       slug,
     });

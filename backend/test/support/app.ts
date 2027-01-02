@@ -70,7 +70,13 @@ export async function registerTenant(
   const res = await request(app.getHttpServer())
     .post('/tenants')
     .set(bearer(admin))
-    .send({ name: `${name} ${seq}`, email, ownerName: `Dueño ${seq}` })
+    .send({
+      name: `${name} ${seq}`,
+      email,
+      ownerName: `Dueño ${seq}`,
+      // Plan con campañas de WhatsApp, para no depender del valor por defecto.
+      plan: 'crece',
+    })
     .expect(201);
   const { password } = (res.body as { credentials: { password: string } })
     .credentials;

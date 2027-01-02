@@ -52,8 +52,8 @@ Formato: 1080×1350 (4:5) para el feed. Las que dicen "Reel" son video vertical 
 - Nota: no prometer que "nunca se equivoca". Un modelo de lenguaje puede fallar; por eso se revisa.
 
 **4. Precios (imagen)**
-- Pieza: tres columnas: Inicia S/ 99, Crece S/ 249 y Escala S/ 549, al mes + IGV. Debajo: "Pagas por equipo, no por usuario · Demo en vivo".
-- Texto: Planes desde S/ 99 al mes + IGV con 2 usuarios incluidos. Crece trae 5 usuarios y 3 agentes de IA; Escala, 12 usuarios y agentes ilimitados. Sin permanencia: pagas mes a mes. Detalle en mayacrm.site/#precios.
+- Pieza: dos columnas: Recepción IA S/ 449 y Clínica S/ 799, al mes + IGV. Debajo: "Pagas por equipo, no por usuario · Demo en vivo".
+- Texto: Planes desde S/ 449 al mes + IGV con 5 usuarios y un agente de IA incluidos. Clínica trae 12 usuarios y agentes ilimitados. Sin permanencia: pagas mes a mes. Detalle en mayacrm.site/#precios.
 
 **5. Educativa: cuánto cuesta WhatsApp en Perú (carrusel)**
 - Contenido: las tarifas de Meta para Perú desde el 1 de octubre de 2026:
@@ -89,7 +89,7 @@ Textos principales (variedad de ángulos):
 1. **Dolor:** ¿Cuántos clientes se te pierden en WhatsApp por responder tarde? Con Maya CRM tu equipo atiende desde un solo número y un agente de IA responde al instante, incluso de noche.
 2. **IA:** Tu agente de IA responde precios, horarios y requisitos con tus propios documentos. Cuando el cliente está listo, lo toma tu vendedor.
 3. **Equipo:** Todo tu equipo en un solo WhatsApp: cada conversación con responsable, notas y etapa. Nadie responde dos veces ni se olvida a nadie.
-4. **Precio:** Desde S/ 99 al mes + IGV con 2 usuarios incluidos. Pide la demo en vivo antes de contratar.
+4. **Precio:** Desde S/ 449 al mes + IGV con 5 usuarios incluidos. Pide la demo en vivo antes de contratar.
 5. **Captación:** Del formulario al WhatsApp en segundos: el interesado llena tu formulario y recibe tu mensaje al instante.
 
 Títulos (máximo 40 caracteres): "Vende más por WhatsApp con IA" · "Tu equipo en un solo WhatsApp" · "IA que responde con tus datos" · "Mira la demo de Maya CRM".

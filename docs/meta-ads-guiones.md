@@ -44,7 +44,7 @@ datos de las primeras 2 semanas.
 **Texto del anuncio (base para todos)**
 
 - **Texto principal:** "¿Tu equipo responde WhatsApp desde varios celulares y se pierden clientes? Con Maya CRM todos atienden un solo número, cada chat tiene responsable y un agente de IA responde al instante con tus datos. Escríbenos y te mostramos la demo en vivo."
-- **Texto 2:** "Desde S/ 99 al mes + IGV. Bandeja compartida de WhatsApp, agente de IA, embudo de ventas y campañas. Pide tu demo por WhatsApp."
+- **Texto 2:** "Desde S/ 449 al mes + IGV. Bandeja compartida de WhatsApp, agente de IA, embudo de ventas y campañas. Pide tu demo por WhatsApp."
 - **Título:** "Mira la demo de Maya CRM" · **Título 2:** "Tu equipo en un solo WhatsApp"
 - **Botón:** Enviar mensaje de WhatsApp
 
@@ -76,7 +76,7 @@ celular en la mano, luz natural, tono de conversación.
 | 2–5 s | Gira el celular hacia cámara. | "…le respondimos al día siguiente. Ya le había comprado a otro." | **Respondiste al día siguiente** |
 | 5–14 s | Pantalla de la demo: llega un mensaje y el agente de IA responde precio y agenda la cita. | "Ahora un agente de IA responde al instante, con nuestros precios, a cualquier hora." | **La IA responde al instante, con tus datos** |
 | 14–22 s | Bandeja compartida: el chat aparece con responsable y etapa; un vendedor lo toma. | "Y cuando el cliente está listo, lo toma alguien del equipo. Todos desde un solo número." | **Todo tu equipo, un solo WhatsApp** |
-| 22–30 s | A cámara, luego placa final con logo y "Desde S/ 99/mes + IGV". | "Se llama Maya CRM. Escríbenos y te mostramos la demo en vivo." | **Pide tu demo por WhatsApp 👇** |
+| 22–30 s | A cámara, luego placa final con logo y "Desde S/ 449/mes + IGV". | "Se llama Maya CRM. Escríbenos y te mostramos la demo en vivo." | **Pide tu demo por WhatsApp 👇** |
 
 Ganchos alternativos (0–2 s): "¿Cuántas ventas pierdes por responder tarde?" · "Mi WhatsApp era un caos hasta que…"
 
@@ -91,7 +91,7 @@ Ganchos alternativos (0–2 s): "¿Cuántas ventas pierdes por responder tarde?"
 | 4–10 s | Bandeja: varios vendedores, cada chat con responsable y nota. | **1 · Todo el equipo en un solo número** |
 | 10–16 s | El agente de IA responde una pregunta de precio. | **2 · IA que responde con tus datos, 24/7** |
 | 16–21 s | Embudo de ventas: arrastrar una oportunidad a "Ganado". | **3 · Sabes qué cliente está por cerrar** |
-| 21–25 s | Placa final. | **Maya CRM · Desde S/ 99/mes + IGV · Pide tu demo** |
+| 21–25 s | Placa final. | **Maya CRM · Desde S/ 449/mes + IGV · Pide tu demo** |
 
 ### Guion 3 — "Un día en la clínica" (caso de rubro, pantalla + voz en off) · 30 s
 
@@ -128,7 +128,7 @@ solo la voz y los textos.
 | 0–3 s | A cámara. | "Las 3 preguntas que nos hacen antes de contratar Maya CRM." | **3 dudas antes de contratar** |
 | 3–12 s | A cámara + logo de Meta. | "Uno: ¿me pueden bloquear el número? No: usamos la API oficial de WhatsApp de Meta." | **1 · API oficial de Meta** |
 | 12–22 s | Pantalla de la configuración del agente. | "Dos: ¿la IA va a inventar cosas? Responde solo con la información que tú le cargas, y te pasa el chat cuando no sabe." | **2 · Responde con tus datos** |
-| 22–30 s | Pantalla de precios. | "Tres: ¿cuánto cuesta? Desde 99 soles al mes más IGV, con boleta o factura." | **3 · Desde S/ 99/mes + IGV** |
+| 22–30 s | Pantalla de precios. | "Tres: ¿cuánto cuesta? Desde 449 soles al mes más IGV, con boleta o factura." | **3 · Desde S/ 449/mes + IGV** |
 | 30–35 s | A cámara. | "¿Más dudas? Escríbenos y te mostramos la demo." | **Pide tu demo por WhatsApp** |
 
 ---

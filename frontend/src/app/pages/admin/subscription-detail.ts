@@ -259,8 +259,8 @@ export class SubscriptionDetailComponent implements OnInit {
   modal = signal<Modal>(null);
   busy = signal(false);
   paymentOpen = signal(false);
-  planForm = { plan: 'crece', amount: 0, reason: '' };
-  pay = { plan: 'crece', period: 'monthly', currency: 'PEN', total: 0, method: 'transfer', reference: '' };
+  planForm = { plan: 'recepcion', amount: 0, reason: '' };
+  pay = { plan: 'recepcion', period: 'monthly', currency: 'PEN', total: 0, method: 'transfer', reference: '' };
   /** Clave de idempotencia del pago manual: una por formulario abierto. */
   private requestId = '';
   refunding = signal<SubscriptionDetail['payments'][number] | null>(null);
@@ -312,7 +312,7 @@ export class SubscriptionDetailComponent implements OnInit {
   openPayment() {
     const s = this.d()?.tenant.subscription;
     this.pay = {
-      plan: this.d()?.tenant.plan ?? 'crece', period: s?.period ?? 'monthly', currency: s?.currency ?? 'PEN',
+      plan: this.d()?.tenant.plan ?? 'recepcion', period: s?.period ?? 'monthly', currency: s?.currency ?? 'PEN',
       total: 0, method: 'transfer', reference: '',
     };
     this.payInitial = JSON.stringify(this.pay);

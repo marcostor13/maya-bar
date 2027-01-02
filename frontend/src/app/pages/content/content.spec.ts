@@ -69,16 +69,16 @@ describe('Páginas de contenido (HU79–HU83)', () => {
   });
 
   it('los precios salen del catálogo del backend', () => {
-    const crece = CATALOG.plans.find((p) => p.id === 'crece')!;
-    expect(PLAN_FACTS.find((p) => p.id === 'crece')).toMatchObject({ usd: crece.prices?.USD?.monthly, pen: crece.prices?.PEN?.monthly });
+    const recepcion = CATALOG.plans.find((p) => p.id === 'recepcion')!;
+    expect(PLAN_FACTS.find((p) => p.id === 'recepcion')).toMatchObject({ usd: recepcion.prices?.USD?.monthly, pen: recepcion.prices?.PEN?.monthly });
     expect(PLAN_FACTS.some((p) => p.id === 'empresa')).toBe(false);
   });
 
   it('límites del catálogo y un solo formato de números (miles con punto, decimales con coma)', () => {
-    const escala = CATALOG.plans.find((p) => p.id === 'escala')!;
-    const f = PLAN_FACTS.find((p) => p.id === 'escala')!;
-    expect(f.contacts).toBe(escala.limits.contacts!.toLocaleString('en-US').replace(/,/g, '.'));
-    expect(f.mailboxes).toBe(String(escala.limits.mailboxes));
+    const clinica = CATALOG.plans.find((p) => p.id === 'clinica')!;
+    const f = PLAN_FACTS.find((p) => p.id === 'clinica')!;
+    expect(f.contacts).toBe(clinica.limits.contacts!.toLocaleString('en-US').replace(/,/g, '.'));
+    expect(f.mailboxes).toBe(String(clinica.limits.mailboxes));
     expect(fmtUsd(0.0703)).toBe('US$ 0,0703');
     expect(fmtUsd(70.3)).toBe('US$ 70,30');
     const text = buildLlmsFull(SITE, CONTENT_PAGES);

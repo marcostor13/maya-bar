@@ -8,8 +8,8 @@ import { PLAN_FACTS } from '../facts';
  */
 const PUBLISHED = '2026-11-28';
 const UPDATED = '2026-12-03';
-const [inicia, crece, escala] = PLAN_FACTS;
-const maya = (p: typeof inicia) => `US$ ${p.usd} (S/ ${p.pen}) al mes con ${p.users} usuarios`;
+const [recepcion, clinica] = PLAN_FACTS;
+const maya = (p: typeof recepcion) => `US$ ${p.usd} (S/ ${p.pen}) al mes con ${p.users} usuarios`;
 
 export const MORE_INDUSTRY_PAGES: ContentPage[] = [
   {
@@ -18,7 +18,7 @@ export const MORE_INDUSTRY_PAGES: ContentPage[] = [
     title: 'CRM con IA para tiendas online que venden por WhatsApp',
     description: 'Un agente de IA que consulta precio y stock de tu tienda WooCommerce, envía la foto del producto y el link de pago por WhatsApp, las 24 horas.',
     h1: 'CRM para tiendas online: vende por WhatsApp con tu catálogo en vivo',
-    answer: `Un CRM para tiendas online atiende por WhatsApp e Instagram con el precio y el stock reales de tu tienda. En Maya CRM, el agente de IA consulta tu WooCommerce, envía la foto del producto y el link de pago con el carrito armado, las 24 horas. Desde ${maya(inicia)}.`,
+    answer: `Un CRM para tiendas online atiende por WhatsApp e Instagram con el precio y el stock reales de tu tienda. En Maya CRM, el agente de IA consulta tu WooCommerce, envía la foto del producto y el link de pago con el carrito armado, las 24 horas. Desde ${maya(recepcion)}.`,
     updated: UPDATED,
     published: PUBLISHED,
     sections: [
@@ -64,7 +64,7 @@ export const MORE_INDUSTRY_PAGES: ContentPage[] = [
             ['Foto del producto', 'La envía con la respuesta como pie de foto'],
             ['Link de pago', 'De un producto, o de varios con el carrito armado (requiere un fragmento instalado en la tienda)'],
             ['Canales', 'WhatsApp e Instagram desde la misma bandeja'],
-            ['Campañas de recompra', `Campañas masivas de WhatsApp desde Crece (${maya(crece)})`],
+            ['Campañas de recompra', `Campañas masivas de WhatsApp en ${clinica.name} (${maya(clinica)})`],
           ],
         },
       },
@@ -98,7 +98,7 @@ export const MORE_INDUSTRY_PAGES: ContentPage[] = [
       {
         h2: '¿Qué plan de Maya CRM conviene a una tienda online?',
         paragraphs: [
-          `Inicia (${maya(inicia)}) trae ${inicia.aiAgents} agente de IA con ${inicia.aiCredits} créditos de IA al mes y basta para empezar a atender con la tienda conectada. Crece (${maya(crece)}) sube a ${crece.aiAgents} agentes y ${crece.aiCredits} créditos, y añade campañas masivas de WhatsApp y automatizaciones para la recompra. Escala (${maya(escala)}) tiene ${escala.aiCredits} créditos al mes y el asistente de recuperación de clientes, que analiza conversaciones antiguas y prepara campañas para volver a escribirles.`,
+          `${recepcion.name} (${maya(recepcion)}) trae un agente de IA con ${recepcion.aiCredits} créditos al mes y automatizaciones, y basta para atender con la tienda conectada. ${clinica.name} (${maya(clinica)}) tiene agentes ${clinica.aiAgents} y ${clinica.aiCredits} créditos, campañas masivas de WhatsApp para la recompra y el asistente de recuperación de clientes, que analiza conversaciones antiguas y prepara campañas para volver a escribirles. El nombre del plan no limita el rubro.`,
         ],
       },
     ],
@@ -189,7 +189,7 @@ export const MORE_INDUSTRY_PAGES: ContentPage[] = [
         h2: '¿Cuánto cuesta y cómo se paga el plan agencia?',
         paragraphs: [
           'El plan agencia no tiene precio publicado: se arma a medida según el número de sub-cuentas. Las sub-cuentas que creas desde tu panel las paga la agencia y no pasan por la prueba gratuita.',
-          `Los mensajes de WhatsApp los cobra Meta a la cuenta de WhatsApp Business de cada cliente, sin recargo de Maya. Si un cliente prefiere contratar por su cuenta, los planes publicados van de Inicia (${maya(inicia)}) a Escala (${maya(escala)}).`,
+          `Los mensajes de WhatsApp los cobra Meta a la cuenta de WhatsApp Business de cada cliente, sin recargo de Maya. Si un cliente prefiere contratar por su cuenta, los planes publicados van de ${recepcion.name} (${maya(recepcion)}) a ${clinica.name} (${maya(clinica)}).`,
         ],
       },
     ],

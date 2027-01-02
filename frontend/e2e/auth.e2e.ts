@@ -37,8 +37,8 @@ test.describe('Acceso', () => {
   });
 
   test('sin registro gratis: /register lleva al checkout con el plan (HU87)', async ({ page }) => {
-    await page.goto('/register?plan=crece&pago=anual');
-    await expect(page).toHaveURL(/\/checkout\?.*plan=crece/);
+    await page.goto('/register?plan=recepcion&pago=anual');
+    await expect(page).toHaveURL(/\/checkout\?.*plan=recepcion/);
     await expect(page).toHaveURL(/periodo=anual/);
   });
 

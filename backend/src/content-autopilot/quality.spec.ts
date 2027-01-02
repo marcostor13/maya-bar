@@ -24,10 +24,12 @@ const good: Derivatives = {
 
 describe('controles de calidad del piloto automático (HU130 R5)', () => {
   it('los precios del catálogo pasan y los inventados no', () => {
-    const pen = PLANS.inicia.monthly!.PEN;
+    const pen = PLANS.recepcion.monthly!.PEN;
     expect(allowedAmounts().has(String(pen))).toBe(true);
     expect(factProblems([`Desde S/ ${pen} al mes`])).toEqual([]);
     expect(factProblems(['Cuesta S/ 37 al mes'])[0]).toContain('S/ 37');
+    // Plan retirado (HU153): su precio ya no se publica.
+    expect(factProblems(['Desde S/ 99 al mes'])[0]).toContain('S/ 99');
     expect(factProblems(['Ahorra US$ 1.234,50'])[0]).toContain('catálogo');
   });
 

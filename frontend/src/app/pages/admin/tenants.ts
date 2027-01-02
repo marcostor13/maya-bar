@@ -36,9 +36,11 @@ const API = environment.apiUrl;
           </label>
           <select class="select" name="plan" [ngModel]="planFilter()" (ngModelChange)="planFilter.set($event)" aria-label="Filtrar por plan">
             <option value="">Todos los planes</option>
-            <option value="inicia">Inicia</option>
-            <option value="crece">Crece</option>
-            <option value="escala">Escala</option>
+            <option value="recepcion">Recepción IA</option>
+            <option value="clinica">Clínica</option>
+            <option value="inicia">Inicia (anterior)</option>
+            <option value="crece">Crece (anterior)</option>
+            <option value="escala">Escala (anterior)</option>
             <option value="empresa">Empresa</option>
           </select>
           <select class="select" name="status" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)" aria-label="Filtrar por estado">
@@ -92,9 +94,11 @@ const API = environment.apiUrl;
               <div class="form-group">
                 <label for="tenants-campo-6">Plan</label>
                 <select id="tenants-campo-6" class="input" formControlName="plan">
-                  <option value="inicia">Inicia</option>
-                  <option value="crece">Crece</option>
-                  <option value="escala">Escala</option>
+                  <option value="recepcion">Recepción IA</option>
+                  <option value="clinica">Clínica</option>
+                  <option value="inicia">Inicia (anterior)</option>
+                  <option value="crece">Crece (anterior)</option>
+                  <option value="escala">Escala (anterior)</option>
                   <option value="empresa">Empresa</option>
                 </select>
               </div>
@@ -271,8 +275,8 @@ const API = environment.apiUrl;
 
     .badge { display: inline-block; padding: 3px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
     .badge-plan-inicia { background: var(--color-bg-light); color: var(--color-text-muted); text-transform: capitalize; }
-    .badge-plan-crece { background: var(--color-bg-light); color: var(--color-ai-text); text-transform: capitalize; }
-    .badge-plan-escala, .badge-plan-empresa { background: var(--color-brand-light); color: var(--color-warning-text); text-transform: capitalize; }
+    .badge-plan-crece, .badge-plan-recepcion { background: var(--color-bg-light); color: var(--color-ai-text); text-transform: capitalize; }
+    .badge-plan-escala, .badge-plan-clinica, .badge-plan-empresa { background: var(--color-brand-light); color: var(--color-warning-text); text-transform: capitalize; }
     .badge-active { background: #F0FDF4; color: var(--color-success-text); }
     .badge-inactive { background: #FEF2F2; color: var(--color-error-text); }
 
@@ -356,7 +360,7 @@ export class AdminTenantsComponent implements OnInit {
     ownerName: ['', Validators.required],
     ruc: [''],
     phone: [''],
-    plan: ['inicia'],
+    plan: ['recepcion'],
   });
 
   ngOnInit() { this.load(); }
@@ -386,13 +390,13 @@ export class AdminTenantsComponent implements OnInit {
   }
 
   openForm() {
-    this.form.reset({ plan: 'inicia' });
+    this.form.reset({ plan: 'recepcion' });
     this.showForm.set(true);
   }
 
   closeForm() {
     this.showForm.set(false);
-    this.form.reset({ plan: 'inicia' });
+    this.form.reset({ plan: 'recepcion' });
   }
 
   save() {

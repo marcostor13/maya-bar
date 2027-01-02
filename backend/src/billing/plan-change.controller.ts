@@ -18,11 +18,11 @@ import {
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import type { AuthReq } from '../auth/permissions';
 import { PlanChangeService } from './plan-change.service';
-import type { PlanId } from './plans.catalog';
+import { CHECKOUT_PLAN_IDS, type PlanId } from './plans.catalog';
 
 import { Audit } from '../audit/audit.decorator';
 class ChangePlanDto {
-  @IsIn(['inicia', 'crece', 'escala'])
+  @IsIn(CHECKOUT_PLAN_IDS)
   plan: PlanId;
 
   @IsOptional()

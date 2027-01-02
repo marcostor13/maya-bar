@@ -46,38 +46,38 @@ describe('Checkout (HU46)', () => {
   });
 
   it('C1: muestra subtotal, IGV y total del plan pedido en la URL', async () => {
-    const http = setup({ plan: 'inicia', periodo: 'mensual' });
+    const http = setup({ plan: 'recepcion', periodo: 'mensual' });
     const f = TestBed.createComponent(CheckoutComponent);
     f.detectChanges();
     const req = http.expectOne(r => r.url === `${API}/public/checkout/quote`);
-    expect(req.request.params.get('plan')).toBe('inicia');
+    expect(req.request.params.get('plan')).toBe('recepcion');
     expect(req.request.params.get('period')).toBe('mensual');
-    req.flush({ plan: 'inicia', planName: 'Inicia', period: 'monthly', currency: 'PEN', subtotal: 99, igv: 17.82, total: 116.82, mode: 'subscription' });
+    req.flush({ plan: 'recepcion', planName: 'Recepción IA', period: 'monthly', currency: 'PEN', subtotal: 449, igv: 80.82, total: 529.82, mode: 'subscription' });
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;
-    expect(el.querySelector('[data-testid="igv"]')!.textContent).toContain('17.82');
-    expect(el.querySelector('[data-testid="total"]')!.textContent).toContain('116.82');
+    expect(el.querySelector('[data-testid="igv"]')!.textContent).toContain('80.82');
+    expect(el.querySelector('[data-testid="total"]')!.textContent).toContain('529.82');
   });
 
   it('HU54: con ?cupon=FUNDADOR cotiza con el descuento; si el cupón no aplica muestra el motivo y cotiza sin él', async () => {
-    const http = setup({ plan: 'crece', periodo: 'anual', cupon: 'fundador' });
+    const http = setup({ plan: 'recepcion', periodo: 'anual', cupon: 'fundador' });
     const f = TestBed.createComponent(CheckoutComponent);
     f.detectChanges();
     const req = http.expectOne(r => r.url === `${API}/public/checkout/quote`);
     expect(req.request.params.get('coupon')).toBe('FUNDADOR');
-    req.flush({ plan: 'crece', planName: 'Crece', period: 'annual', currency: 'PEN', subtotal: 1743, igv: 313.74, total: 2056.74, mode: 'one_time',
-      listSubtotal: 2490, discount: 747, couponCode: 'FUNDADOR' });
+    req.flush({ plan: 'recepcion', planName: 'Recepción IA', period: 'annual', currency: 'PEN', subtotal: 3143, igv: 565.74, total: 3708.74, mode: 'one_time',
+      listSubtotal: 4490, discount: 747, couponCode: 'FUNDADOR' });
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;
     expect(el.querySelector('[data-testid="discount"]')!.textContent).toContain('747.00');
-    expect(el.querySelector('[data-testid="total"]')!.textContent).toContain('2,056.74');
+    expect(el.querySelector('[data-testid="total"]')!.textContent).toContain('3,708.74');
 
     // Cambia a mensual: FUNDADOR no aplica.
     (f.componentInstance as unknown as { setPeriod(p: string): void }).setPeriod('mensual');
     http.expectOne(r => r.url === `${API}/public/checkout/quote` && r.params.get('coupon') === 'FUNDADOR')
       .flush({ message: 'Este cupón es solo para pago trimestral o anual' }, { status: 400, statusText: 'Bad' });
     http.expectOne(r => r.url === `${API}/public/checkout/quote` && !r.params.has('coupon'))
-      .flush({ plan: 'crece', planName: 'Crece', period: 'monthly', currency: 'PEN', subtotal: 249, igv: 44.82, total: 293.82, mode: 'subscription' });
+      .flush({ plan: 'recepcion', planName: 'Recepción IA', period: 'monthly', currency: 'PEN', subtotal: 449, igv: 80.82, total: 529.82, mode: 'subscription' });
     f.detectChanges();
     expect(el.querySelector('#coupon-error')!.textContent).toContain('solo para pago trimestral o anual');
     expect(toast.error).toHaveBeenCalledWith('Este cupón es solo para pago trimestral o anual');
@@ -86,56 +86,56 @@ describe('Checkout (HU46)', () => {
     // Vuelve a anual: el cupón escrito se prueba otra vez solo.
     (f.componentInstance as unknown as { setPeriod(p: string): void }).setPeriod('anual');
     http.expectOne(r => r.url === `${API}/public/checkout/quote` && r.params.get('coupon') === 'FUNDADOR')
-      .flush({ plan: 'crece', planName: 'Crece', period: 'annual', currency: 'PEN', subtotal: 1743, igv: 313.74, total: 2056.74, mode: 'one_time', listSubtotal: 2490, discount: 747, couponCode: 'FUNDADOR' });
+      .flush({ plan: 'recepcion', planName: 'Recepción IA', period: 'annual', currency: 'PEN', subtotal: 3143, igv: 565.74, total: 3708.74, mode: 'one_time', listSubtotal: 4490, discount: 747, couponCode: 'FUNDADOR' });
     f.detectChanges();
     expect(el.querySelector('[data-testid="discount"]')).not.toBeNull();
     expect((f.componentInstance as unknown as { appliedCoupon(): string }).appliedCoupon()).toBe('FUNDADOR');
   });
 
   it('HU55: elegir Puesta en marcha en anual muestra la línea, su descuento y lo que se paga hoy', async () => {
-    const http = setup({ plan: 'crece', periodo: 'anual' });
+    const http = setup({ plan: 'recepcion', periodo: 'anual' });
     const f = TestBed.createComponent(CheckoutComponent);
     f.detectChanges();
     http.expectOne(r => r.url === `${API}/public/checkout/quote`)
-      .flush({ plan: 'crece', planName: 'Crece', period: 'annual', currency: 'PEN', subtotal: 2490, igv: 448.2, total: 2938.2, mode: 'one_time' });
+      .flush({ plan: 'recepcion', planName: 'Recepción IA', period: 'annual', currency: 'PEN', subtotal: 4490, igv: 808.2, total: 5298.2, mode: 'one_time' });
     (f.componentInstance as unknown as { setSetup(id: string): void }).setSetup('puesta');
     const req = http.expectOne(r => r.url === `${API}/public/checkout/quote`);
     expect(req.request.params.get('setup')).toBe('puesta');
-    req.flush({ plan: 'crece', planName: 'Crece', period: 'annual', currency: 'PEN', subtotal: 2490, igv: 448.2, total: 2938.2, mode: 'one_time',
-      setup: { id: 'puesta', name: 'Puesta en marcha', price: 490, discount: 249, subtotal: 241, igv: 43.38, total: 284.38 }, dueToday: 3222.58 });
+    req.flush({ plan: 'recepcion', planName: 'Recepción IA', period: 'annual', currency: 'PEN', subtotal: 4490, igv: 808.2, total: 5298.2, mode: 'one_time',
+      setup: { id: 'puesta', name: 'Puesta en marcha', price: 990, discount: 449, subtotal: 541, igv: 97.38, total: 638.38 }, dueToday: 5936.58 });
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Puesta en marcha');
-    expect(el.querySelector('[data-testid="setup-discount"]')!.textContent).toContain('249.00');
-    expect(el.querySelector('[data-testid="due-today"]')!.textContent).toContain('3,222.58');
+    expect(el.querySelector('[data-testid="setup-discount"]')!.textContent).toContain('449.00');
+    expect(el.querySelector('[data-testid="due-today"]')!.textContent).toContain('5,936.58');
   });
 
   it('HU98 C8: en el alta pública no hay "Lo configuro yo", la Puesta viene marcada y en mensual hoy se paga solo la implementación', async () => {
-    const http = setup({ plan: 'crece', periodo: 'mensual' });
+    const http = setup({ plan: 'recepcion', periodo: 'mensual' });
     const f = TestBed.createComponent(CheckoutComponent);
     f.detectChanges();
     const req = http.expectOne((r) => r.url === `${API}/public/checkout/quote`);
     expect(req.request.params.get('setup')).toBe('puesta');
     req.flush({
-      plan: 'crece',
-      planName: 'Crece',
+      plan: 'recepcion',
+      planName: 'Recepción IA',
       period: 'monthly',
       currency: 'PEN',
-      subtotal: 249,
-      igv: 44.82,
-      total: 293.82,
+      subtotal: 449,
+      igv: 80.82,
+      total: 529.82,
       mode: 'subscription',
       setup: {
         id: 'puesta',
         name: 'Puesta en marcha',
-        price: 490,
+        price: 990,
         discount: 0,
-        subtotal: 490,
-        igv: 88.2,
-        total: 578.2,
+        subtotal: 990,
+        igv: 178.2,
+        total: 1168.2,
         first: true,
       },
-      dueToday: 578.2,
+      dueToday: 1168.2,
     });
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;
@@ -144,67 +144,93 @@ describe('Checkout (HU46)', () => {
     expect(el.querySelector('.setup-opt[aria-checked="true"]')!.textContent).toContain(
       'Puesta en marcha',
     );
-    expect(el.querySelector('[data-testid="due-today"]')!.textContent).toContain('578.20');
+    expect(el.querySelector('[data-testid="due-today"]')!.textContent).toContain('1,168.20');
     expect(el.querySelector('[data-testid="first-note"]')!.textContent).toContain(
       'Hoy pagas solo la implementación',
     );
-    expect(el.querySelector('.pay-main')!.textContent).toContain('S/ 578.20');
+    expect(el.querySelector('.pay-main')!.textContent).toContain('S/ 1,168.20');
     expect(el.querySelector('.mobile-bar')!.textContent).toContain('Hoy pagas');
     // El pago de hoy es por Checkout Pro: también Yape.
     expect(el.querySelector('[title="Yape"]')).not.toBeNull();
   });
 
+  it('HU153: un enlace viejo a un plan retirado cotiza Recepción IA al visitante', () => {
+    const http = setup({ plan: 'crece', periodo: 'mensual' });
+    const f = TestBed.createComponent(CheckoutComponent);
+    f.detectChanges();
+    const req = http.expectOne((r) => r.url === `${API}/public/checkout/quote`);
+    expect(req.request.params.get('plan')).toBe('recepcion');
+    expect((f.nativeElement as HTMLElement).querySelectorAll('.plan-opt')).toHaveLength(2);
+    expect((f.nativeElement as HTMLElement).querySelector('[data-testid="retired"]')!.textContent).toContain('Crece');
+  });
+
+  it('HU153: con sesión puede volver a pagar su plan retirado; si no es suyo, pasa a Recepción IA', () => {
+    const http = setup({ plan: 'crece', periodo: 'mensual' }, { role: 'TENANT_ADMIN', name: 'Ana', email: 'ana@x.pe' });
+    const f = TestBed.createComponent(CheckoutComponent);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    const quote = () => http.expectOne((r) => r.url === `${API}/billing/checkout/quote`);
+    const first = quote();
+    expect(first.request.params.get('plan')).toBe('crece');
+    http.expectOne(`${API}/billing/info`).flush(null);
+    expect(el.querySelector('.plan-opt')!.textContent).toContain('Crece');
+    first.flush({ message: 'Ese plan ya no está a la venta' }, { status: 400, statusText: 'Bad Request' });
+    f.detectChanges();
+    expect(quote().request.params.get('plan')).toBe('recepcion');
+    expect(el.querySelectorAll('.plan-opt')).toHaveLength(2);
+  });
+
   it('HU100 C7: un cupón de implementación se muestra en el bloque de la implementación, no en el del plan', async () => {
-    const http = setup({ plan: 'crece', periodo: 'anual', cupon: 'impl-50' });
+    const http = setup({ plan: 'recepcion', periodo: 'anual', cupon: 'impl-50' });
     const f = TestBed.createComponent(CheckoutComponent);
     f.detectChanges();
     http
       .expectOne((r) => r.url === `${API}/public/checkout/quote`)
       .flush({
-        plan: 'crece',
-        planName: 'Crece',
+        plan: 'recepcion',
+        planName: 'Recepción IA',
         period: 'annual',
         currency: 'PEN',
-        subtotal: 2490,
-        igv: 448.2,
-        total: 2938.2,
+        subtotal: 4490,
+        igv: 808.2,
+        total: 5298.2,
         mode: 'one_time',
         setup: {
           id: 'puesta',
           name: 'Puesta en marcha',
-          price: 490,
-          discount: 369.5,
-          subtotal: 120.5,
-          igv: 21.69,
-          total: 142.19,
-          couponDiscount: 120.5,
+          price: 990,
+          discount: 719.5,
+          subtotal: 270.5,
+          igv: 48.69,
+          total: 319.19,
+          couponDiscount: 270.5,
           couponCode: 'IMPL-50',
         },
-        dueToday: 3080.39,
+        dueToday: 5617.39,
       });
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;
     expect(el.querySelector('[data-testid="discount"]')).toBeNull();
-    expect(el.querySelector('[data-testid="setup-discount"]')!.textContent).toContain('249.00');
-    expect(el.querySelector('[data-testid="setup-coupon"]')!.textContent).toContain('120.50');
+    expect(el.querySelector('[data-testid="setup-discount"]')!.textContent).toContain('449.00');
+    expect(el.querySelector('[data-testid="setup-coupon"]')!.textContent).toContain('270.50');
     expect(el.textContent).toContain('Cupón IMPL-50');
-    expect(el.querySelector('[data-testid="due-today"]')!.textContent).toContain('3,080.39');
+    expect(el.querySelector('[data-testid="due-today"]')!.textContent).toContain('5,617.39');
   });
 
   it('HU98 D4: desde la cuenta la implementación sigue siendo opcional', async () => {
-    const http = setup({ plan: 'crece' }, { role: 'TENANT_ADMIN', name: 'Ana', email: 'ana@x.pe' });
+    const http = setup({ plan: 'recepcion' }, { role: 'TENANT_ADMIN', name: 'Ana', email: 'ana@x.pe' });
     const f = TestBed.createComponent(CheckoutComponent);
     f.detectChanges();
     const req = http.expectOne((r) => r.url === `${API}/billing/checkout/quote`);
     expect(req.request.params.has('setup')).toBe(false);
     req.flush({
-      plan: 'crece',
-      planName: 'Crece',
+      plan: 'recepcion',
+      planName: 'Recepción IA',
       period: 'monthly',
       currency: 'PEN',
-      subtotal: 249,
-      igv: 44.82,
-      total: 293.82,
+      subtotal: 449,
+      igv: 80.82,
+      total: 529.82,
       mode: 'subscription',
     });
     http.expectOne(`${API}/billing/info`).flush(null);
@@ -216,7 +242,7 @@ describe('Checkout (HU46)', () => {
     const http = setup({});
     const f = TestBed.createComponent(CheckoutComponent);
     f.detectChanges();
-    http.expectOne(r => r.url === `${API}/public/checkout/quote`).flush({ plan: 'crece', planName: 'Crece', period: 'monthly', currency: 'PEN', subtotal: 249, igv: 44.82, total: 293.82, mode: 'subscription' });
+    http.expectOne(r => r.url === `${API}/public/checkout/quote`).flush({ plan: 'recepcion', planName: 'Recepción IA', period: 'monthly', currency: 'PEN', subtotal: 449, igv: 80.82, total: 529.82, mode: 'subscription' });
     const c = f.componentInstance;
     c.form.patchValue({
       buyer: { company: 'Acme', name: 'Ana', email: 'ana@x.pe' },
@@ -234,26 +260,26 @@ describe('Checkout (HU46)', () => {
   });
 
   it('desde la cuenta usa /billing/checkout y precarga los datos', async () => {
-    const http = setup({ plan: 'escala' }, { role: 'TENANT_ADMIN', name: 'Ana', email: 'ana@x.pe' });
+    const http = setup({ plan: 'clinica' }, { role: 'TENANT_ADMIN', name: 'Ana', email: 'ana@x.pe' });
     const f = TestBed.createComponent(CheckoutComponent);
     f.detectChanges();
-    http.expectOne(r => r.url === `${API}/billing/checkout/quote`).flush({ plan: 'escala', planName: 'Escala', period: 'monthly', currency: 'PEN', subtotal: 549, igv: 98.82, total: 647.82, mode: 'subscription' });
+    http.expectOne(r => r.url === `${API}/billing/checkout/quote`).flush({ plan: 'clinica', planName: 'Clínica', period: 'monthly', currency: 'PEN', subtotal: 799, igv: 143.82, total: 942.82, mode: 'subscription' });
     http.expectOne(`${API}/billing/info`).flush({ docType: 'boleta', docNumber: '12345678', legalName: 'Ana Pérez' });
     const c = f.componentInstance;
     expect(c.form.controls.buyer.controls.email.value).toBe('ana@x.pe');
     c.form.patchValue({ buyer: { company: 'Acme' }, acceptTerms: true });
     c.submit();
     const post = http.expectOne(`${API}/billing/checkout`);
-    expect(post.request.body).toMatchObject({ plan: 'escala', billing: { docNumber: '12345678' } });
+    expect(post.request.body).toMatchObject({ plan: 'clinica', billing: { docNumber: '12345678' } });
     post.flush({ message: 'Mercado Pago no respondió' }, { status: 400, statusText: 'Bad Request' });
     expect(toast.error).toHaveBeenCalled();
   });
 
   it('HU76: muestra el sello de pago seguro; en mensual solo tarjetas, en pago único también Yape', async () => {
-    const http = setup({ plan: 'crece', periodo: 'mensual' });
+    const http = setup({ plan: 'recepcion', periodo: 'mensual' });
     const f = TestBed.createComponent(CheckoutComponent);
     f.detectChanges();
-    http.expectOne(r => r.url === `${API}/public/checkout/quote`).flush({ plan: 'crece', planName: 'Crece', period: 'monthly', currency: 'PEN', subtotal: 249, igv: 44.82, total: 293.82, mode: 'subscription' });
+    http.expectOne(r => r.url === `${API}/public/checkout/quote`).flush({ plan: 'recepcion', planName: 'Recepción IA', period: 'monthly', currency: 'PEN', subtotal: 449, igv: 80.82, total: 529.82, mode: 'subscription' });
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Pago seguro procesado por');
@@ -261,21 +287,21 @@ describe('Checkout (HU46)', () => {
     expect(el.querySelector('[aria-label="Visa"]')).not.toBeNull();
     expect(el.querySelector('[title="Yape"]')).toBeNull();
     // El monto del botón y de la barra móvil es el total del plan.
-    expect(el.querySelector('.pay-main')!.textContent).toContain('S/ 293.82');
-    expect(el.querySelector('.mobile-bar')!.textContent).toContain('S/ 293.82');
+    expect(el.querySelector('.pay-main')!.textContent).toContain('S/ 529.82');
+    expect(el.querySelector('.mobile-bar')!.textContent).toContain('S/ 529.82');
 
     f.componentInstance.setPeriod('anual');
-    http.expectOne(r => r.url === `${API}/public/checkout/quote`).flush({ plan: 'crece', planName: 'Crece', period: 'annual', currency: 'PEN', subtotal: 2490, igv: 448.2, total: 2938.2, mode: 'one_time' });
+    http.expectOne(r => r.url === `${API}/public/checkout/quote`).flush({ plan: 'recepcion', planName: 'Recepción IA', period: 'annual', currency: 'PEN', subtotal: 4490, igv: 808.2, total: 5298.2, mode: 'one_time' });
     f.detectChanges();
     expect(el.querySelector('[title="Yape"]')).not.toBeNull();
-    expect(el.querySelector('[role="radio"][aria-checked="true"]')!.textContent).toContain('Crece');
+    expect(el.querySelector('[role="radio"][aria-checked="true"]')!.textContent).toContain('Recepción IA');
   });
 
   it('HU76: el cupón se abre a pedido y llega abierto si viene en la URL', async () => {
-    const http = setup({ plan: 'crece', periodo: 'mensual' });
+    const http = setup({ plan: 'recepcion', periodo: 'mensual' });
     const f = TestBed.createComponent(CheckoutComponent);
     f.detectChanges();
-    http.expectOne(r => r.url === `${API}/public/checkout/quote`).flush({ plan: 'crece', planName: 'Crece', period: 'monthly', currency: 'PEN', subtotal: 249, igv: 44.82, total: 293.82, mode: 'subscription' });
+    http.expectOne(r => r.url === `${API}/public/checkout/quote`).flush({ plan: 'recepcion', planName: 'Recepción IA', period: 'monthly', currency: 'PEN', subtotal: 449, igv: 80.82, total: 529.82, mode: 'subscription' });
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;
     expect(el.querySelector('.coupon .input')).toBeNull();
@@ -285,11 +311,11 @@ describe('Checkout (HU46)', () => {
   });
 
   it('HU76: con ?cupon= el cupón llega abierto y aplicado', async () => {
-    const http = setup({ plan: 'crece', periodo: 'anual', cupon: 'lanza' });
+    const http = setup({ plan: 'recepcion', periodo: 'anual', cupon: 'lanza' });
     const f = TestBed.createComponent(CheckoutComponent);
     f.detectChanges();
     http.expectOne(r => r.url === `${API}/public/checkout/quote` && r.params.get('coupon') === 'LANZA')
-      .flush({ plan: 'crece', planName: 'Crece', period: 'annual', currency: 'PEN', subtotal: 2490, igv: 448.2, total: 2938.2, mode: 'one_time', couponCode: 'LANZA' });
+      .flush({ plan: 'recepcion', planName: 'Recepción IA', period: 'annual', currency: 'PEN', subtotal: 4490, igv: 808.2, total: 5298.2, mode: 'one_time', couponCode: 'LANZA' });
     f.detectChanges();
     expect(f.componentInstance.couponOpen()).toBe(true);
     expect((f.nativeElement as HTMLElement).textContent).toContain('LANZA');
@@ -305,7 +331,7 @@ describe('Resultado del checkout (HU46)', () => {
     f.detectChanges();
     return { http, f, el: f.nativeElement as HTMLElement };
   }
-  const base = { planName: 'Inicia', period: 'monthly', total: 116.82, currency: 'PEN', mode: 'subscription', existingAccount: false };
+  const base = { planName: 'Recepción IA', period: 'monthly', total: 529.82, currency: 'PEN', mode: 'subscription', existingAccount: false };
 
   it('C3: status=approved en la URL no basta: sigue "Confirmando" mientras el servidor diga pendiente', () => {
     const { http, f, el } = render({ session: 'abc', status: 'approved', collection_status: 'approved' });
@@ -340,7 +366,7 @@ describe('Resultado del checkout (HU46)', () => {
       .flush({
         ...base,
         status: 'fulfilled',
-        setup: { name: 'Puesta en marcha', total: 578.2, paid: true, first: true },
+        setup: { name: 'Puesta en marcha', total: 1168.2, paid: true, first: true },
         subscription: {
           startsAt: '2027-01-04T15:00:00.000Z',
           authorized: false,
@@ -354,7 +380,7 @@ describe('Resultado del checkout (HU46)', () => {
     expect(el.querySelector('a[href="https://mp.test/pre"]')!.textContent).toContain(
       'Activar cobro mensual',
     );
-    expect(el.querySelector('[data-testid="paid-today"]')!.textContent).toContain('578.20');
+    expect(el.querySelector('[data-testid="paid-today"]')!.textContent).toContain('1,168.20');
   });
 
   it('HU98 C6: suscripción autorizada → ya no ofrece el enlace', () => {
@@ -364,7 +390,7 @@ describe('Resultado del checkout (HU46)', () => {
       .flush({
         ...base,
         status: 'fulfilled',
-        setup: { name: 'Puesta en marcha', total: 578.2, paid: true, first: true },
+        setup: { name: 'Puesta en marcha', total: 1168.2, paid: true, first: true },
         subscription: { startsAt: '2027-01-04T15:00:00.000Z', authorized: true },
       });
     f.detectChanges();
@@ -384,9 +410,9 @@ describe('Resultado del checkout (HU46)', () => {
 
   it('rechazado → "Intentar de nuevo"', () => {
     const { http, f, el } = render({ session: 'abc' });
-    http.expectOne(`${API}/public/checkout/abc`).flush({ ...base, plan: 'inicia', status: 'rejected' });
+    http.expectOne(`${API}/public/checkout/abc`).flush({ ...base, plan: 'recepcion', status: 'rejected' });
     f.detectChanges();
     expect(el.textContent).toContain('Intentar de nuevo');
-    expect(el.querySelector('a[href*="/checkout"]')!.getAttribute('href')).toContain('plan=inicia');
+    expect(el.querySelector('a[href*="/checkout"]')!.getAttribute('href')).toContain('plan=recepcion');
   });
 });

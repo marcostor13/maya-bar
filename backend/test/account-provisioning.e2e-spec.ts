@@ -66,7 +66,7 @@ describe('Alta automática tras el pago (HU47)', () => {
     const req = http()
       .post(auth ? '/billing/checkout' : '/public/checkout')
       .send({
-        plan: 'escala',
+        plan: 'clinica',
         period: 'anual',
         currency: 'PEN',
         buyer: { company, name: 'Ana Pérez', email },
@@ -111,7 +111,7 @@ describe('Alta automática tras el pago (HU47)', () => {
     expect(await tenants.countDocuments({ email })).toBe(1);
     const tenant = (await tenants.findOne({ email }).lean())!;
     expect(tenant).toMatchObject({
-      plan: 'escala',
+      plan: 'clinica',
       subscription: { status: 'active', period: 'annual' },
     });
     expect(tenant.subscription!.currentPeriodEnd!.getTime()).toBeGreaterThan(
@@ -186,7 +186,7 @@ describe('Alta automática tras el pago (HU47)', () => {
       status: 'active',
       period: 'annual',
     });
-    expect(t.plan).toBe('escala');
+    expect(t.plan).toBe('clinica');
   });
 
   it('mismo correo con su empresa en prueba que paga sin sesión: se activa la suya', async () => {
@@ -222,7 +222,7 @@ describe('Alta automática tras el pago (HU47)', () => {
       .post('/billing/checkout')
       .set(bearer(admin))
       .send({
-        plan: 'inicia',
+        plan: 'recepcion',
         period: 'anual',
         currency: 'PEN',
         buyer: { company: 'Xyz SAC', name: 'Ana', email: 'x@e2e.test' },
