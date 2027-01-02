@@ -5,6 +5,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { samePhone } from '../shared/phone';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { createHash, randomBytes } from 'node:crypto';
@@ -27,6 +28,9 @@ import { WooConnection } from './woo-connection.schema';
 const TIMEOUT_MS = 10_000;
 const PENDING_MS = 30 * 60_000;
 const MAX_ORDERS = 10;
+/** Pedidos por página y páginas al leer las ventas de anuncios (HU154). */
+const SALES_PAGE = 50;
+const SALES_PAGES = 200;
 const KEY_RE = /^ck_[a-f0-9]{40}$/i;
 const SECRET_RE = /^cs_[a-f0-9]{40}$/i;
 const ORDER_FIELDS =
@@ -42,7 +46,7 @@ const STATUS: Record<string, string> = {
   failed: 'Pago fallido',
 };
 
-interface WooOrder {
+export interface WooOrder {
   id: number;
   number?: string;
   status: string;
@@ -53,6 +57,7 @@ interface WooOrder {
   billing?: { phone?: string; email?: string };
   line_items?: { name: string; quantity: number }[];
   shipping_lines?: { method_title?: string }[];
+  meta_data?: { key?: string; value?: unknown }[];
 }
 
 export interface StoreOrder {
@@ -92,23 +97,6 @@ const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, '');
 const uses = (a: { storeUrl?: string }, url?: string | null) =>
   !!url && !!a.storeUrl && hostOf(a.storeUrl) === hostOf(url);
 const sha256 = (v: string) => createHash('sha256').update(v).digest('hex');
-/** Países con números nacionales de 8 dígitos (Bolivia, Centroamérica…). */
-const EIGHT_DIGIT = /^(50[2-7]|591|598)$/;
-/**
- * El mismo teléfono con o sin código de país. Se compara el número entero: con
- * los últimos 9 dígitos, dos personas de México o EE. UU. pasaban por una sola.
- */
-export function samePhone(a?: string, b?: string): boolean {
-  const [short, long] = [a, b]
-    .map((p) => (p ?? '').replace(/\D/g, '').replace(/^0+/, ''))
-    .sort((x, y) => x.length - y.length);
-  if (short.length < 8 || !long.endsWith(short)) return false;
-  const country = long.slice(0, long.length - short.length);
-  return (
-    !country ||
-    (short.length === 8 ? EIGHT_DIGIT.test(country) : country.length <= 3)
-  );
-}
 /** Cómo buscarlo en la tienda: seguido y como se suele escribir, en grupos. */
 function phoneTerms(phone?: string): string[] {
   const d = (phone ?? '').replace(/\D/g, '');
@@ -331,6 +319,30 @@ export class WooConnectionService {
     }
   }
 
+  /** Pedidos creados o cambiados desde una fecha, con su origen (HU154). */
+  async ordersSince(
+    conn: Parameters<WooConnectionService['fetchOrders']>[0],
+    since: Date,
+  ): Promise<WooOrder[]> {
+    const all: WooOrder[] = [];
+    for (let page = 1; page <= SALES_PAGES; page++) {
+      const list = await this.fetchOrders<WooOrder[]>(conn, 'orders', {
+        modified_after: since.toISOString().slice(0, 19),
+        dates_are_gmt: 'true',
+        status: 'any',
+        per_page: String(SALES_PAGE),
+        page: String(page),
+        _fields: 'id,status,date_created_gmt,total,currency,billing,meta_data',
+      });
+      all.push(...list);
+      if (list.length < SALES_PAGE) return all;
+    }
+    this.logger.warn(
+      `Tienda de ${String(conn.tenantId)}: más de ${SALES_PAGE * SALES_PAGES} pedidos en una lectura; los más antiguos se omiten.`,
+    );
+    return all;
+  }
+
   /** Si la tienda del agente es la que conectó la empresa. */
   async covers(tenantId: string, storeUrl: string): Promise<boolean> {
     const conn = await this.find(tenantId);
@@ -428,7 +440,8 @@ export class WooConnectionService {
             connectedBy: userId,
             lastError: null,
           },
-          $unset: { pending: 1 },
+          // Otra tienda u otra conexión: sus pedidos se leen desde el principio.
+          $unset: { pending: 1, salesSyncedTo: 1, salesClaimedAt: 1 },
         },
         { upsert: true },
       )

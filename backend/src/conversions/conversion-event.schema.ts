@@ -24,6 +24,8 @@ export const CONVERSION_REF_TYPES = [
   'conversation',
   // Compra pagada en el checkout de la plataforma (HU111).
   'checkout',
+  // Pedido pagado en la tienda WooCommerce de la empresa (HU154).
+  'store_order',
 ] as const;
 export type ConversionRefType = (typeof CONVERSION_REF_TYPES)[number];
 

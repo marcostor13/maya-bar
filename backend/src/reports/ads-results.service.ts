@@ -6,6 +6,7 @@ import { Lead } from '../leads/lead.schema';
 import { LeadStageEntry } from '../leads/lead-stage.schema';
 import { LEAD_STAGES } from '../leads/lead-stages.catalog';
 import { ConversionEvent } from '../conversions/conversion-event.schema';
+import { AdSale } from '../store/ad-sale.schema';
 
 export const ADS_RESULTS_DAYS = [7, 30, 90] as const;
 
@@ -23,6 +24,17 @@ export interface AdResultRow {
   sales: number;
   amount: number;
   sentToMeta: number;
+  /**
+   * Pedidos pagados en la tienda por enlaces del agente (HU154). Van aparte de
+   * `sales`: la misma venta puede estar también ganada en el embudo.
+   */
+  storeOrders: number;
+  storeAmounts: MoneyAmount[];
+}
+
+export interface MoneyAmount {
+  currency: string;
+  amount: number;
 }
 
 export interface AdsResults {
@@ -46,6 +58,7 @@ export class AdsResultsService {
     private stageModel: Model<LeadStageEntry>,
     @InjectModel(ConversionEvent.name)
     private eventModel: Model<ConversionEvent>,
+    @InjectModel(AdSale.name) private saleModel: Model<AdSale>,
   ) {}
 
   async summary(
@@ -88,6 +101,41 @@ export class AdsResultsService {
         },
       ])
       .exec();
+    const storeSales = await this.saleModel
+      .aggregate<{
+        _id: { adId: string; currency: string };
+        orders: number;
+        amount: number;
+        channels: (string | null)[];
+      }>([
+        {
+          $match: {
+            tenantId: tid,
+            orderedAt: { $gte: since },
+            ...(channel ? { channel } : {}),
+          },
+        },
+        {
+          $group: {
+            _id: { adId: '$adId', currency: '$currency' },
+            orders: { $sum: 1 },
+            amount: { $sum: '$amount' },
+            channels: { $addToSet: '$channel' },
+          },
+        },
+      ])
+      .exec();
+    // Un cliente que ya tenía chat puede comprar por otro anuncio: ese anuncio
+    // también lleva fila, aunque no haya abierto ningún chat nuevo.
+    for (const s of storeSales)
+      if (!ads.some((a) => String(a._id) === s._id.adId))
+        ads.push({
+          _id: s._id.adId,
+          name: await this.adName(tid, s._id.adId),
+          chats: 0,
+          customerIds: [],
+          channels: s.channels.filter((c): c is string => !!c),
+        });
     if (!ads.length) return { days, rows: [], totals: emptyTotals() };
 
     const allCustomers = ads.flatMap((a) => a.customerIds.filter(Boolean));
@@ -149,6 +197,8 @@ export class AdsResultsService {
         sales: 0,
         amount: 0,
         sentToMeta: 0,
+        storeOrders: 0,
+        storeAmounts: [],
       };
       for (const cid of ad.customerIds.filter(Boolean)) {
         const list = byCustomer.get(String(cid)) ?? [];
@@ -186,9 +236,19 @@ export class AdsResultsService {
       }
     }
 
+    for (const s of storeSales) {
+      const row = rowById.get(s._id.adId);
+      if (!row) continue;
+      row.storeOrders += s.orders;
+      addMoney(row.storeAmounts, s._id.currency, s.amount);
+    }
+
     for (const r of rows) r.amount = Math.round(r.amount * 100) / 100;
     rows.sort(
-      (a, b) => b.sales - a.sales || b.amount - a.amount || b.chats - a.chats,
+      (a, b) =>
+        b.sales + b.storeOrders - (a.sales + a.storeOrders) ||
+        b.amount - a.amount ||
+        b.chats - a.chats,
     );
     const totals = rows.reduce((t, r) => {
       t.chats += r.chats;
@@ -196,10 +256,32 @@ export class AdsResultsService {
       t.sales += r.sales;
       t.amount = Math.round((t.amount + r.amount) * 100) / 100;
       t.sentToMeta += r.sentToMeta;
+      t.storeOrders += r.storeOrders;
+      for (const m of r.storeAmounts)
+        addMoney(t.storeAmounts, m.currency, m.amount);
       return t;
     }, emptyTotals());
     return { days, rows, totals };
   }
+
+  private async adName(tenantId: Types.ObjectId, adId: string) {
+    const conv = await this.convModel
+      .findOne({
+        tenantId,
+        'lastAdReferral.adId': adId,
+        'lastAdReferral.headline': { $type: 'string' },
+      })
+      .select('lastAdReferral.headline')
+      .lean()
+      .exec();
+    return conv?.lastAdReferral?.headline ?? '';
+  }
+}
+
+function addMoney(list: MoneyAmount[], currency: string, amount: number) {
+  const found = list.find((m) => m.currency === currency);
+  if (!found) list.push({ currency, amount: Math.round(amount * 100) / 100 });
+  else found.amount = Math.round((found.amount + amount) * 100) / 100;
 }
 
 export function normalizeDays(raw: unknown): number {
@@ -207,8 +289,16 @@ export function normalizeDays(raw: unknown): number {
   return (ADS_RESULTS_DAYS as readonly number[]).includes(n) ? n : 30;
 }
 
-function emptyTotals() {
-  return { chats: 0, qualified: 0, sales: 0, amount: 0, sentToMeta: 0 };
+function emptyTotals(): AdsResults['totals'] {
+  return {
+    chats: 0,
+    qualified: 0,
+    sales: 0,
+    amount: 0,
+    sentToMeta: 0,
+    storeOrders: 0,
+    storeAmounts: [],
+  };
 }
 
 /**

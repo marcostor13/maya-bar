@@ -78,6 +78,8 @@ describe('ConversionsService', () => {
     model = {
       create: jest.fn().mockImplementation((data: any) => makeDoc(data)),
       find: jest.fn().mockReturnValue({
+        // Compras de la otra vía (HU154): ninguna.
+        exec: () => Promise.resolve([]),
         sort: () => ({ limit: () => buildQuery([]) }),
       }),
       findOneAndUpdate: jest.fn().mockReturnValue(buildQuery(null)),

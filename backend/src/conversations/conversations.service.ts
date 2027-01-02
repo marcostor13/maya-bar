@@ -91,6 +91,7 @@ import { NativePushService } from '../notifications/push.service';
 import { SuppressionService } from '../suppression/suppression.service';
 import { Customer } from '../customers/customer.schema';
 import { hasAttribution, type AdReferral } from '../shared/ad-referral';
+import { activeAdId, isAdReferral } from '../shared/ad-link';
 import { isInvalidTokenError } from '../shared/channel-health';
 import { friendlySendError } from '../shared/meta-errors';
 import { MetaTokenHealthService } from '../channel-health/meta-token-health.service';
@@ -2689,6 +2690,7 @@ export class ConversationsService {
       );
       return;
     }
+    if (!isEcho) await this.rememberLastAd(conv, inbound.referral);
 
     // El binario se descarga una sola vez: se re-hospeda en S3 y, de paso, se
     // interpreta más abajo sin volver a bajarlo del proveedor.
@@ -3327,6 +3329,7 @@ export class ConversationsService {
           ...(conv.channel === 'email'
             ? { channelHint: EMAIL_CHANNEL_HINT }
             : {}),
+          adId: activeAdId(conv),
           // Para agendar: idempotencia por conversación y datos del cliente.
           conversationId: String(conv._id),
           contactName: conv.contactName,
@@ -3852,6 +3855,44 @@ export class ConversationsService {
       .catch(() => undefined);
   }
 
+  /**
+   * Último anuncio del chat (HU154). Va en su propia escritura y nunca lanza:
+   * si falla, el cliente recibe su respuesta igual. Uno más antiguo que el
+   * guardado, llegado tarde, no lo reemplaza.
+   */
+  private async rememberLastAd(
+    conv: Conversation,
+    referral?: AdReferral,
+  ): Promise<void> {
+    if (!isAdReferral(referral) || !referral?.at) return;
+    try {
+      const last: AdReferral = {
+        adId: referral.adId,
+        sourceType: 'ad',
+        at: referral.at,
+        ...(referral.ctwaClid ? { ctwaClid: referral.ctwaClid } : {}),
+        ...(referral.headline ? { headline: referral.headline } : {}),
+      };
+      // No se copia a `conv`: un `save()` posterior pisaría a otro más nuevo.
+      await this.convModel
+        .updateOne(
+          {
+            _id: conv._id,
+            $or: [
+              { lastAdReferral: { $exists: false } },
+              { 'lastAdReferral.at': { $lt: referral.at } },
+            ],
+          },
+          { $set: { lastAdReferral: last } },
+        )
+        .exec();
+    } catch (err) {
+      this.logger.warn(
+        `No se guardó el anuncio de origen del chat ${String(conv._id)}: ${(err as Error).name}`,
+      );
+    }
+  }
+
   private async touchConversation(conv: Conversation, msg: Message) {
     conv.lastMessageAt = msg.at;
     conv.lastMessagePreview = this.previewOf(msg);
@@ -3889,6 +3930,7 @@ export class ConversationsService {
   ): Promise<void> {
     const conv = await this.findChannelConv(channel, accountId, contact);
     if (!conv) return;
+    await this.rememberLastAd(conv, referral);
     let changed = false;
     if (hasAttribution(referral) && !hasAttribution(conv.adReferral)) {
       conv.adReferral = referral;

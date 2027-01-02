@@ -1,4 +1,32 @@
-import { samePhone } from './woo-connection.service';
+import { samePhone } from '../shared/phone';
+import { WooConnectionService } from './woo-connection.service';
+
+describe('pedidos desde una fecha (HU154)', () => {
+  it('lee todas las páginas y pide solo lo cambiado, sin más datos', async () => {
+    const service = Object.create(
+      WooConnectionService.prototype,
+    ) as WooConnectionService;
+    const fetchOrders = jest.fn(
+      (_c: unknown, _p: string, q: Record<string, string>) =>
+        Promise.resolve(
+          Array.from({ length: q.page === '3' ? 7 : 50 }, (_, i) => ({
+            id: i,
+          })),
+        ),
+    );
+    Object.assign(service, { fetchOrders });
+    const since = new Date('2027-01-01T10:20:30.400Z');
+    const list = await service.ordersSince({} as never, since);
+    expect(list).toHaveLength(107);
+    expect(fetchOrders).toHaveBeenCalledTimes(3);
+    expect(fetchOrders.mock.calls[0][2]).toMatchObject({
+      modified_after: '2027-01-01T10:20:30',
+      dates_are_gmt: 'true',
+      status: 'any',
+    });
+    expect(fetchOrders.mock.calls[0][2]._fields).toContain('meta_data');
+  });
+});
 
 describe('mismo teléfono (HU134)', () => {
   it.each([

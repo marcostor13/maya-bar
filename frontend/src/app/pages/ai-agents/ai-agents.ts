@@ -96,6 +96,8 @@ interface Agent {
   /** Tienda WooCommerce que el agente consulta en vivo ('' = sin tienda). */
   storeUrl?: string;
   storeCartMode?: 'native' | 'multi';
+  /** Anuncio de origen en los enlaces; `domains` es una web por línea (HU154). */
+  adLinks: { enabled: boolean; campaign: string; domains: string };
   /** Agendamiento en Google Calendar / Outlook. */
   calendar: AgentCalendar;
   published: boolean;
@@ -149,7 +151,7 @@ add_action('wp_loaded', function () {
             WC()->cart->add_to_cart($id, $cant);
         }
     }
-    $utm = array_intersect_key($_GET, array_flip(['utm_source', 'utm_medium', 'utm_campaign']));
+    $utm = array_intersect_key($_GET, array_flip(['utm_source', 'utm_medium', 'utm_campaign', 'utm_content']));
     wp_safe_redirect(add_query_arg(array_map('sanitize_text_field', $utm), wc_get_checkout_url()));
     exit;
 }, 20);
@@ -165,9 +167,17 @@ function blankAgent(): Agent {
     handoffMessage: 'Te comunico con una persona del equipo, en un momento te escriben por acá.',
     handoffTemplateName: '', handoffTemplateLang: 'es',
     storeUrl: '', storeCartMode: 'native',
+    adLinks: { enabled: true, campaign: '', domains: '' },
     calendar: blankAgentCalendar(),
     published: false,
   };
+}
+
+interface AdLinksDto { enabled?: boolean; campaign?: string; domains?: string[] }
+
+/** Los agentes anteriores a HU154 no traen el campo: va activado. */
+function adLinksForm(a?: AdLinksDto): Agent['adLinks'] {
+  return { enabled: a?.enabled !== false, campaign: a?.campaign ?? '', domains: (a?.domains ?? []).join('\n') };
 }
 
 @Component({
@@ -667,6 +677,7 @@ function blankAgent(): Agent {
                     <span class="field-hint">
                       La tienda debe tener instalado el snippet que atiende <span class="alias-code">?fc_pedido=ID:CANT,ID:CANT</span>:
                       vacía el carrito, carga esos productos y abre el checkout. Sin él, el link no carga nada.
+                      Si lo instalaste antes de enero de 2027, cópialo de nuevo: el anterior no le pasa a tu tienda el anuncio de origen.
                     </span>
                     <button type="button" class="btn btn-sm btn-secondary" style="align-self:flex-start;margin-top:8px" (click)="copyCartSnippet()">
                       <lucide-icon [img]="Copy" [size]="14" [strokeWidth]="2"></lucide-icon> Copiar snippet de WordPress
@@ -677,6 +688,28 @@ function blankAgent(): Agent {
                   Herramientas que recibe el agente: buscar_producto, enviar_foto_producto, generar_link_pago
                   @if (form.handoffEnabled) { y derivar_a_humano }. Explícale en «Instrucciones» cuándo usarlas.
                 </p>
+              }
+
+              <h3 class="ad-links-title">Origen del anuncio en los enlaces</h3>
+              <label class="ad-links-toggle">
+                <input type="checkbox" [(ngModel)]="form.adLinks.enabled" />
+                <span>Agregar el anuncio al enlace</span>
+              </label>
+              <p class="field-hint">
+                Si el cliente llegó al chat desde un anuncio de WhatsApp, Instagram o Messenger en los últimos 30 días, los enlaces que
+                envía el agente llevan el número de ese anuncio (<span class="alias-code">utm_content</span>). Así tu web sabe qué anuncio trajo la compra.
+              </p>
+              @if (form.adLinks.enabled) {
+                <div class="field">
+                  <label for="ai-agents-ad-campaign" class="field-label">Nombre de la campaña (opcional)</label>
+                  <input id="ai-agents-ad-campaign" class="input" maxlength="80" [(ngModel)]="form.adLinks.campaign" placeholder="anuncios-meta" />
+                  <span class="field-hint">Aparece como <span class="alias-code">utm_campaign</span> en tu analítica. Letras, números, espacios, puntos y guiones.</span>
+                </div>
+                <div class="field">
+                  <label for="ai-agents-ad-domains" class="field-label">Otras webs tuyas (opcional)</label>
+                  <textarea id="ai-agents-ad-domains" class="textarea" rows="3" [(ngModel)]="form.adLinks.domains" placeholder="mireserva.com"></textarea>
+                  <span class="field-hint">Una por línea, 10 como máximo. La tienda de arriba ya está incluida. Los enlaces a cualquier otra web no se tocan.</span>
+                </div>
               }
             }
 
@@ -843,6 +876,9 @@ function blankAgent(): Agent {
     .field-row .field { flex: 1; }
     .field-label { font-size: 13px; font-weight: 600; color: var(--color-text-main); }
     .field-hint { font-size: 12px; color: var(--color-text-muted); }
+    .ad-links-title { margin: 28px 0 12px; font-family: var(--font-heading); font-size: 16px; color: var(--color-text-main); }
+    .ad-links-toggle { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .ad-links-toggle + .field-hint { margin: 0 0 16px; }
     .textarea { resize: vertical; min-height: 90px; }
 
     .prompt-history { margin: 16px 0 0; color: var(--color-text-subtle); }
@@ -1128,6 +1164,7 @@ export class AiAgentsComponent implements OnInit {
       handoffTemplateLang: a.handoffTemplateLang || 'es',
       storeUrl: a.storeUrl || '',
       storeCartMode: a.storeCartMode || 'native',
+      adLinks: adLinksForm(a.adLinks as unknown as AdLinksDto | undefined),
       calendar: normalizeAgentCalendar(a.calendar),
     };
     this.newTarget = { channel: 'whatsapp', to: '', accountId: '' };
@@ -1275,7 +1312,9 @@ export class AiAgentsComponent implements OnInit {
     }
     this.saving.set(true);
     const { _id, ...rest } = this.form;
-    const body = { ...rest, calendar: agentCalendarPayload(cal) };
+    const { enabled, campaign, domains } = rest.adLinks;
+    const adLinks: AdLinksDto = { enabled, campaign: campaign.trim(), domains: domains.split(/[\s,;]+/).filter(Boolean) };
+    const body = { ...rest, adLinks, calendar: agentCalendarPayload(cal) };
     const req = _id
       ? this.http.patch<Agent>(`${API}/ai-agents/${_id}`, body)
       : this.http.post<Agent>(`${API}/ai-agents`, body);

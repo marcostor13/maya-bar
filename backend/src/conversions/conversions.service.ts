@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
+import { samePhone } from '../shared/phone';
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectModel } from '@nestjs/mongoose';
@@ -73,6 +74,8 @@ export interface ReportConversionInput {
   msAccountId?: string | Types.ObjectId;
   /** PSID del cliente en esa Página. */
   psid?: string;
+  /** Limita a quién se avisa; sin él, a todos los que correspondan. */
+  destinations?: ConversionDestination[];
 }
 
 interface Resolved {
@@ -172,9 +175,16 @@ export class ConversionsService implements OnModuleInit {
       if (!resolved) return null;
 
       const targets: MetaTarget[] = [];
-      if (IGNIA_EVENTS.includes(input.event))
+      if (
+        IGNIA_EVENTS.includes(input.event) &&
+        (!input.destinations || input.destinations.includes('ignia'))
+      )
         targets.push({ destination: 'ignia' });
-      if (META_EVENT_NAME[input.event] && resolved.referral.ctwaClid) {
+      if (await this.soldElsewhere(input, resolved)) {
+        this.logger.log(
+          `Compra ${input.refType} ${input.refId}: ya se avisó a Meta por la otra vía.`,
+        );
+      } else if (META_EVENT_NAME[input.event] && resolved.referral.ctwaClid) {
         const waAccountId = await this.metaAccountFor(
           input.tenantId,
           resolved.waAccountId,
@@ -211,6 +221,40 @@ export class ConversionsService implements OnModuleInit {
       this.logger.error(`No se pudo registrar la conversión: ${String(err)}`);
       return null;
     }
+  }
+
+  /**
+   * La misma compra llega por dos vías: el pedido de la tienda y la oportunidad
+   * que el equipo marca como ganada (HU154). Vale la primera. El monto no se
+   * compara: a mano se redondea.
+   */
+  private async soldElsewhere(
+    input: ReportConversionInput,
+    r: Resolved,
+  ): Promise<boolean> {
+    if (input.event !== 'purchase') return false;
+    const at = (input.occurredAt ?? new Date()).getTime();
+    const week = 7 * 86_400_000;
+    const others = await this.model
+      .find(
+        {
+          tenantId: new Types.ObjectId(String(input.tenantId)),
+          destination: 'meta',
+          event: 'purchase',
+          refType:
+            input.refType === 'store_order'
+              ? { $ne: 'store_order' }
+              : 'store_order',
+          occurredAt: { $gte: new Date(at - week), $lte: new Date(at + week) },
+        },
+        { phone: 1, ctwaClid: 1 },
+      )
+      .exec();
+    return others.some(
+      (e) =>
+        (!!e.ctwaClid && e.ctwaClid === r.referral.ctwaClid) ||
+        samePhone(e.phone, r.phone),
+    );
   }
 
   /** Crea el evento de un destino; null si ese hecho ya se había reportado. */

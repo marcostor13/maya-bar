@@ -17,6 +17,7 @@ describe('AdsResultsService (HU114)', () => {
   let leadModel: any;
   let stageModel: any;
   let eventModel: any;
+  let saleModel: any;
   let service: AdsResultsService;
 
   beforeEach(() => {
@@ -83,11 +84,13 @@ describe('AdsResultsService (HU114)', () => {
         ]),
       ),
     };
+    saleModel = { aggregate: jest.fn().mockReturnValue(query([])) };
     service = new AdsResultsService(
       convModel,
       leadModel,
       stageModel,
       eventModel,
+      saleModel,
     );
   });
 
@@ -103,6 +106,8 @@ describe('AdsResultsService (HU114)', () => {
       sales: 1,
       amount: 490,
       sentToMeta: 1, // El fallido no cuenta (C4).
+      storeOrders: 0,
+      storeAmounts: [],
     });
   });
 
@@ -116,7 +121,50 @@ describe('AdsResultsService (HU114)', () => {
       sales: 2,
       amount: 1068.2,
       sentToMeta: 2,
+      storeOrders: 0,
+      storeAmounts: [],
     });
+  });
+
+  it('HU154: suma los pedidos de la tienda aparte, también de un anuncio sin chats nuevos', async () => {
+    convModel.findOne = jest
+      .fn()
+      .mockReturnValue(query({ lastAdReferral: { headline: 'Oferta' } }));
+    saleModel.aggregate.mockReturnValue(
+      query([
+        {
+          _id: { adId: 'ad1', currency: 'PEN' },
+          orders: 2,
+          amount: 178.1,
+          channels: ['whatsapp'],
+        },
+        {
+          _id: { adId: 'ad9', currency: 'USD' },
+          orders: 1,
+          amount: 20,
+          channels: [null],
+        },
+      ]),
+    );
+    const res = await service.summary(tenantId, 30);
+    // La venta ganada del embudo no cambia.
+    expect(res.rows.find((r) => r.adId === 'ad1')).toMatchObject({
+      sales: 1,
+      amount: 490,
+      storeOrders: 2,
+      storeAmounts: [{ currency: 'PEN', amount: 178.1 }],
+    });
+    expect(res.rows.find((r) => r.adId === 'ad9')).toMatchObject({
+      name: 'Oferta',
+      chats: 0,
+      channels: [],
+      storeOrders: 1,
+    });
+    // Soles y dólares no se suman entre sí.
+    expect(res.totals.storeAmounts).toEqual([
+      { currency: 'PEN', amount: 178.1 },
+      { currency: 'USD', amount: 20 },
+    ]);
   });
 
   it('HU121: filtra por canal y descarta un canal desconocido', async () => {

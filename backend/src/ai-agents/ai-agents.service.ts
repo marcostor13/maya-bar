@@ -32,6 +32,13 @@ import { normalizeStoreUrl } from './store/woo-store.service';
 import { StoreCatalogService } from '../store/store-catalog.service';
 import { WooConnectionService } from '../store/woo-connection.service';
 import { StoreToolSession } from './store/store-tools';
+import {
+  adLinksInText,
+  domainOf,
+  withAdParams,
+  type AdLinkOptions,
+  type AdLinkSettings,
+} from '../shared/ad-link';
 import { parseTriage, type Triage, triageMessages } from './triage';
 import {
   correctionPrompt,
@@ -158,6 +165,8 @@ export interface AgentSilence {
 export interface AgentAnswerOptions {
   channelHint?: string;
   channel?: string;
+  /** Anuncio vigente del chat: se agrega a los enlaces de la empresa (HU154). */
+  adId?: string;
   conversationId?: string;
   contactName?: string;
   contactEmail?: string;
@@ -172,6 +181,37 @@ export interface AgentAnswerOptions {
   allowSilence?: boolean;
   /** Turnos anteriores que lee; por defecto HISTORY_LIMIT. */
   historyLimit?: number;
+}
+
+/** Recorta la campaña y deja solo dominios válidos y sin repetir (HU154). */
+export function normalizeAdLinks(i: AdLinkSettings): AdLinkSettings {
+  const domains = (i.domains ?? []).filter((d) => d.trim());
+  const clean = domains.map((d) => {
+    const host = domainOf(d);
+    if (!host)
+      throw new BadRequestException(`«${d.slice(0, 80)}» no es una web válida`);
+    return host;
+  });
+  return {
+    enabled: i.enabled !== false,
+    campaign: (i.campaign ?? '').trim(),
+    domains: [...new Set(clean)],
+  };
+}
+
+/** Webs de la empresa que reciben el anuncio: su tienda y las que añadió. */
+function adLinkOptions(
+  agent: Pick<AiAgent, 'storeUrl' | 'adLinks'>,
+  o: AgentAnswerOptions,
+): AdLinkOptions {
+  const s = agent.adLinks;
+  const store = agent.storeUrl ? domainOf(agent.storeUrl) : undefined;
+  return {
+    adId: s?.enabled === false ? undefined : o.adId,
+    campaign: s?.campaign,
+    channel: o.channel ?? 'chat',
+    hosts: [...(store ? [store] : []), ...(s?.domains ?? [])],
+  };
 }
 
 /** Deja los números en E.164 sin '+' y descarta los vacíos o duplicados. */
@@ -304,6 +344,7 @@ export class AiAgentsService {
         ? new Types.ObjectId(dto.handoffAccountId)
         : undefined,
       ...storePatch(dto),
+      ...(dto.adLinks ? { adLinks: normalizeAdLinks(dto.adLinks) } : {}),
       tenantId: new Types.ObjectId(tenantId),
       createdBy: new Types.ObjectId(userId),
     });
@@ -346,6 +387,7 @@ export class AiAgentsService {
         : null;
     if (dto.storeUrl !== undefined)
       patch.storeUrl = storePatch(dto).storeUrl ?? null;
+    if (dto.adLinks) patch.adLinks = normalizeAdLinks(dto.adLinks);
     const doc = await this.agentModel
       .findOneAndUpdate(
         { _id: new Types.ObjectId(id), tenantId: this.tenantMatch(tenantId) },
@@ -1101,6 +1143,9 @@ export class AiAgentsService {
     // Al derivar, el texto puede quedar vacío: ahí habla el mensaje de derivación.
     let reply = text || (handoff ? '' : agent.fallbackMessage);
     if (options.channel !== 'email') reply = formatForChat(reply);
+    // Lo completa el código, no el modelo: nunca ve ni escribe el anuncio (HU154).
+    const adLink = adLinkOptions(agent, options);
+    reply = adLinksInText(reply, adLink);
 
     // Fotos de producto: con una sola, la respuesta viaja como su pie de foto
     // (un solo mensaje, como pide el agente). Con varias, cada foto lleva el
@@ -1113,7 +1158,13 @@ export class AiAgentsService {
       contentType: /\.png(\?|$)/i.test(p.url) ? 'image/png' : 'image/jpeg',
       caption: single ? reply : '',
       ...(cards
-        ? { card: { title: p.name, subtitle: p.price, url: p.link } }
+        ? {
+            card: {
+              title: p.name,
+              subtitle: p.price,
+              url: p.link && withAdParams(p.link, adLink),
+            },
+          }
         : {}),
     }));
     if (single) reply = '';
