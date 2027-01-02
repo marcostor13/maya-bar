@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { LucideAngularModule, Megaphone } from 'lucide-angular';
 import { environment } from '../../../environments/environment';
@@ -13,6 +13,9 @@ export interface AdResultRow {
   sales: number;
   amount: number;
   sentToMeta: number;
+  /** Pedidos pagados en la tienda conectada, aparte de las ventas del embudo (HU154). */
+  storeOrders?: number;
+  storeAmounts?: { currency: string; amount: number }[];
 }
 
 export interface AdsResults {
@@ -69,6 +72,10 @@ const CHANNEL_LABEL: Record<string, string> = { whatsapp: 'WhatsApp', instagram:
                 <th scope="col" class="num">Calificados</th>
                 <th scope="col" class="num">Ventas</th>
                 <th scope="col" class="num">Monto</th>
+                @if (hasStore()) {
+                  <th scope="col" class="num">Pedidos en tienda</th>
+                  <th scope="col" class="num">Monto en tienda</th>
+                }
                 <th scope="col" class="num">Enviados a Meta</th>
               </tr>
             </thead>
@@ -85,6 +92,10 @@ const CHANNEL_LABEL: Record<string, string> = { whatsapp: 'WhatsApp', instagram:
                   <td class="num">{{ r.qualified }}</td>
                   <td class="num">{{ r.sales }}</td>
                   <td class="num">{{ money(r.amount) }}</td>
+                  @if (hasStore()) {
+                    <td class="num">{{ r.storeOrders ?? 0 }}</td>
+                    <td class="num">{{ amounts(r.storeAmounts) }}</td>
+                  }
                   <td class="num">{{ r.sentToMeta }}</td>
                 </tr>
               }
@@ -96,11 +107,18 @@ const CHANNEL_LABEL: Record<string, string> = { whatsapp: 'WhatsApp', instagram:
                 <td class="num">{{ data()!.totals.qualified }}</td>
                 <td class="num">{{ data()!.totals.sales }}</td>
                 <td class="num">{{ money(data()!.totals.amount) }}</td>
+                @if (hasStore()) {
+                  <td class="num">{{ data()!.totals.storeOrders ?? 0 }}</td>
+                  <td class="num">{{ amounts(data()!.totals.storeAmounts) }}</td>
+                }
                 <td class="num">{{ data()!.totals.sentToMeta }}</td>
               </tr>
             </tfoot>
           </table>
         </div>
+        @if (hasStore()) {
+          <p class="muted ads-note">«Ventas» son oportunidades ganadas en tu embudo; «Pedidos en tienda», pedidos pagados en tu WooCommerce desde un enlace del agente. Una misma compra puede estar en las dos columnas: no las sumes.</p>
+        }
       }
     </section>
   `,
@@ -117,10 +135,16 @@ const CHANNEL_LABEL: Record<string, string> = { whatsapp: 'WhatsApp', instagram:
     .ch-whatsapp { background: var(--color-whatsapp); }
     .ch-instagram { background: var(--color-instagram); }
     .ch-messenger { background: var(--color-messenger); }
-    .num { text-align: right; white-space: nowrap; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 10px 12px; text-align: left; }
+    thead th { font-size: 13px; color: var(--color-text-muted); }
+    tbody tr { border-top: 1px solid var(--color-border); }
+    th:first-child { padding-left: 0; }
+    th.num, td.num { text-align: right; white-space: nowrap; }
     .ad-name { font-weight: 600; text-align: left; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     tfoot th, tfoot td { font-weight: 700; border-top: 1px solid var(--color-border); }
     .ads-empty { margin: 0; }
+    .ads-note { margin: 12px 0 0; font-size: 13px; }
     .ads-error { margin: 0; color: var(--color-error-text); font-size: 13px; }
   `],
 })
@@ -132,6 +156,7 @@ export class AdsResultsComponent implements OnInit {
   days = signal(30);
   channel = signal<AdChannel>('');
   data = signal<AdsResults | null>(null);
+  hasStore = computed(() => !!this.data()?.totals?.storeOrders);
   loading = signal(true);
   error = signal('');
 
@@ -168,7 +193,11 @@ export class AdsResultsComponent implements OnInit {
     });
   }
 
-  money(n: number): string {
-    return new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN', maximumFractionDigits: 2 }).format(n || 0);
+  money(n: number, currency = 'PEN'): string {
+    return new Intl.NumberFormat('es-PE', { style: 'currency', currency, maximumFractionDigits: 2 }).format(n || 0);
+  }
+
+  amounts(list?: { currency: string; amount: number }[]): string {
+    return list?.length ? list.map((m) => this.money(m.amount, m.currency)).join(' + ') : this.money(0);
   }
 }

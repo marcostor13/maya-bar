@@ -27,6 +27,8 @@ import {
   ConversionEventSchema,
 } from '../conversions/conversion-event.schema';
 
+import { AdSale, AdSaleSchema } from '../store/ad-sale.schema';
+
 /** Reportes configurables (HU64). */
 @Module({
   imports: [
@@ -43,6 +45,8 @@ import {
       // Resultados por anuncio (HU114).
       { name: LeadStageEntry.name, schema: LeadStageEntrySchema },
       { name: ConversionEvent.name, schema: ConversionEventSchema },
+      // Pedidos de la tienda que vienen de anuncios (HU154).
+      { name: AdSale.name, schema: AdSaleSchema },
     ]),
   ],
   controllers: [ReportsController],

@@ -131,6 +131,13 @@ export class Conversation extends Document {
   adReferral?: AdReferral;
 
   /**
+   * Último anuncio por el que entró el cliente (HU154): va en los enlaces de
+   * compra. No toca `adReferral`, del que dependen reportes y conversiones.
+   */
+  @Prop({ type: Object })
+  lastAdReferral?: AdReferral;
+
+  /**
    * Campaña de la que vino el chat (primer toque): un anuncio de Meta o una
    * campaña de Maya que el contacto recibió hasta 30 días antes de escribir.
    */

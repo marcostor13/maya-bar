@@ -1266,6 +1266,88 @@ describe('AiAgentsService', () => {
       expect(mockWoo.orderFor).toHaveBeenCalledTimes(3);
     });
 
+    describe('anuncio de origen en los enlaces (HU154)', () => {
+      const AD = '120210000000000001';
+      const pay = [
+        { name: 'buscar_producto', input: { consulta: 'dolopak' } },
+        {
+          name: 'generar_link_pago',
+          input: { items: [{ id: 8667, cantidad: 2 }] },
+        },
+      ];
+      const link =
+        'https://mitienda.com/?fc_pedido=8667:2&utm_source=agente_ia&utm_medium=whatsapp';
+      const answer = (agent: Record<string, unknown>, adId?: string) => {
+        modelCalls(pay, `Paga aquí: ${link}`);
+        return service.generateAnswer(
+          storeAgent({
+            storeUrl: 'https://mitienda.com',
+            storeCartMode: 'multi',
+            ...agent,
+          }),
+          'lo quiero',
+          [],
+          { channel: 'whatsapp', adId },
+        );
+      };
+
+      it('el enlace de compra lleva el anuncio, sin que el modelo lo escriba', async () => {
+        const r = await answer({}, AD);
+        expect(r.reply).toBe(
+          `Paga aquí: ${link}&utm_campaign=anuncios-meta&utm_content=${AD}`,
+        );
+        expect(JSON.stringify(mockAi.chatMessages.mock.calls)).not.toContain(
+          AD,
+        );
+      });
+
+      it('sin anuncio el enlace queda idéntico, y apagado también', async () => {
+        expect((await answer({})).reply).toBe(`Paga aquí: ${link}`);
+        const off = await answer({ adLinks: { enabled: false } }, AD);
+        expect(off.reply).toBe(`Paga aquí: ${link}`);
+      });
+
+      it('usa el nombre de campaña del agente', async () => {
+        const r = await answer({ adLinks: { campaign: 'verano 2027' } }, AD);
+        expect(r.reply).toContain('utm_campaign=verano%202027&');
+      });
+
+      it('la tarjeta de la foto también lo lleva', async () => {
+        modelCalls(
+          [
+            pay[0],
+            { name: 'enviar_foto_producto', input: { producto_id: 8667 } },
+          ],
+          'Mira',
+        );
+        const r = await service.generateAnswer(storeAgent(), 'foto?', [], {
+          channel: 'instagram',
+          adId: AD,
+        });
+        const url = (r.filesToSend[0] as { card?: { url?: string } }).card?.url;
+        if (dolopak.link) expect(url).toContain(`utm_content=${AD}`);
+      });
+
+      it('guarda dominios limpios y rechaza los que no lo son', async () => {
+        agentModel.findOneAndUpdate.mockReturnValue(buildQuery(makeAgent()));
+        const save = (domains: string[]) =>
+          service.update(agentOid.toString(), tenantOid.toString(), {
+            adLinks: { enabled: true, campaign: ' verano ', domains },
+          });
+        await save(['https://www.Reservas.com/x', 'reservas.com', ' ']);
+        expect(
+          agentModel.findOneAndUpdate.mock.calls[0][1].$set.adLinks,
+        ).toEqual({
+          enabled: true,
+          campaign: 'verano',
+          domains: ['reservas.com'],
+        });
+        await expect(save(['no es una web'])).rejects.toThrow(
+          BadRequestException,
+        );
+      });
+    });
+
     it('no guarda una tienda que no sea https pública', async () => {
       await expect(
         service.update(agentOid.toString(), tenantOid.toString(), {

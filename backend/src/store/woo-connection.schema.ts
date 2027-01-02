@@ -35,6 +35,13 @@ export class WooConnection extends Document {
   @Prop({ type: String, default: null })
   lastError?: string | null;
 
+  /** Hasta cuándo se leyeron los pedidos que vienen de anuncios (HU154). */
+  @Prop({ type: Date })
+  salesSyncedTo?: Date;
+
+  @Prop({ type: Date })
+  salesClaimedAt?: Date;
+
   @Prop({ type: Object })
   pending?: PendingWooAuth;
 }

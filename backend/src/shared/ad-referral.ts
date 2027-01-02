@@ -46,7 +46,11 @@ export function referralFromDm(
   at?: Date,
 ): AdReferral | undefined {
   if (!r) return undefined;
-  const adId = r.ad_id ? String(r.ad_id).slice(0, 64) : undefined;
+  // Como número pierde precisión y apuntaría a otro anuncio (HU154).
+  const adId =
+    typeof r.ad_id === 'string' || Number.isSafeInteger(r.ad_id)
+      ? String(r.ad_id).slice(0, 64) || undefined
+      : undefined;
   const ref = r.ref ? String(r.ref).trim().slice(0, 200) : undefined;
   if (!adId && !ref) return undefined;
   return {

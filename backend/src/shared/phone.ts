@@ -127,3 +127,21 @@ function groupDigits(national: string): string {
   }
   return groups.join(' ');
 }
+
+/** Países con números nacionales de 8 dígitos (Bolivia, Centroamérica…). */
+const EIGHT_DIGIT = /^(50[2-7]|591|598)$/;
+/**
+ * El mismo teléfono con o sin código de país. Se compara el número entero: con
+ * los últimos 9 dígitos, dos personas de México o EE. UU. pasaban por una sola.
+ */
+export function samePhone(a?: string, b?: string): boolean {
+  const [short, long] = [a, b]
+    .map((p) => (p ?? '').replace(/\D/g, '').replace(/^0+/, ''))
+    .sort((x, y) => x.length - y.length);
+  if (short.length < 8 || !long.endsWith(short)) return false;
+  const country = long.slice(0, long.length - short.length);
+  return (
+    !country ||
+    (short.length === 8 ? EIGHT_DIGIT.test(country) : country.length <= 3)
+  );
+}

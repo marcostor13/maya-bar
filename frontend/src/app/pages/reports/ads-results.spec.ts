@@ -69,6 +69,20 @@ describe('AdsResultsComponent (HU114)', () => {
     req.flush({ ...DATA, rows: [] });
   });
 
+  it('HU154: con pedidos de la tienda añade sus columnas, aparte de las ventas', () => {
+    http.expectOne((r) => r.url === URL).flush({
+      ...DATA,
+      rows: [{ ...DATA.rows[0], storeOrders: 3, storeAmounts: [{ currency: 'PEN', amount: 267 }] }, DATA.rows[1]],
+      totals: { ...DATA.totals, storeOrders: 3, storeAmounts: [{ currency: 'PEN', amount: 267 }] },
+    });
+    fixture.detectChanges();
+    expect(el().querySelectorAll('thead th[scope="col"]')).toHaveLength(8);
+    const cells = el().querySelectorAll('tbody tr')[0].querySelectorAll('td');
+    expect(cells[2].textContent).toBe('2');
+    expect(cells[4].textContent).toBe('3');
+    expect(cells[5].textContent).toContain('267');
+  });
+
   it('C7: si falla, muestra el error', () => {
     http.expectOne((r) => r.url === URL).flush({ message: 'Sin permiso' }, { status: 403, statusText: 'Forbidden' });
     fixture.detectChanges();

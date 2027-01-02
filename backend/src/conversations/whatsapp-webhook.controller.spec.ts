@@ -51,6 +51,66 @@ describe('WhatsAppWebhookController — tipos de mensaje', () => {
         entry: [{ changes: [{ value }] }],
       });
 
+    describe('anuncio de origen (HU154)', () => {
+      const ad = (o: Record<string, unknown> = {}) => ({
+        type: 'text',
+        text: { body: 'Hola' },
+        timestamp: '1798761600',
+        referral: {
+          source_type: 'ad',
+          source_id: '120210000000000001',
+          ctwa_clid: 'clid-x',
+          ...o,
+        },
+      });
+
+      it('guarda el id como texto y la hora del mensaje, no la de llegada', async () => {
+        await cloud(ad());
+        expect(received()?.referral).toMatchObject({
+          adId: '120210000000000001',
+          sourceType: 'ad',
+          ctwaClid: 'clid-x',
+          at: new Date(1798761600_000),
+        });
+      });
+
+      it('un id numérico (ya sin precisión) se descarta', async () => {
+        await cloud(ad({ source_id: Number('120210000000000001') }));
+        expect(received()?.referral?.adId).toBeUndefined();
+      });
+
+      it('procesa todos los mensajes de un envío agrupado, cada uno con su nombre', async () => {
+        const value = (from: string, name: string) => ({
+          contacts: [{ wa_id: from, profile: { name } }],
+          messages: [
+            { from, id: `w-${from}-1`, type: 'text', text: { body: 'a' } },
+            { from, id: `w-${from}-2`, type: 'text', text: { body: 'b' } },
+          ],
+        });
+        await controller.handleCloud('acc1', {
+          entry: [
+            { changes: [{ value: value('51900000001', 'Ana') }] },
+            { changes: [{ value: value('51900000002', 'Beto') }] },
+          ],
+        });
+        const got = conversations.handleWhatsAppInbound.mock.calls.map(
+          (c: unknown[]) => c[1] as InboundMessage,
+        );
+        expect(got.map((m) => m.externalId)).toEqual([
+          'w-51900000001-1',
+          'w-51900000001-2',
+          'w-51900000002-1',
+          'w-51900000002-2',
+        ]);
+        expect(got.map((m) => m.contactName)).toEqual([
+          'Ana',
+          'Ana',
+          'Beto',
+          'Beto',
+        ]);
+      });
+    });
+
     it('un usuario con username sin teléfono llega por su BSUID', async () => {
       await cloudRaw({
         contacts: [

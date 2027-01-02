@@ -57,6 +57,26 @@ export class AgentCalendarDto {
   @IsOptional() @IsString() @MaxLength(2000) instructions?: string;
 }
 
+export class AdLinkSettingsDto {
+  @IsOptional() @IsBoolean() enabled?: boolean;
+
+  /** Va dentro de una dirección: solo caracteres que no la ensucian. */
+  @IsOptional()
+  @IsString()
+  @Matches(/^[\p{L}\p{N} ._-]{0,80}$/u, {
+    message:
+      'El nombre de la campaña admite letras, números, espacios, puntos y guiones (80 como máximo)',
+  })
+  campaign?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  @MaxLength(200, { each: true })
+  domains?: string[];
+}
+
 export class HandoffTargetDto {
   @IsIn(HANDOFF_CHANNELS)
   channel: HandoffChannel;
@@ -188,6 +208,11 @@ export class CreateAiAgentDto {
   @IsOptional()
   @IsIn(STORE_CART_MODES)
   storeCartMode?: StoreCartMode;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AdLinkSettingsDto)
+  adLinks?: AdLinkSettingsDto;
 
   @IsOptional()
   @ValidateNested()

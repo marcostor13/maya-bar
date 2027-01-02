@@ -3,6 +3,7 @@ import { Document, Types } from 'mongoose';
 import { STORE_CART_MODES } from './store/store-tools';
 import type { StoreCartMode } from './store/store-tools';
 import type { AgentCalendarConfig } from './calendar/agent-calendar';
+import type { AdLinkSettings } from '../shared/ad-link';
 
 export const HANDOFF_CHANNELS = ['whatsapp', 'email', 'sms'] as const;
 export type HandoffChannel = (typeof HANDOFF_CHANNELS)[number];
@@ -174,6 +175,13 @@ export class AiAgent extends Document {
    */
   @Prop({ type: String, enum: STORE_CART_MODES, default: 'native' })
   storeCartMode: StoreCartMode;
+
+  /**
+   * Anuncio de origen en los enlaces de compra (HU154). Sin valor: activado,
+   * con la campaña por defecto y solo para la tienda.
+   */
+  @Prop({ type: Object })
+  adLinks?: AdLinkSettings;
 
   // ------------------------------------------------------------------
   // Agenda: consultar disponibilidad y agendar en Google Calendar / Outlook

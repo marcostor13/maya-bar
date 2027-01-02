@@ -155,9 +155,22 @@ export class WhatsAppWebhookController {
   ) {
     try {
       await this.handleAccountFields(body as CloudBody, verified);
-      const value = (body as CloudBody).entry?.[0]?.changes?.[0]?.value;
-      if (!value) return;
+    } catch (err) {
+      this.logger.error(`[WA] Error en un aviso de cuenta: ${String(err)}`);
+    }
+    // Meta puede juntar varios avisos en un envío (HU154): van todos.
+    for (const entry of (body as CloudBody)?.entry ?? [])
+      for (const change of entry.changes ?? [])
+        if (change.value)
+          await this.handleCloudValue(accountId, change.value, verified);
+  }
 
+  private async handleCloudValue(
+    accountId: string | undefined,
+    value: CloudValue,
+    verified: boolean,
+  ) {
+    try {
       // Llamadas: solo con firma verificada (abren audio con un usuario).
       if (value.calls?.length || this.hasCallSignals(value)) {
         if (!verified) {
@@ -191,9 +204,21 @@ export class WhatsAppWebhookController {
           );
         }
       }
+    } catch (err) {
+      this.logger.error(
+        `[WA] Error en el webhook de Cloud API: ${String(err)}`,
+      );
+    }
+    for (const raw of value.messages ?? [])
+      await this.handleCloudMessage(accountId, value, raw);
+  }
 
-      const raw = value.messages?.[0];
-      if (!raw) return;
+  private async handleCloudMessage(
+    accountId: string | undefined,
+    value: CloudValue,
+    raw: CloudMessage,
+  ) {
+    try {
       // La respuesta al permiso de llamada no es un mensaje para la bandeja.
       if (raw.interactive?.type === 'call_permission_reply') return;
 
@@ -211,7 +236,14 @@ export class WhatsAppWebhookController {
         return;
       }
 
-      const sender = value.contacts?.[0];
+      // Con varios mensajes cada uno trae su remitente: no se mezclan nombres.
+      const sender =
+        value.contacts?.find(
+          (c) =>
+            (!!c.wa_id && c.wa_id === raw.from) ||
+            (!!c.user_id && c.user_id === raw.from_user_id),
+        ) ??
+        ((value.messages?.length ?? 0) > 1 ? undefined : value.contacts?.[0]);
       const inbound = this.parseCloudMessage(
         raw,
         sender?.profile?.name ?? sender?.profile?.username,
@@ -266,7 +298,9 @@ export class WhatsAppWebhookController {
   private hasCallSignals(value: CloudValue): boolean {
     return (
       (value.statuses ?? []).some((s) => s.type === 'call') ||
-      value.messages?.[0]?.interactive?.type === 'call_permission_reply'
+      (value.messages ?? []).some(
+        (m) => m.interactive?.type === 'call_permission_reply',
+      )
     );
   }
 
@@ -334,9 +368,9 @@ export class WhatsAppWebhookController {
       if (st.type === 'call' && st.id && st.status)
         await this.calls.onOutboundStatus(st.id, st.status);
 
-    const msg = value.messages?.[0];
-    const reply = msg?.interactive?.call_permission_reply;
-    if (msg?.interactive?.type === 'call_permission_reply' && reply) {
+    for (const msg of value.messages ?? []) {
+      const reply = msg.interactive?.call_permission_reply;
+      if (msg.interactive?.type !== 'call_permission_reply' || !reply) continue;
       const contact = msg.from ?? msg.from_user_id ?? contactInfo?.wa_id ?? '';
       if (contact)
         await this.calls.onPermissionReply(account, contact, {
@@ -511,16 +545,23 @@ export class WhatsAppWebhookController {
    * guarda aquí, la conversión que venga después no se puede atribuir.
    */
   private cloudReferral(msg: CloudMessage): AdReferral | undefined {
-    const ref = msg.referral;
-    if (!ref?.ctwa_clid && !ref?.source_id) return undefined;
+    const ref: Record<string, unknown> | undefined = msg.referral;
+    // Solo texto: un id numérico ya perdió precisión y sería otro anuncio.
+    const text = (k: string) => {
+      const v = ref?.[k];
+      return typeof v === 'string' && v ? v : undefined;
+    };
+    if (!text('ctwa_clid') && !text('source_id')) return undefined;
+    const sent = Number(msg.timestamp) * 1000;
     return {
-      ctwaClid: ref.ctwa_clid,
-      adId: ref.source_id,
-      sourceType: ref.source_type,
-      sourceUrl: ref.source_url,
-      headline: ref.headline,
-      body: ref.body,
-      at: new Date(),
+      ctwaClid: text('ctwa_clid'),
+      adId: text('source_id'),
+      sourceType: text('source_type'),
+      sourceUrl: text('source_url'),
+      headline: text('headline'),
+      body: text('body'),
+      // La hora del mensaje: un reintento de Meta no cambia la fecha (HU154).
+      at: sent > 0 ? new Date(sent) : new Date(),
     };
   }
 
