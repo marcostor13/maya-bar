@@ -9,7 +9,7 @@ import {
   type Session,
 } from './support/app';
 
-type Client = { _id: string; name: string; usage: { contacts: number } };
+type Client = { _id: string; name: string; plan: string; usage: { contacts: number } };
 type Overview = {
   agency: { seats: number; used: number };
   clients: Client[];
@@ -80,6 +80,8 @@ describe('Plan agencia y marca blanca (HU72, e2e)', () => {
       .body as Overview;
     expect(ov.agency).toEqual({ ...ov.agency, seats: 5, used: 5 });
     expect(ov.clients).toHaveLength(5);
+    // HU153: las sub-cuentas nuevas entran en Recepción IA.
+    expect(ov.clients.every((c) => c.plan === 'recepcion')).toBe(true);
 
     // Entra a cada una sin volver a iniciar sesión.
     for (const c of ov.clients) {

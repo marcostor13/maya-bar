@@ -137,7 +137,7 @@ const API = environment.apiUrl;
           <input id="ag-name" class="input" [(ngModel)]="newName" maxlength="80" />
           <label class="field-label" for="ag-email">Correo de la empresa</label>
           <input id="ag-email" class="input" type="email" [(ngModel)]="newEmail" maxlength="200" />
-          <p class="muted small">La sub-cuenta usa el plan Crece y se factura a tu agencia.</p>
+          <p class="muted small">La sub-cuenta usa el plan Recepción IA y se factura a tu agencia.</p>
           <div class="actions">
             <button type="button" class="btn btn-secondary" (click)="showNew.set(false)">Cancelar</button>
             <button type="button" class="btn btn-primary" (click)="create()" [disabled]="creating()">{{ creating() ? 'Creando…' : 'Crear' }}</button>

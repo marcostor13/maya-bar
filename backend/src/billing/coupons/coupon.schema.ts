@@ -58,6 +58,10 @@ export class Coupon {
   @Prop({ default: true })
   active: boolean;
 
+  /** HU153: retirado por el sistema una sola vez; reactivarlo en el panel lo respeta. */
+  @Prop()
+  retiredAt?: Date;
+
   /** Texto público (landing, checkout). */
   @Prop()
   label?: string;

@@ -37,6 +37,12 @@ Campaña de recuperación de clientes llave en mano, plan Escala: S/ 690 por cam
 No cambian con la HU153: usuario S/ 39, número de WhatsApp S/ 49 y 10.000 contactos S/ 35, al mes; 1.000 créditos S/ 49,
 5.000 créditos S/ 199 y 10.000 emails S/ 29, por recarga.
 
+## Cupón FUNDADOR y agencias
+
+- `FUNDADOR`: −30 % de por vida en trimestral o anual, 30 cupos. Retirado el 2027-01-01; quien ya lo tenía lo conserva.
+  Se reactiva en el panel de superadmin, en Cupones, y un reinicio no lo vuelve a apagar.
+- Las sub-cuentas de agencias nacían en Crece. Las nuevas nacen en Recepción IA; las anteriores no cambian.
+
 ## Cómo volver a venderlos
 
 1. En `plans.catalog.ts`, pasar `inicia`, `crece` y `escala` de `RETIRED_PLAN_IDS` a `SOLD_PLAN_IDS` y revisar `PLAN_MOVES`.

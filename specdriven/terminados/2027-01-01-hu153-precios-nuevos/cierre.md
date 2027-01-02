@@ -22,11 +22,17 @@ Fecha: 2027-01-01 · Estado: terminada con pendientes
 
 ## Pendientes
 
-- **Agencias:** sus sub-cuentas nuevas siguen naciendo con Crece; lo decide el usuario.
 - **Roles a medida, API, promotores y registro de actividad** se anuncian como exclusivos de Clínica, pero el servidor no
   los bloquea en Recepción IA. Es anterior a esta historia.
 - Pegar en producción las instrucciones v8 del agente de ventas y cambiar el precio de los anuncios activos [usuario].
 - El reporte mensual de citas y la revisión mensual del agente se hacen a mano.
+
+## Cupón FUNDADOR y agencias (decisión del usuario, 2027-01-01)
+
+- `FUNDADOR` se retira una sola vez al arrancar (`retiredAt`); si se reactiva en el panel, se respeta. Los descuentos ya
+  concedidos viven en cada suscripción y no cambian. El aviso de la web se oculta solo cuando el cupón está inactivo.
+- Las sub-cuentas nuevas de agencias nacen en Recepción IA: frente a Crece, 1 número de WhatsApp en vez de 2, 1 agente de
+  IA en vez de 3 y sin campañas de WhatsApp. Las existentes siguen en Crece.
 
 ## Después del despliegue: guías publicadas
 
