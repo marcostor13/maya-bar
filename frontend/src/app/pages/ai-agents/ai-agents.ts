@@ -239,17 +239,17 @@ function blankAgent(): Agent {
                 }
               </div>
               <div class="agent-card-actions">
-                <button class="btn btn-sm btn-secondary" (click)="openPlayground(a)" title="Probar">
+                <button class="btn btn-sm btn-secondary" (click)="openPlayground(a)" [attr.aria-label]="'Probar ' + a.name">
                   <lucide-icon [img]="FlaskConical" [size]="14" [strokeWidth]="2.5"></lucide-icon> Probar
                 </button>
-                <a class="btn btn-sm btn-secondary" [routerLink]="['/ai-agents', a._id, 'mejoras']" title="Mejorar con las conversaciones reales">
+                <a class="btn btn-sm btn-secondary" [routerLink]="['/ai-agents', a._id, 'mejoras']" title="Mejorar con las conversaciones reales" [attr.aria-label]="'Mejorar ' + a.name">
                   <lucide-icon [img]="Wand2" [size]="14" [strokeWidth]="2.5"></lucide-icon> Mejorar
                 </a>
-                <button class="btn btn-sm btn-secondary" (click)="openEdit(a)" title="Editar">
-                  <lucide-icon [img]="Pencil" [size]="14" [strokeWidth]="2.5"></lucide-icon>
+                <button class="btn btn-sm btn-secondary" (click)="openEdit(a)" [attr.aria-label]="'Editar ' + a.name">
+                  <lucide-icon [img]="Pencil" [size]="14" [strokeWidth]="2.5"></lucide-icon> Editar
                 </button>
-                <button class="btn btn-sm btn-ghost btn-icon" (click)="remove(a)" title="Eliminar">
-                  <lucide-icon [img]="Trash2" [size]="14" [strokeWidth]="2.5" style="color:var(--color-error-text)"></lucide-icon>
+                <button class="btn btn-sm btn-ghost btn-remove" (click)="remove(a)" [attr.aria-label]="'Eliminar ' + a.name">
+                  <lucide-icon [img]="Trash2" [size]="14" [strokeWidth]="2.5"></lucide-icon> Eliminar
                 </button>
               </div>
             </div>
@@ -798,21 +798,23 @@ function blankAgent(): Agent {
     .page-header { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 28px; }
     .page-header h1 { font-family: var(--font-heading); font-size: 28px; font-weight: 700; margin: 0; }
     .page-sub { color: var(--color-text-muted); font-size: 14px; margin: 4px 0 0; }
-    .header-actions { display: flex; gap: 10px; }
+    .header-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 20px; }
     .skeleton-card { height: 200px; border-radius: var(--radius-lg); background: linear-gradient(90deg, var(--color-bg-app) 25%, var(--color-border) 50%, var(--color-bg-app) 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; }
     @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 
-    .agent-card { padding: 24px; display: flex; flex-direction: column; gap: 10px; }
+    .agent-card { min-width: 0; padding: 24px; display: flex; flex-direction: column; gap: 10px; }
     .agent-card-top { display: flex; align-items: center; justify-content: space-between; }
     .agent-avatar { width: 44px; height: 44px; border-radius: 14px; background: var(--color-brand-light); color: var(--color-brand); display: flex; align-items: center; justify-content: center; }
-    .agent-card h3 { margin: 4px 0 0; font-size: 17px; font-weight: 700; }
-    .agent-desc { color: var(--color-text-muted); font-size: 13px; margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 36px; }
+    .agent-card h3 { margin: 4px 0 0; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
+    .agent-desc { color: var(--color-text-muted); font-size: 13px; margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 36px; overflow-wrap: anywhere; }
     .agent-meta { display: flex; gap: 8px; flex-wrap: wrap; }
     .meta-pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--color-text-muted); background: var(--color-bg-app); padding: 3px 10px; border-radius: var(--radius-pill); }
-    .agent-card-actions { display: flex; gap: 8px; margin-top: 6px; }
-    .agent-card-actions .btn:first-child { flex: 1; }
+    /* Dos columnas iguales: caben en la tarjeta más estrecha y quedan alineadas abajo entre tarjetas. */
+    .agent-card-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: auto; padding-top: 6px; }
+    .agent-card-actions .btn { padding-inline: 8px; white-space: nowrap; }
+    .agent-card-actions .btn-remove { color: var(--color-error-text); }
 
     .badge-success { background: #DCFCE7; color: #16A34A; }
     .badge-muted { background: var(--color-bg-app); color: var(--color-text-muted); }
@@ -903,7 +905,7 @@ function blankAgent(): Agent {
 
     @media (max-width: 768px) {
       .page { padding: 20px 16px; }
-      .grid { grid-template-columns: 1fr; }
+      .grid { grid-template-columns: minmax(0, 1fr); }
       .drawer-header { padding: 20px 18px 14px; flex-wrap: wrap; }
       .header-right { flex-wrap: wrap; }
       .tabs { margin-bottom: 18px; }
