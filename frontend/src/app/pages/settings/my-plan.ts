@@ -95,7 +95,7 @@ export function usagePercent(used: number, limit: number | null): number {
             <app-plan-change-panel (changed)="reloadStatus()" />
           } @else {
             <div class="actions">
-              <a class="btn btn-primary btn-sm" routerLink="/checkout" [queryParams]="{ plan: s.plan === 'inicia' ? 'crece' : s.plan }">
+              <a class="btn btn-primary btn-sm" routerLink="/checkout" [queryParams]="{ plan: s.plan }">
                 {{ s.status === 'trialing' || s.status === 'expired' || s.status === 'canceled' || s.legacy ? 'Elegir y pagar plan' : 'Cambiar plan' }}
               </a>
             </div>

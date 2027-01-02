@@ -5,8 +5,32 @@
  * cliente: su precio pactado se guarda en la suscripción (HU48).
  */
 
-export const PLAN_IDS = ['inicia', 'crece', 'escala', 'empresa'] as const;
+export const PLAN_IDS = [
+  'recepcion',
+  'clinica',
+  'inicia',
+  'crece',
+  'escala',
+  'empresa',
+] as const;
 export type PlanId = (typeof PLAN_IDS)[number];
+
+/** Planes que se venden en línea (HU153). */
+export const SOLD_PLAN_IDS = ['recepcion', 'clinica'] as const;
+/**
+ * Planes que ya no se venden (HU153). Siguen aquí con su precio y sus límites
+ * para quien los tiene contratados: no cambiarlos.
+ */
+export const RETIRED_PLAN_IDS = ['inicia', 'crece', 'escala'] as const;
+/** Lo que acepta el checkout; los retirados, solo para quien ya los tiene. */
+export const CHECKOUT_PLAN_IDS = [
+  ...SOLD_PLAN_IDS,
+  ...RETIRED_PLAN_IDS,
+] as const;
+export type CheckoutPlanId = (typeof CHECKOUT_PLAN_IDS)[number];
+
+export const isRetiredPlan = (v: unknown): boolean =>
+  (RETIRED_PLAN_IDS as readonly unknown[]).includes(v);
 
 export const BILLING_PERIODS = ['monthly', 'quarterly', 'annual'] as const;
 export type BillingPeriod = (typeof BILLING_PERIODS)[number];
@@ -95,6 +119,11 @@ const ESCALA_FEATURES: PlanFeature[] = [
   'audit-log',
 ];
 
+/** Lo de Crece sin campañas masivas de WhatsApp, que empiezan en Clínica. */
+const RECEPCION_FEATURES: PlanFeature[] = CRECE_FEATURES.filter(
+  (f) => f !== 'whatsapp-campaigns',
+);
+
 const UNLIMITED: PlanLimits = {
   users: null,
   whatsappNumbers: null,
@@ -107,6 +136,38 @@ const UNLIMITED: PlanLimits = {
 };
 
 export const PLANS: Record<PlanId, PlanDef> = {
+  recepcion: {
+    id: 'recepcion',
+    name: 'Recepción IA',
+    monthly: { PEN: 449, USD: 139 },
+    limits: {
+      users: 5,
+      whatsappNumbers: 1,
+      contacts: 15000,
+      mailboxes: 3,
+      aiAgents: 1,
+      activeEvents: null,
+      campaignEmailsPerMonth: 10000,
+      aiCreditsPerMonth: 3000,
+    },
+    features: RECEPCION_FEATURES,
+  },
+  clinica: {
+    id: 'clinica',
+    name: 'Clínica',
+    monthly: { PEN: 799, USD: 249 },
+    limits: {
+      users: 12,
+      whatsappNumbers: 5,
+      contacts: 60000,
+      mailboxes: 10,
+      aiAgents: null,
+      activeEvents: null,
+      campaignEmailsPerMonth: 40000,
+      aiCreditsPerMonth: 10000,
+    },
+    features: ESCALA_FEATURES,
+  },
   inicia: {
     id: 'inicia',
     name: 'Inicia',
@@ -212,7 +273,7 @@ export function publicCatalog(): PublicCatalog {
   return {
     igvRate: IGV_RATE,
     periods: PERIOD_MONTHS,
-    plans: PLAN_IDS.map((id) => ({
+    plans: [...SOLD_PLAN_IDS, 'empresa' as const].map((id) => ({
       id,
       name: PLANS[id].name,
       custom: !!PLANS[id].custom,
@@ -241,12 +302,33 @@ export function addMonths(d: Date, months: number): Date {
   return r;
 }
 
-/** Orden de los planes para saber si un cambio sube o baja (HU52). */
+/**
+ * Orden de los planes para saber si un cambio sube o baja (HU52). Manda lo que
+ * incluyen, no el precio: pasar de Crece a Recepción IA quita las campañas de
+ * WhatsApp, así que cuenta como bajada y espera al fin del periodo pagado.
+ */
 export const PLAN_RANK: Record<PlanId, number> = {
   inicia: 1,
-  crece: 2,
-  escala: 3,
-  empresa: 4,
+  recepcion: 2,
+  crece: 3,
+  escala: 4,
+  clinica: 5,
+  empresa: 6,
+};
+
+/**
+ * A qué planes puede pasar cada cliente por su cuenta (HU153). Subir lleva
+ * siempre a un plan en venta que no quita funciones (por eso Crece no pasa a
+ * Recepción IA, que no trae campañas). Bajar a un plan retirado solo lo puede
+ * hacer quien ya está en uno.
+ */
+export const PLAN_MOVES: Record<PlanId, PlanId[]> = {
+  inicia: ['recepcion', 'clinica'],
+  crece: ['inicia', 'clinica'],
+  escala: ['inicia', 'crece'],
+  recepcion: ['clinica'],
+  clinica: ['recepcion'],
+  empresa: ['recepcion', 'clinica'],
 };
 
 /**

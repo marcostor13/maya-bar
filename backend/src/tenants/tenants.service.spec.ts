@@ -108,10 +108,10 @@ describe('TenantsService', () => {
       );
     });
 
-    it('HU87 C2: nace con el plan Crece y sin prueba gratis', async () => {
+    it('HU87 C2: nace con el plan Recepción IA y sin prueba gratis', async () => {
       const captured = captureCreated();
       await service.create({ name: 'Nueva', email: 'n@n.pe' });
-      expect(captured.data.plan).toBe('crece');
+      expect(captured.data.plan).toBe('recepcion');
       expect(captured.data.subscription).toBeUndefined();
       expect(captured.data.trialEndsAt).toBeUndefined();
     });

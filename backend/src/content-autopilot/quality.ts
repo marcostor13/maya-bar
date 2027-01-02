@@ -1,7 +1,7 @@
 import {
   BILLING_PERIODS,
   PLANS,
-  PLAN_IDS,
+  SOLD_PLAN_IDS,
   priceFor,
 } from '../billing/plans.catalog';
 import { SETUP_PACKAGES } from '../billing/setup.catalog';
@@ -19,7 +19,7 @@ export function allowedAmounts(): Set<string> {
     if (typeof n !== 'number' || !Number.isFinite(n)) return;
     out.add(String(Math.round(n * 100) / 100));
   };
-  for (const id of PLAN_IDS) {
+  for (const id of SOLD_PLAN_IDS) {
     const p = PLANS[id];
     if (!p.monthly) continue;
     add(p.monthly.PEN);

@@ -16,7 +16,7 @@ describe('GET /public/plans (HU40 C1)', () => {
 
   afterAll(() => app.close());
 
-  it('sin sesión devuelve 4 planes, PEN y USD en 3 periodos, límites y caché pública', async () => {
+  it('sin sesión devuelve 3 planes, PEN y USD en 3 periodos, límites y caché pública', async () => {
     const res = await request(app.getHttpServer())
       .get('/public/plans')
       .expect(200);
@@ -28,8 +28,8 @@ describe('GET /public/plans (HU40 C1)', () => {
         limits: Record<string, number | null>;
       }[];
     };
-    expect(body.plans).toHaveLength(4);
-    for (const p of body.plans.slice(0, 3)) {
+    expect(body.plans).toHaveLength(3);
+    for (const p of body.plans.slice(0, 2)) {
       for (const c of ['PEN', 'USD'])
         expect(Object.keys(p.prices[c]!)).toEqual([
           'monthly',
@@ -38,6 +38,6 @@ describe('GET /public/plans (HU40 C1)', () => {
         ]);
       expect(p.limits.users).toEqual(expect.any(Number));
     }
-    expect(body.plans[3].prices.PEN).toBeNull();
+    expect(body.plans[2].prices.PEN).toBeNull();
   });
 });

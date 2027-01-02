@@ -37,43 +37,43 @@ describe('Página de precios (HU136)', () => {
   });
 
   it('C10: el primer pago suma como el checkout (IGV solo en soles, crédito anual del 10 %)', () => {
-    // Mensual: hoy solo la implementación. 490 + 18 % = 578,20; Crece 249 + 18 % = 293,82.
-    expect(firstPayment('crece', 'puesta', 'monthly', 'pen')).toEqual({ plan: 293.82, setup: 578.2, setupDiscount: 0, today: 578.2 });
-    // Anual: 2490 → 2938,20; 490 − 249 = 241 → 284,38.
-    expect(firstPayment('crece', 'puesta', 'annual', 'pen')).toEqual({ plan: 2938.2, setup: 284.38, setupDiscount: 249, today: 3222.58 });
-    // El descuento nunca pasa del precio de la implementación.
-    expect(firstPayment('escala', 'puesta', 'annual', 'pen').setupDiscount).toBe(490);
-    expect(firstPayment('inicia', 'pro', 'quarterly', 'usd')).toEqual({ plan: 83, setup: 449, setupDiscount: 0, today: 532 });
+    // Mensual: hoy solo la implementación. 990 + 18 % = 1.168,20; Recepción IA 449 + 18 % = 529,82.
+    expect(firstPayment('recepcion', 'puesta', 'monthly', 'pen')).toEqual({ plan: 529.82, setup: 1168.2, setupDiscount: 0, today: 1168.2 });
+    // Anual: 4490 → 5298,20; 990 − 449 = 541 → 638,38.
+    expect(firstPayment('recepcion', 'puesta', 'annual', 'pen')).toEqual({ plan: 5298.2, setup: 638.38, setupDiscount: 449, today: 5936.58 });
+    // 10 % de 7.990.
+    expect(firstPayment('clinica', 'puesta', 'annual', 'pen').setupDiscount).toBe(799);
+    expect(firstPayment('recepcion', 'pro', 'quarterly', 'usd')).toEqual({ plan: 396, setup: 599, setupDiscount: 0, today: 995 });
   });
 
   it('formatea con punto de miles y coma decimal', () => {
-    expect(money(2938.2, 'pen')).toBe('S/ 2.938,20');
+    expect(money(5298.2, 'pen')).toBe('S/ 5.298,20');
     expect(money(1690, 'usd')).toBe('US$1.690');
   });
 
   it('C10: en soles cada plan muestra su total con IGV', async () => {
     const { el } = await render();
-    const card = el.querySelector('[data-buy="crece"]')!.closest('.plan-card')!;
-    expect(card.textContent).toContain('S/ 249');
-    expect(card.textContent).toContain('S/ 293,82 con IGV cada mes');
+    const card = el.querySelector('[data-buy="recepcion"]')!.closest('.plan-card')!;
+    expect(card.textContent).toContain('S/ 449');
+    expect(card.textContent).toContain('S/ 529,82 con IGV cada mes');
   });
 
   it('C10: la calculadora sigue el plan, el paquete y el periodo, y lleva al checkout', async () => {
     const { f, el, state } = await render();
     const today = () => el.querySelector('[data-test="hoy"]')!.textContent;
-    expect(today()).toBe('S/ 578,20');
+    expect(today()).toBe('S/ 1.168,20');
     el.querySelector<HTMLButtonElement>('[data-pkg="pro"]')!.click();
-    el.querySelector<HTMLButtonElement>('[data-plan="escala"]')!.click();
+    el.querySelector<HTMLButtonElement>('[data-plan="clinica"]')!.click();
     state.billing.set('annual');
     f.detectChanges();
-    expect(today()).toBe(money(firstPayment('escala', 'pro', 'annual', 'pen').today, 'pen'));
+    expect(today()).toBe(money(firstPayment('clinica', 'pro', 'annual', 'pen').today, 'pen'));
     const href = el.querySelector('[data-setup]')!.getAttribute('href')!;
-    for (const q of ['plan=escala', 'implementacion=pro', 'periodo=anual', 'moneda=PEN']) expect(href).toContain(q);
+    for (const q of ['plan=clinica', 'implementacion=pro', 'periodo=anual', 'moneda=PEN']) expect(href).toContain(q);
   });
 
   it('C10: implementación y complementos muestran el total con IGV en soles', async () => {
     const { el } = await render();
-    expect(el.querySelector('#implementacion')!.textContent).toContain('S/ 578,20 con IGV');
+    expect(el.querySelector('#implementacion')!.textContent).toContain('S/ 1.168,20 con IGV');
     expect(el.querySelector('#implementacion')!.textContent).toContain('S/ 4.708,20 con IGV');
     expect(el.querySelector('.addons')!.textContent).toContain('S/ 46,02/mes');
     expect(addonTotal('extra_user', 'usd')).toBe('US$12/mes');

@@ -25,7 +25,7 @@ let seq = 0;
 const mpPay = (ref: string): MpPayment => ({
   id: `sale-${++seq}`,
   status: 'approved',
-  transaction_amount: 293.82,
+  transaction_amount: 529.82,
   currency_id: 'PEN',
   external_reference: ref,
   payment_type_id: 'credit_card',
@@ -53,7 +53,7 @@ describe('Aviso de venta y facturación manual (HU75, e2e)', () => {
         await http()
           .post('/public/checkout')
           .send({
-            plan: 'crece',
+            plan: 'recepcion',
             period: 'mensual',
             currency: 'PEN',
             buyer: {
@@ -120,7 +120,7 @@ describe('Aviso de venta y facturación manual (HU75, e2e)', () => {
     const mails = saleMails();
     expect(mails).toHaveLength(1);
     expect(mails[0].to).toBe('admin@ignia.site');
-    expect(mails[0].html).toContain('Plan Crece');
+    expect(mails[0].html).toContain('Plan Recepción IA');
     expect(mails[0].html).toContain(String(p.id));
     expect(mails[0].html).toContain('20123456786');
     expect(mails[0].html).toContain('Acme SAC');

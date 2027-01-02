@@ -10,6 +10,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { BillingInfoDto } from './billing-info.dto';
+import { CHECKOUT_PLAN_IDS, type CheckoutPlanId } from '../plans.catalog';
 
 export const PERIOD_ALIASES: Record<
   string,
@@ -44,10 +45,10 @@ export class CheckoutBuyerDto {
 }
 
 export class CreateCheckoutDto {
-  @IsIn(['inicia', 'crece', 'escala'], {
+  @IsIn(CHECKOUT_PLAN_IDS, {
     message: 'Plan no disponible para compra en línea',
   })
-  plan: 'inicia' | 'crece' | 'escala';
+  plan: CheckoutPlanId;
 
   @IsIn(Object.keys(PERIOD_ALIASES))
   period: string;

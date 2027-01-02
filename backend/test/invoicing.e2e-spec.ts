@@ -21,7 +21,7 @@ let seq = 0;
 const mpPay = (ref: string, extra: Partial<MpPayment> = {}): MpPayment => ({
   id: `inv-${++seq}`,
   status: 'approved',
-  transaction_amount: 293.82,
+  transaction_amount: 529.82,
   currency_id: 'PEN',
   external_reference: ref,
   payment_type_id: 'credit_card',
@@ -43,7 +43,7 @@ describe('Comprobante SUNAT (HU49)', () => {
         await http()
           .post('/public/checkout')
           .send({
-            plan: 'crece',
+            plan: 'recepcion',
             period: 'mensual',
             currency: 'PEN',
             buyer: { company: `Empresa ${email}`, name: 'Ana Pérez', email },
@@ -87,7 +87,7 @@ describe('Comprobante SUNAT (HU49)', () => {
     await app.close();
   });
 
-  it('C1 + C2: S/ 293,82 con RUC → factura con base 249,00, IGV 44,82 y total 293,82, enviada por correo', async () => {
+  it('C1 + C2: S/ 529,82 con RUC → factura con base 449,00, IGV 80,82 y total 529,82, enviada por correo', async () => {
     const session = await buy('factura@e2e.test', {
       docType: 'factura',
       docNumber: '20123456786',
@@ -107,13 +107,13 @@ describe('Comprobante SUNAT (HU49)', () => {
     expect(req).toMatchObject({
       type: '01',
       series: 'F001',
-      base: 249,
-      igv: 44.82,
-      total: 293.82,
+      base: 449,
+      igv: 80.82,
+      total: 529.82,
       customer: { docType: '6', docNumber: '20123456786', name: 'Acme SAC' },
     });
     expect(req.description).toMatch(
-      /^Suscripción Maya CRM — Plan Crece \(mensual\) \d\d\/\d\d–\d\d\/\d\d$/,
+      /^Suscripción Maya CRM — Plan Recepción IA \(mensual\) \d\d\/\d\d–\d\d\/\d\d$/,
     );
     const saved = (await payments
       .findOne({ providerPaymentId: String(p.id) })
@@ -136,9 +136,9 @@ describe('Comprobante SUNAT (HU49)', () => {
     const body = NubefactProvider.body(req);
     expect(body).toMatchObject({
       tipo_de_comprobante: 1,
-      total_gravada: 249,
-      total_igv: 44.82,
-      total: 293.82,
+      total_gravada: 449,
+      total_igv: 80.82,
+      total: 529.82,
       cliente_tipo_de_documento: '6',
     });
   });

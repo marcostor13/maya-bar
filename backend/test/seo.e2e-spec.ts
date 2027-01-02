@@ -268,7 +268,7 @@ describe('Monitoreo SEO/GEO (HU103, e2e)', () => {
       await http().post('/admin/seo/drafts').set(bearer(admin)).expect(201)
     ).body as SeoDraft;
     const brief = write.mock.calls[0][0];
-    expect(brief.facts).toContain('S/ 249 + IGV al mes');
+    expect(brief.facts).toContain('S/ 449 + IGV al mes');
     expect(brief.facts).toContain('Puesta en marcha');
     expect(brief.existing).toEqual(['/a', '/b', '/c']);
     expect(brief.queries[0]).toContain('maya crm');

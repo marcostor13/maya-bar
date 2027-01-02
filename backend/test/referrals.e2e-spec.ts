@@ -65,7 +65,7 @@ describe('Programa de referidos (HU132)', () => {
       { _id: owner.user.tenantId },
       {
         $set: {
-          plan: 'crece',
+          plan: 'recepcion',
           subscription: {
             status: 'active',
             period: 'annual',
@@ -93,7 +93,12 @@ describe('Programa de referidos (HU132)', () => {
   it('C10: la dueña no puede usar su propio código', async () => {
     await http()
       .get('/billing/checkout/quote')
-      .query({ plan: 'crece', period: 'anual', currency: 'PEN', coupon: code })
+      .query({
+        plan: 'recepcion',
+        period: 'anual',
+        currency: 'PEN',
+        coupon: code,
+      })
       .set(bearer(owner))
       .expect(400);
   });
@@ -103,7 +108,7 @@ describe('Programa de referidos (HU132)', () => {
       .post('/billing/checkout')
       .set(bearer(owner))
       .send({
-        plan: 'crece',
+        plan: 'recepcion',
         period: 'anual',
         currency: 'PEN',
         buyer: {
@@ -125,7 +130,7 @@ describe('Programa de referidos (HU132)', () => {
     const res = await http()
       .post('/public/checkout')
       .send({
-        plan: 'crece',
+        plan: 'recepcion',
         period: 'anual',
         currency: 'PEN',
         buyer: {
@@ -185,7 +190,7 @@ describe('Programa de referidos (HU132)', () => {
       http()
         .post('/public/checkout')
         .send({
-          plan: 'crece',
+          plan: 'recepcion',
           period: 'anual',
           currency: 'PEN',
           buyer: { company: 'Otra vez SAC', name: 'Ana Pérez', email },
@@ -204,7 +209,7 @@ describe('Programa de referidos (HU132)', () => {
       const res = await http()
         .post('/public/checkout')
         .send({
-          plan: 'crece',
+          plan: 'recepcion',
           period: 'mensual',
           currency: 'PEN',
           buyer: {
@@ -290,7 +295,7 @@ describe('Programa de referidos (HU132)', () => {
       },
     })) as never);
     await app.get(TenantsService).activatePlan(id, {
-      plan: 'crece',
+      plan: 'recepcion',
       period: 'annual',
       currency: 'PEN',
       amount: 100,
@@ -338,7 +343,7 @@ describe('Programa de referidos (HU132)', () => {
             .post('/billing/checkout')
             .set(bearer(trial))
             .send({
-              plan: 'crece',
+              plan: 'recepcion',
               period: 'anual',
               currency: 'PEN',
               buyer: {

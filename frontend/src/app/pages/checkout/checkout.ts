@@ -12,7 +12,7 @@ import { AuthService } from '../../auth/auth.service';
 import { isValidRuc } from './ruc';
 
 export type Period = 'mensual' | 'trimestral' | 'anual';
-type PlanKey = 'inicia' | 'crece' | 'escala';
+type PlanKey = 'recepcion' | 'clinica' | 'inicia' | 'crece' | 'escala';
 
 export interface Quote {
   plan: string; planName: string; period: string; currency: 'PEN' | 'USD';
@@ -40,7 +40,9 @@ export interface Quote {
   dueToday?: number;
 }
 
-const PLANS: PlanKey[] = ['inicia', 'crece', 'escala'];
+const PLANS: PlanKey[] = ['recepcion', 'clinica'];
+/** Ya no se venden (HU153): solo los vuelve a pagar quien ya los tiene. */
+const RETIRED: Partial<Record<PlanKey, string>> = { inicia: 'Inicia', crece: 'Crece', escala: 'Escala' };
 const PERIODS: Period[] = ['mensual', 'trimestral', 'anual'];
 
 /** DNI de 8 dígitos para boleta; RUC con dígito verificador para factura. */
@@ -81,16 +83,19 @@ export function docValidator(group: AbstractControl): ValidationErrors | null {
           <div class="group">
             <p class="group-label" id="g-plan">Plan</p>
             <div class="plan-opts" role="radiogroup" aria-labelledby="g-plan">
-              @for (p of planOptions; track p.id) {
+              @for (p of planOptions(); track p.id) {
                 <button type="button" class="plan-opt" role="radio" [attr.aria-checked]="plan() === p.id" [class.active]="plan() === p.id" (click)="setPlan(p.id)">
                   <span class="plan-opt-name">{{ p.name }}
-                    @if (p.featured) { <span class="tag">Más elegido</span> }
+                    @if (p.featured) { <span class="tag">Recomendado</span> }
                   </span>
                   <span class="plan-opt-desc">{{ p.desc }}</span>
                   <span class="radio-dot" aria-hidden="true"></span>
                 </button>
               }
             </div>
+            @if (retiredLink(); as old) {
+              <p class="retired" role="status" data-testid="retired">¿Ya tienes el plan {{ old }}? <a routerLink="/login">Ingresa a tu cuenta</a> y págalo desde Mi plan, a tu precio de siempre.</p>
+            }
           </div>
 
           <div class="group">
@@ -459,7 +464,7 @@ export function docValidator(group: AbstractControl): ValidationErrors | null {
 
       .plan-opts {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
         gap: 10px;
       }
       .plan-opt,
@@ -639,6 +644,8 @@ export function docValidator(group: AbstractControl): ValidationErrors | null {
         padding-top: 12px;
         border-top: 1px solid var(--color-border);
       }
+      .retired { margin: 12px 0 0; font-size: 14px; line-height: 1.5; color: var(--color-text); }
+      .retired a { font-weight: 600; color: var(--color-brand); }
       .note {
         font-size: 13px;
         color: var(--color-text-muted);
@@ -940,15 +947,22 @@ export class CheckoutComponent implements OnInit {
   readonly TicketPercent = TicketPercent;
   readonly FileText = FileText;
   readonly LoaderCircle = LoaderCircle;
-  readonly planOptions: { id: PlanKey; name: string; desc: string; featured?: boolean }[] = [
-    { id: 'inicia', name: 'Inicia', desc: 'Ordena tus ventas y no pierdas contactos.' },
-    { id: 'crece', name: 'Crece', desc: 'Equipo comercial con campañas y agentes de IA.', featured: true },
-    { id: 'escala', name: 'Escala', desc: 'Más usuarios, volumen y automatización.' },
+  private readonly soldPlans: { id: PlanKey; name: string; desc: string; featured?: boolean }[] = [
+    { id: 'recepcion', name: 'Recepción IA', desc: 'Para una sede: responde y agenda. Sin campañas de WhatsApp.', featured: true },
+    { id: 'clinica', name: 'Clínica', desc: 'Varias sedes, campañas y recuperación de pacientes.' },
   ];
+  /** Plan retirado que el cliente ya tiene: lo puede volver a pagar a su precio (HU153). */
+  private ownPlan = signal<PlanKey | null>(null);
+  /** Llegó sin sesión con el enlace de un plan retirado (p. ej. de un correo de cobro). */
+  retiredLink = signal('');
+  planOptions = computed(() => {
+    const own = this.ownPlan();
+    return own ? [{ id: own, name: RETIRED[own]!, desc: 'Tu plan actual, al precio de siempre.', featured: false }, ...this.soldPlans] : this.soldPlans;
+  });
   readonly periods = PERIODS;
   readonly siteKey = environment.turnstileSiteKey;
 
-  plan = signal<PlanKey>('crece');
+  plan = signal<PlanKey>('recepcion');
   period = signal<Period>('mensual');
   currency = signal<'PEN' | 'USD'>('PEN');
   quote = signal<Quote | null>(null);
@@ -1041,6 +1055,8 @@ export class CheckoutComponent implements OnInit {
     const plan = q.get('plan') as PlanKey | null;
     const period = q.get('periodo') as Period | null;
     if (plan && PLANS.includes(plan)) this.plan.set(plan);
+    else if (plan && RETIRED[plan] && this.loggedIn()) { this.ownPlan.set(plan); this.plan.set(plan); }
+    else if (plan && RETIRED[plan]) this.retiredLink.set(RETIRED[plan]!);
     if (period && PERIODS.includes(period)) this.period.set(period);
     if (q.get('moneda') === 'USD') this.currency.set('USD');
     const impl = q.get('implementacion');
@@ -1126,6 +1142,8 @@ export class CheckoutComponent implements OnInit {
       error: err => {
         if (seq !== this.quoteSeq) return;
         const msg: string = err.error?.message || 'No se pudo calcular el precio';
+        // El servidor no reconoce el plan retirado como suyo: pasa a los que se venden.
+        if (err.status === 400 && !coupon && this.plan() === this.ownPlan()) { this.ownPlan.set(null); this.plan.set('recepcion'); this.loadQuote(); return; }
         if (coupon && silent) { this.appliedCoupon.set(''); this.loadQuote(); return; }
         if (coupon) {
           // El cupón no aplica (p. ej. FUNDADOR en mensual): se muestra el motivo y se cotiza sin él.

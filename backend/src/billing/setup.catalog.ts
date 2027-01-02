@@ -31,19 +31,19 @@ export const SETUP_PACKAGES: Record<SetupId, SetupDef> = {
   puesta: {
     id: 'puesta',
     name: 'Puesta en marcha',
-    price: { PEN: 490, USD: 149 },
+    price: { PEN: 990, USD: 299 },
     checklist: PUESTA,
   },
   pro: {
     id: 'pro',
     name: 'Implementación Pro',
-    price: { PEN: 1490, USD: 449 },
+    price: { PEN: 1990, USD: 599 },
     checklist: [
       ...PUESTA.slice(0, 5),
       'Verificar el negocio en Meta y dar de alta la API oficial',
       'Hasta 10 plantillas de WhatsApp aprobadas',
-      'Hasta 3 agentes de IA entrenados',
-      'Embudo, reparto de oportunidades, roles y permisos',
+      'Hasta 3 agentes de IA entrenados, según tu plan',
+      'Embudo, reparto de oportunidades y permisos',
       'Migración desde otro CRM o Excel (hasta 50.000 contactos)',
       '3 capacitaciones: dirección, ventas y marketing',
       '30 días de acompañamiento por WhatsApp',

@@ -14,7 +14,7 @@ import { DialogFocusDirective } from '../../shared/dialog-focus';
 
 const API = environment.apiUrl;
 
-export type Plan = 'inicia' | 'crece' | 'escala' | 'empresa';
+export type Plan = 'recepcion' | 'clinica' | 'inicia' | 'crece' | 'escala' | 'empresa';
 
 export interface TenantRow {
   _id: string;
@@ -149,9 +149,11 @@ const dateOnly = (iso?: string) => (iso ? iso.slice(0, 10) : '');
                 <div class="field">
                   <label class="label" for="td-plan">Plan</label>
                   <select id="td-plan" class="select" name="plan" [(ngModel)]="form.plan">
-                    <option value="inicia">Inicia</option>
-                    <option value="crece">Crece</option>
-                    <option value="escala">Escala</option>
+                    <option value="recepcion">Recepción IA</option>
+                    <option value="clinica">Clínica</option>
+                    <option value="inicia">Inicia (anterior)</option>
+                    <option value="crece">Crece (anterior)</option>
+                    <option value="escala">Escala (anterior)</option>
                     <option value="empresa">Empresa</option>
                   </select>
                 </div>

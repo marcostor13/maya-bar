@@ -3,8 +3,8 @@
 > Maya CRM es una plataforma web que atiende el WhatsApp, el Instagram y el Messenger de clínicas y
 > negocios de servicios con agentes de inteligencia artificial. Responde dudas con los documentos de
 > la empresa, agenda citas en Google Calendar u Outlook y guarda cada conversación en una bandeja que
-> comparte todo el equipo. Incluye contactos, formularios, seguimiento de oportunidades y campañas por
-> WhatsApp y email. Funciona desde el navegador, sin instalar nada. Opera desde Lima, Perú.
+> comparte todo el equipo. Incluye contactos, formularios, seguimiento de oportunidades y campañas de
+> email (las masivas de WhatsApp, en el plan Clínica). Funciona desde el navegador, sin instalar nada. Opera desde Lima, Perú.
 
 ## Para quién es
 
@@ -37,6 +37,7 @@ academias, inmobiliarias y otros negocios que venden o agendan por mensaje.
   alimentada automáticamente por formularios y eventos.
 - **Campañas**: envíos masivos de WhatsApp (plantillas aprobadas por Meta o número propio) y de
   email, segmentados por etiquetas o listas, con imagen, video o documento.
+  Las de WhatsApp están en el plan Clínica; las de email, en todos.
 - **Plantillas de WhatsApp**: gestión de plantillas aprobadas por Meta, con variables por
   contacto y cabecera multimedia.
 - **Agentes de inteligencia artificial**: asistentes entrenados con los documentos del negocio

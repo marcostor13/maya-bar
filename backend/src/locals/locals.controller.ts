@@ -50,7 +50,7 @@ export class LocalsController {
     assertRole(req.user.role, MANAGE_ROLES);
     const tenantId =
       req.user.role === 'SUPERADMIN' ? (dto.tenantId ?? '') : req.user.tenantId;
-    // La segunda sede en adelante es del plan Escala (HU42).
+    // La segunda sede en adelante depende del plan (HU42).
     if (
       req.user.role !== 'SUPERADMIN' &&
       (await this.localsService.findAllByTenant(tenantId)).length >= 1

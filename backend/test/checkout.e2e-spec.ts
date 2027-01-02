@@ -25,7 +25,7 @@ function mpPayment(ref: string, status: string, type: string): MpPayment {
   return {
     id: `${ref}-${status}`,
     status,
-    transaction_amount: 116.82,
+    transaction_amount: 529.82,
     currency_id: 'PEN',
     description: 'Plan',
     external_reference: ref,
@@ -67,16 +67,18 @@ describe('Checkout (HU46)', () => {
   it('C1: el total del resumen es el de la suscripción mensual creada', async () => {
     const quote = (
       await http()
-        .get('/public/checkout/quote?plan=inicia&period=mensual&currency=PEN')
+        .get(
+          '/public/checkout/quote?plan=recepcion&period=mensual&currency=PEN',
+        )
         .expect(200)
     ).body as Body;
-    expect(quote).toMatchObject({ subtotal: 99, igv: 17.82, total: 116.82 });
+    expect(quote).toMatchObject({ subtotal: 449, igv: 80.82, total: 529.82 });
 
     const res = (
       await http()
         .post('/public/checkout')
         .send({
-          plan: 'inicia',
+          plan: 'recepcion',
           period: 'mensual',
           currency: 'PEN',
           buyer,
@@ -87,7 +89,7 @@ describe('Checkout (HU46)', () => {
     ).body as Body;
     expect(res).toMatchObject({
       redirectUrl: 'https://mp.test/pre-1',
-      total: 116.82,
+      total: 529.82,
     });
     const [body] = preapproval.mock.calls[0] as [
       {
@@ -96,7 +98,7 @@ describe('Checkout (HU46)', () => {
       },
     ];
     expect(body.auto_recurring).toMatchObject({
-      transaction_amount: 116.82,
+      transaction_amount: 529.82,
       currency_id: 'PEN',
     });
     expect(body.external_reference).toBe(res.session);
@@ -107,7 +109,7 @@ describe('Checkout (HU46)', () => {
       await http()
         .post('/public/checkout')
         .send({
-          plan: 'crece',
+          plan: 'recepcion',
           period: 'anual',
           currency: 'PEN',
           buyer,
@@ -119,8 +121,8 @@ describe('Checkout (HU46)', () => {
     const [body] = preference.mock.calls[0] as [
       { items: { unit_price: number }[]; external_reference: string },
     ];
-    expect(body.items[0].unit_price).toBe(2938.2);
-    expect(res.total).toBe(2938.2);
+    expect(body.items[0].unit_price).toBe(5298.2);
+    expect(res.total).toBe(5298.2);
     expect(body.external_reference).toBe(res.session);
   });
 
@@ -134,7 +136,7 @@ describe('Checkout (HU46)', () => {
     const bad = await http()
       .post('/public/checkout')
       .send({
-        plan: 'inicia',
+        plan: 'recepcion',
         period: 'anual',
         currency: 'PEN',
         buyer,
@@ -146,7 +148,7 @@ describe('Checkout (HU46)', () => {
     await http()
       .post('/public/checkout')
       .send({
-        plan: 'inicia',
+        plan: 'recepcion',
         period: 'anual',
         currency: 'PEN',
         buyer,
@@ -161,7 +163,7 @@ describe('Checkout (HU46)', () => {
       await http()
         .post('/public/checkout')
         .send({
-          plan: 'inicia',
+          plan: 'recepcion',
           period: 'trimestral',
           currency: 'PEN',
           buyer,
@@ -190,7 +192,7 @@ describe('Checkout (HU46)', () => {
       await http()
         .post('/public/checkout')
         .send({
-          plan: 'inicia',
+          plan: 'recepcion',
           period: 'anual',
           currency: 'PEN',
           buyer,

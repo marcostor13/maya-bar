@@ -54,13 +54,13 @@ describe('Cupones de implementación (HU100)', () => {
   const quote = (q: Record<string, string>) =>
     http()
       .get('/public/checkout/quote')
-      .query({ plan: 'crece', currency: 'PEN', ...q });
+      .query({ plan: 'recepcion', currency: 'PEN', ...q });
 
   const buy = (email: string, period: string, setup: string, coupon?: string) =>
     http()
       .post('/public/checkout')
       .send({
-        plan: 'crece',
+        plan: 'recepcion',
         period,
         currency: 'PEN',
         buyer: { company: `Empresa ${email}`, name: 'Ana Pérez', email },
@@ -151,7 +151,7 @@ describe('Cupones de implementación (HU100)', () => {
     }).expect(400);
   });
 
-  it('C2 + C4: Crece mensual con Puesta y el cupón → implementación a 390 + IGV, plan intacto y sin descuento pactado', async () => {
+  it('C2 + C4: Recepción IA mensual con Puesta y el cupón → implementación a 890 + IGV, plan intacto y sin descuento pactado', async () => {
     const q = (
       await quote({
         period: 'mensual',
@@ -159,16 +159,16 @@ describe('Cupones de implementación (HU100)', () => {
         coupon: 'verano-hu100',
       }).expect(200)
     ).body as Quote;
-    expect(q.total).toBe(293.82);
+    expect(q.total).toBe(529.82);
     expect(q.discount).toBeUndefined();
     expect(q.setup).toMatchObject({
-      price: 490,
+      price: 990,
       couponDiscount: 100,
       couponCode: 'VERANO-HU100',
-      subtotal: 390,
-      total: 460.2,
+      subtotal: 890,
+      total: 1050.2,
     });
-    expect(q.dueToday).toBe(460.2);
+    expect(q.dueToday).toBe(1050.2);
 
     createPref.mockClear();
     const before = (await coupons.findOne({ code: 'VERANO-HU100' }).lean())!
@@ -184,28 +184,28 @@ describe('Cupones de implementación (HU100)', () => {
     const pref = (
       createPref.mock.calls[0] as [{ items: { unit_price: number }[] }]
     )[0];
-    expect(pref.items.map((i) => i.unit_price)).toEqual([460.2]);
+    expect(pref.items.map((i) => i.unit_price)).toEqual([1050.2]);
     expect((await coupons.findOne({ code: 'VERANO-HU100' }).lean())!.used).toBe(
       before + 1,
     );
 
     issue.mockClear();
-    await approve(`${res.session}:setup`, 460.2);
+    await approve(`${res.session}:setup`, 1050.2);
     await app.get(InvoicingService).drain();
     // R6: el comprobante del pago de la implementación muestra el descuento.
     const inv = issue.mock.calls
       .map((c) => (c as [InvoiceRequest])[0])
-      .find((r) => r.total === 460.2)!;
+      .find((r) => r.total === 1050.2)!;
     expect(inv.description).toContain('Servicio de implementación');
     expect(inv.discount).toBe(100);
-    expect(inv.base).toBe(390);
+    expect(inv.base).toBe(890);
     const s = (await sessions.findOne({ publicId: res.session }).lean())!;
     expect(s.status).toBe('fulfilled');
     expect(s.coupon).toMatchObject({ appliesTo: 'setup', discount: 100 });
     const t = (await tenants.findById(s.tenantId).lean())!;
     expect(t.subscription?.status).toBe('active');
     expect(t.subscription?.discount).toBeUndefined();
-    expect(t.subscription?.amount).toBe(249);
+    expect(t.subscription?.amount).toBe(449);
   });
 
   it('C3: con otro paquete, o desde la cuenta sin implementación, el cupón no aplica', async () => {
@@ -225,7 +225,7 @@ describe('Cupones de implementación (HU100)', () => {
         .get('/billing/checkout/quote')
         .set(bearer(owner))
         .query({
-          plan: 'crece',
+          plan: 'recepcion',
           period: 'mensual',
           currency: 'PEN',
           coupon: 'VERANO-HU100',
@@ -276,7 +276,7 @@ describe('Cupones de implementación (HU100)', () => {
         .post('/billing/checkout')
         .set(bearer(owner))
         .send({
-          plan: 'crece',
+          plan: 'recepcion',
           period: 'mensual',
           currency: 'PEN',
           buyer: {
@@ -308,7 +308,7 @@ describe('Cupones de implementación (HU100)', () => {
     expect(res.dueToday).toBe(res.total);
     const items = (createPref.mock.calls[0] as [{ items: { id: string }[] }])[0]
       .items;
-    expect(items.map((i) => i.id)).toEqual(['crece-annual']);
+    expect(items.map((i) => i.id)).toEqual(['recepcion-annual']);
     await approve(res.session, res.total);
     const tasks = (
       await http()
@@ -330,11 +330,11 @@ describe('Cupones de implementación (HU100)', () => {
     const res = (
       await buy('scp-anual@e2e.test', 'anual', 'puesta', 'IMPL-50').expect(201)
     ).body as Quote & { session: string };
-    // 490 − 249 (10 % del año) = 241; −50 % = 120,5.
+    // 990 − 449 (10 % del año) = 541; −50 % = 270,5.
     expect(res.setup).toMatchObject({
-      couponDiscount: 120.5,
-      discount: 369.5,
-      subtotal: 120.5,
+      couponDiscount: 270.5,
+      discount: 719.5,
+      subtotal: 270.5,
     });
     issue.mockClear();
     await approve(res.session, res.dueToday);
@@ -344,7 +344,7 @@ describe('Cupones de implementación (HU100)', () => {
       .find((r) => r.lines?.length === 2)!;
     expect(req.total).toBe(res.dueToday);
     expect(req.lines![0].discount).toBeUndefined();
-    expect(req.lines![1]).toMatchObject({ discount: 369.5, base: 120.5 });
+    expect(req.lines![1]).toMatchObject({ discount: 719.5, base: 270.5 });
     const s = (await sessions.findOne({ publicId: res.session }).lean())!;
     const t = (await tenants.findById(s.tenantId).lean())!;
     expect(t.subscription?.discount).toBeUndefined();

@@ -2,7 +2,7 @@ import { ContentPage } from '../content.model';
 import { FROM_PRICE, PLAN_FACTS, plansTable } from '../facts';
 
 const UPDATED = '2026-11-25';
-const crece = PLAN_FACTS.find((p) => p.id === 'crece')!;
+const [recepcion, clinica] = PLAN_FACTS;
 const META_PRICING = { label: 'Meta: precios de WhatsApp Business Platform', url: 'https://developers.facebook.com/docs/whatsapp/pricing' };
 
 /** HU80: páginas de funciones. Solo datos verificables del producto. */
@@ -11,9 +11,9 @@ export const FUNCTION_PAGES: ContentPage[] = [
     slug: 'crm-whatsapp',
     kind: 'funcion',
     title: 'CRM para WhatsApp con IA y campañas | Maya CRM',
-    description: `CRM para vender por WhatsApp: bandeja para todo el equipo, agentes de IA, campañas y contactos en un solo lugar. Desde ${FROM_PRICE} al mes.`,
+    description: `CRM para vender por WhatsApp: bandeja para todo el equipo, agentes de IA, contactos y seguimiento en un solo lugar. Desde ${FROM_PRICE} al mes.`,
     h1: 'CRM para WhatsApp: vende por WhatsApp con todo tu equipo y con IA',
-    answer: `Un CRM para WhatsApp guarda cada conversación en la ficha del contacto, deja que varios vendedores atiendan el mismo número y envía campañas a segmentos. Maya CRM suma formularios, eventos, Instagram, Messenger y agentes de IA que responden solos, desde ${FROM_PRICE} al mes por equipo.`,
+    answer: `Un CRM para WhatsApp guarda cada conversación en la ficha del contacto, deja que varios vendedores atiendan el mismo número y registra el seguimiento. Maya CRM suma formularios, eventos, Instagram, Messenger y agentes de IA que responden solos, desde ${FROM_PRICE} al mes por equipo.`,
     updated: UPDATED,
     sections: [
       {
@@ -46,7 +46,7 @@ export const FUNCTION_PAGES: ContentPage[] = [
     ],
     faqs: [
       { q: '¿Necesito la API oficial de WhatsApp para usar Maya CRM?', a: 'Sí. Maya CRM se conecta por la API oficial de WhatsApp Business (Cloud API), que es la que permite varios vendedores en un número, plantillas aprobadas por Meta y campañas masivas. Si no tienes la cuenta, te ayudamos a crearla.' },
-      { q: '¿Varios vendedores pueden atender el mismo número?', a: `Sí. Todas las conversaciones llegan a una bandeja compartida y se asignan a cada vendedor. El plan Crece incluye ${crece.users} usuarios y ${crece.whatsappNumbers} números de WhatsApp.` },
+      { q: '¿Varios vendedores pueden atender el mismo número?', a: `Sí. Todas las conversaciones llegan a una bandeja compartida y se asignan a cada vendedor. ${recepcion.name} incluye ${recepcion.users} usuarios y ${recepcion.whatsappNumbers} número de WhatsApp; ${clinica.name}, ${clinica.users} usuarios y ${clinica.whatsappNumbers} números.` },
       { q: '¿Maya CRM cobra por cada mensaje de WhatsApp?', a: 'No. Los mensajes por la API oficial los cobra Meta directamente según su tarifa de lista; Maya CRM no les suma recargo.' },
       { q: '¿Funciona también con Instagram y Messenger?', a: 'Sí. Todos los planes incluyen la bandeja unificada de WhatsApp, Instagram y Messenger, además de buzones de correo.' },
     ],
@@ -111,7 +111,7 @@ export const FUNCTION_PAGES: ContentPage[] = [
     title: 'Campañas y envío masivo de WhatsApp con API oficial | Maya CRM',
     description: 'Envía campañas de WhatsApp y email a listas o etiquetas, con plantillas aprobadas por Meta, imagen, video o documento, y sin recargo por mensaje.',
     h1: 'Campañas de WhatsApp y email a tus segmentos',
-    answer: 'Una campaña de WhatsApp es un envío a muchos contactos a la vez con una plantilla aprobada por Meta. En Maya CRM eliges la lista o etiqueta, escribes una vez con variables, adjuntas imagen, video o documento y ves el estado de cada envío. Está en los planes Crece y Escala.',
+    answer: 'Una campaña de WhatsApp es un envío a muchos contactos a la vez con una plantilla aprobada por Meta. En Maya CRM eliges la lista o etiqueta, escribes una vez con variables, adjuntas imagen, video o documento y ves el estado de cada envío. Está en el plan Clínica.',
     updated: UPDATED,
     sections: [
       {
@@ -142,7 +142,7 @@ export const FUNCTION_PAGES: ContentPage[] = [
       },
     ],
     faqs: [
-      { q: '¿Qué plan necesito para enviar campañas de WhatsApp?', a: 'Las campañas masivas de WhatsApp están en Crece y Escala. Todos los planes incluyen campañas de email.' },
+      { q: '¿Qué plan necesito para enviar campañas de WhatsApp?', a: 'Las campañas masivas de WhatsApp están en el plan Clínica. Todos los planes incluyen campañas de email.' },
       { q: '¿Por qué necesito una plantilla aprobada por Meta?', a: 'WhatsApp solo permite escribir primero a un contacto, fuera de la ventana de 24 horas desde su último mensaje, con una plantilla aprobada por Meta.' },
       { q: '¿Puedo adjuntar imágenes o documentos?', a: 'Sí. Las plantillas admiten cabecera con imagen, video o documento.' },
       { q: '¿Qué pasa con quien pidió no recibir mensajes?', a: 'Los contactos en la lista de no contactar se excluyen de los envíos.' },
@@ -201,8 +201,8 @@ export const FUNCTION_PAGES: ContentPage[] = [
           'Página pública por evento, lista para compartir, con su propia vista previa en WhatsApp y redes.',
           'Registro con ticket único y aforo bajo control.',
           'Título y descripción generados con inteligencia artificial.',
-          'Check-in de asistentes (planes Crece y Escala).',
-          'Promotores con enlace de referido para saber quién trajo a cada inscrito (plan Escala).',
+          'Check-in de asistentes.',
+          'Promotores con enlace de referido para saber quién trajo a cada inscrito (plan Clínica).',
           'Todo asistente queda como contacto al que puedes volver a escribir.',
         ],
       },
@@ -263,7 +263,7 @@ export const FUNCTION_PAGES: ContentPage[] = [
     faqs: [
       { q: '¿Qué canales puedo conectar?', a: 'WhatsApp (API oficial), Instagram, Messenger y buzones de correo de Gmail, Outlook o IMAP.' },
       { q: '¿Hay app para el celular?', a: 'Sí. La app móvil de Maya CRM envía notificaciones cuando llega un mensaje nuevo.' },
-      { q: '¿Quién ve las conversaciones?', a: 'Quien tiene acceso a la bandeja ve las conversaciones del equipo, y cada conversación se asigna a quien la atiende. Los permisos se configuran por módulo y acción; los roles a medida están en el plan Escala.' },
+      { q: '¿Quién ve las conversaciones?', a: 'Quien tiene acceso a la bandeja ve las conversaciones del equipo, y cada conversación se asigna a quien la atiende. Los permisos se configuran por módulo y acción; los roles a medida están en el plan Clínica.' },
     ],
     related: ['integraciones/whatsapp-instagram-messenger', 'crm-instagram', 'crm-messenger', 'crm-whatsapp', 'agentes-ia-whatsapp', 'comparar/kommo', 'comparar/wati', 'guias/ventana-24-horas-whatsapp', 'guias/glosario-whatsapp-business'],
   },

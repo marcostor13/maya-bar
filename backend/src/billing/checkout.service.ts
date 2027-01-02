@@ -27,7 +27,9 @@ import { docNumberError } from './dto/billing-info.dto';
 import {
   addMonths,
   IGV_RATE,
+  CHECKOUT_PLAN_IDS,
   PLANS,
+  isRetiredPlan,
   priceFor,
   type BillingPeriod,
   type Currency,
@@ -179,7 +181,7 @@ export class CheckoutService implements OnModuleInit {
     if (coupon?.trim())
       await this.coupons?.assertReferralAllowed(coupon, tenantId);
     const { q: priced, setupCoupon } = await this.applyCoupon(
-      this.quote(plan, period, currency),
+      this.quote(plan, period, currency, await this.ownsPlan(tenantId, plan)),
       coupon,
       setupId,
     );
@@ -335,14 +337,41 @@ export class CheckoutService implements OnModuleInit {
       .exec();
   }
 
-  quote(plan: string, period: string, currency: string): Quote {
+  /**
+   * Un plan retirado (HU153) solo lo paga la empresa que ya lo tiene puesto,
+   * también si se lo activó el superadmin: conserva su precio. Las cuentas
+   * nuevas nacen con un plan en venta.
+   */
+  private async ownsPlan(
+    tenantId: string | undefined,
+    plan: string,
+  ): Promise<boolean> {
+    if (!tenantId || !this.tenants || !isRetiredPlan(plan)) return false;
+    const t = await this.tenants
+      .findById(tenantId)
+      .select('plan')
+      .lean()
+      .exec();
+    return t?.plan === plan;
+  }
+
+  quote(
+    plan: string,
+    period: string,
+    currency: string,
+    retiredAllowed = false,
+  ): Quote {
     const p = PERIOD_ALIASES[period];
     if (
-      !['inicia', 'crece', 'escala'].includes(plan) ||
+      !(CHECKOUT_PLAN_IDS as readonly string[]).includes(plan) ||
       !p ||
       !['PEN', 'USD'].includes(currency)
     )
       throw new BadRequestException('Plan, periodo o moneda no válidos');
+    if (isRetiredPlan(plan) && !retiredAllowed)
+      throw new BadRequestException(
+        'Ese plan ya no está a la venta: elige Recepción IA o Clínica',
+      );
     return quoteFor(plan as PlanId, p, currency as Currency);
   }
 
@@ -428,7 +457,12 @@ export class CheckoutService implements OnModuleInit {
     // La implementación va con la primera compra, no con las renovaciones (HU55).
     if (dto.setup && !ctx.renewal)
       ctx = { ...ctx, setupId: dto.setup, setupFirst: isPublic };
-    let q = this.quote(dto.plan, dto.period, dto.currency);
+    let q = this.quote(
+      dto.plan,
+      dto.period,
+      dto.currency,
+      await this.ownsPlan(ctx.tenantId, dto.plan),
+    );
     if (!dto.coupon?.trim() || !this.coupons)
       return this.open(
         await this.withAddons(q, ctx.tenantId),

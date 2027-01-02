@@ -2,8 +2,8 @@ import { ContentPage } from '../content.model';
 import { FROM_PRICE, PLAN_FACTS, type PlanFact } from '../facts';
 
 const UPDATED = '2026-12-03';
-const [INICIA, CRECE, ESCALA] = PLAN_FACTS;
-/** "Crece (US$ 79 o S/ 249 al mes, 5 usuarios)", desde el catálogo. */
+const [RECEPCION, CLINICA] = PLAN_FACTS;
+/** "Recepción IA (US$ 139 o S/ 449 al mes, 5 usuarios)", desde el catálogo. */
 const plan = (p: PlanFact) => `${p.name} (US$ ${p.usd} o S/ ${p.pen} al mes, ${p.users} usuarios)`;
 
 /** HU81: páginas por industria. Flujo formulario → WhatsApp → IA → campaña. HU95: cuerpo largo. */
@@ -14,7 +14,7 @@ export const INDUSTRY_PAGES: ContentPage[] = [
     title: 'CRM para inmobiliarias con WhatsApp e IA | Maya CRM',
     description: 'Interesados de portales, ferias y redes en una sola cartera, con asesor asignado, respuesta inmediata por WhatsApp y seguimiento a la vista.',
     h1: 'CRM para inmobiliarias: cada interesado atendido y con su asesor',
-    answer: `Un CRM para inmobiliarias junta en una cartera a los interesados de portales, ferias, anuncios y redes, asigna cada uno a un asesor y registra su seguimiento. Maya CRM suma respuesta inmediata por WhatsApp con un agente de IA que conoce tus proyectos y campañas por proyecto o zona, desde ${FROM_PRICE} al mes por equipo.`,
+    answer: `Un CRM para inmobiliarias junta en una cartera a los interesados de portales, ferias, anuncios y redes, asigna cada uno a un asesor y registra su seguimiento. Maya CRM suma respuesta inmediata por WhatsApp con un agente de IA que conoce tus proyectos y reparto automático, desde ${FROM_PRICE} al mes por equipo.`,
     updated: UPDATED,
     sections: [
       {
@@ -30,7 +30,7 @@ export const INDUSTRY_PAGES: ContentPage[] = [
         h2: '¿Cómo hacer seguimiento a interesados en un inmueble por WhatsApp?',
         paragraphs: [
           'Se hace con una oportunidad por interesado, una etapa del embudo que diga en qué punto está y una tarea con fecha para el siguiente contacto. Así el seguimiento no depende de la memoria del asesor.',
-          'En Maya CRM cada oportunidad muestra la conversación de WhatsApp, el asesor responsable y su próxima tarea. Cuando la tarea vence, el asesor recibe el aviso. Si el interesado no responde, una automatización (planes Crece y Escala) puede escribirle de nuevo a los días y crear una tarea de llamada; la secuencia se detiene sola en cuanto el interesado contesta.',
+          'En Maya CRM cada oportunidad muestra la conversación de WhatsApp, el asesor responsable y su próxima tarea. Cuando la tarea vence, el asesor recibe el aviso. Si el interesado no responde, una automatización puede escribirle de nuevo a los días y crear una tarea de llamada; la secuencia se detiene sola en cuanto el interesado contesta.',
           'Fuera de la ventana de 24 horas que abre cada mensaje del cliente, WhatsApp solo permite escribir con plantillas aprobadas por Meta. Conviene tener listas dos o tres plantillas de seguimiento antes de lanzar un proyecto.',
         ],
       },
@@ -72,9 +72,9 @@ export const INDUSTRY_PAGES: ContentPage[] = [
         h2: 'Lo que más usan las inmobiliarias',
         items: [
           'Etiquetas por proyecto, zona, presupuesto y etapa del interesado.',
-          'Reparto, derivación y reasignación de oportunidades entre asesores (Crece y Escala).',
+          'Reparto, derivación y reasignación de oportunidades entre asesores.',
           'Eventos para lanzamientos y visitas guiadas, con registro y check-in.',
-          'Varias sedes en una cuenta y roles a medida por módulo y acción (Escala).',
+          'Varias sedes en una cuenta y roles a medida por módulo y acción (Clínica).',
         ],
       },
       {
@@ -82,7 +82,7 @@ export const INDUSTRY_PAGES: ContentPage[] = [
         items: [
           'Contactos nuevos por origen: portal, anuncio, formulario o feria.',
           'Oportunidades ganadas y perdidas por periodo y por asesor, con el motivo de cada pérdida.',
-          'Plazo de respuesta: con el reparto automático (Crece y Escala) fijas cuántos minutos tiene el asesor para atender una oportunidad y, si no lo hace, pasa al siguiente o a la bolsa común.',
+          'Plazo de respuesta: con el reparto automático fijas cuántos minutos tiene el asesor para atender una oportunidad y, si no lo hace, pasa al siguiente o a la bolsa común.',
           'Respuesta a cada campaña de lanzamiento o de reactivación.',
           'Conversiones de anuncios: si el interesado llegó por un anuncio de clic a WhatsApp, Maya puede reportar a Meta cuando la oportunidad se califica o se gana, para que la campaña aprenda de las ventas y no solo de los mensajes.',
         ],
@@ -100,12 +100,12 @@ export const INDUSTRY_PAGES: ContentPage[] = [
       {
         h2: '¿Qué plan de Maya CRM conviene a una inmobiliaria?',
         paragraphs: [
-          `Depende del tamaño del equipo. ${plan(INICIA)} sirve para un corredor o una oficina pequeña: incluye ${INICIA.whatsappNumbers} número de WhatsApp y ${INICIA.aiAgents} agente de IA, sin campañas masivas de WhatsApp. ${plan(CRECE)} añade reparto automático, automatizaciones, eventos ${CRECE.events} y campañas de WhatsApp, que es lo que usa el flujo completo de esta página. ${plan(ESCALA)} suma varias sedes, roles a medida y promotores con enlace de referido para ferias y lanzamientos.`,
+          `Depende del tamaño del equipo. ${plan(RECEPCION)} sirve para una oficina con un número de WhatsApp: incluye un agente de IA, reparto automático, automatizaciones y eventos ${RECEPCION.events}, sin campañas masivas de WhatsApp. ${plan(CLINICA)} añade las campañas, que es lo que usa el flujo completo de esta página, y suma varias sedes, roles a medida y promotores con enlace de referido para ferias y lanzamientos. El nombre del plan no limita el rubro.`,
         ],
       },
     ],
     faqs: [
-      { q: '¿Puedo asignar cada interesado a un asesor?', a: 'Sí. Cada oportunidad tiene un asesor responsable, que recibe el aviso de asignación y sus recordatorios. El reparto automático entre asesores está en Crece y Escala.' },
+      { q: '¿Puedo asignar cada interesado a un asesor?', a: 'Sí. Cada oportunidad tiene un asesor responsable, que recibe el aviso de asignación y sus recordatorios. El reparto automático entre asesores está en todos los planes.' },
       { q: '¿El agente de IA puede responder sobre mis proyectos?', a: 'Sí. Le subes las fichas de tus proyectos en PDF y responde con esa información; el asesor puede intervenir en cualquier momento.' },
       { q: '¿Sirve para ferias inmobiliarias?', a: 'Sí. Creas un evento con página y registro, y cada visitante queda como contacto con la feria como origen.' },
     ],
@@ -141,7 +141,7 @@ export const INDUSTRY_PAGES: ContentPage[] = [
         h2: '¿Cómo lograr que más inscritos asistan a la charla informativa?',
         paragraphs: [
           'Con registro previo, un recordatorio automático antes de la charla y un seguimiento distinto para quienes asistieron y para quienes no llegaron.',
-          'Cada charla, clase de prueba u open day es un evento con página, formulario de registro, cupos y ticket con código. Una automatización (Crece y Escala) envía un WhatsApp y un correo 24 horas antes del evento; la plantilla "Recordatorio de evento 24 h antes" viene lista para copiar. El día de la charla, el check-in escanea el código del ticket y marca quién asistió.',
+          'Cada charla, clase de prueba u open day es un evento con página, formulario de registro, cupos y ticket con código. Una automatización envía un WhatsApp y un correo 24 horas antes del evento; la plantilla "Recordatorio de evento 24 h antes" viene lista para copiar. El día de la charla, el check-in escanea el código del ticket y marca quién asistió.',
           'Con esa marca en la lista de inscritos, el asesor llama primero a quienes asistieron y envía la fecha de la siguiente charla a quienes no llegaron.',
         ],
       },
@@ -176,8 +176,8 @@ export const INDUSTRY_PAGES: ContentPage[] = [
         items: [
           'Etiquetas por programa, sede, modalidad y convocatoria.',
           'Eventos con página y registro para charlas, clases de prueba y ferias.',
-          'Campañas de WhatsApp y email por programa (WhatsApp desde el plan Crece).',
-          'Varias sedes en una cuenta con datos separados (Escala).',
+          'Campañas de WhatsApp y email por programa (WhatsApp en el plan Clínica).',
+          'Varias sedes en una cuenta con datos separados (Clínica).',
         ],
       },
       {
@@ -201,7 +201,7 @@ export const INDUSTRY_PAGES: ContentPage[] = [
       {
         h2: '¿Qué plan de Maya CRM conviene a una academia?',
         paragraphs: [
-          `${plan(INICIA)} cubre a una academia pequeña que atiende por un número, con eventos (${INICIA.events}) y sin campañas masivas de WhatsApp. ${plan(CRECE)} añade eventos ${CRECE.events}, automatizaciones, reparto de interesados y campañas de WhatsApp por convocatoria. ${plan(ESCALA)} es para institutos con varias sedes que necesitan datos separados por sede y roles a medida.`,
+          `${plan(RECEPCION)} cubre a una academia que atiende por un número, con eventos ${RECEPCION.events}, automatizaciones y reparto de interesados, sin campañas masivas de WhatsApp. ${plan(CLINICA)} añade campañas de WhatsApp por convocatoria, datos separados por sede y roles a medida. El nombre del plan no limita el rubro.`,
         ],
       },
     ],
@@ -242,7 +242,7 @@ export const INDUSTRY_PAGES: ContentPage[] = [
         h2: '¿Cómo reducir las inasistencias a citas?',
         paragraphs: [
           'Lo que más ayuda es confirmar la cita al agendarla y recordarla la víspera por el mismo WhatsApp en el que el paciente pidió la hora, para que pueda responder ahí si no va a llegar.',
-          'Hoy Maya CRM no envía por sí solo un recordatorio por cada cita: la agenda vive en tu calendario de Google o de Outlook. El recordatorio se envía desde la conversación del paciente o con una campaña de WhatsApp (desde el plan Crece) a la etiqueta de las citas del día siguiente. Fuera de la ventana de 24 horas hace falta una plantilla aprobada por Meta.',
+          'Hoy Maya CRM no envía por sí solo un recordatorio por cada cita: la agenda vive en tu calendario de Google o de Outlook. El recordatorio se envía desde la conversación del paciente o con una campaña de WhatsApp (en el plan Clínica) a la etiqueta de las citas del día siguiente. Fuera de la ventana de 24 horas hace falta una plantilla aprobada por Meta.',
           'Las respuestas del paciente ("no podré ir", "¿puedo cambiar la hora?") llegan a la bandeja compartida y recepción reprograma en el momento.',
         ],
       },
@@ -274,7 +274,7 @@ export const INDUSTRY_PAGES: ContentPage[] = [
       {
         h2: 'Cuidado de los datos',
         paragraphs: [
-          'Los permisos se definen por módulo y acción, de modo que cada persona entra solo a los módulos que necesita (los roles a medida están en el plan Escala). Los datos se pueden exportar y la política de privacidad se rige por la Ley N.° 29733 de Protección de Datos Personales del Perú.',
+          'Los permisos se definen por módulo y acción, de modo que cada persona entra solo a los módulos que necesita (los roles a medida están en el plan Clínica). Los datos se pueden exportar y la política de privacidad se rige por la Ley N.° 29733 de Protección de Datos Personales del Perú.',
           'Maya CRM no es un sistema de historia clínica: no guardes en él diagnósticos ni resultados. Úsalo para la atención comercial y administrativa: consultas, citas, recordatorios y campañas. Quien pide no recibir mensajes pasa a la lista de no contactar y queda fuera de las campañas.',
         ],
       },
@@ -299,13 +299,13 @@ export const INDUSTRY_PAGES: ContentPage[] = [
       {
         h2: '¿Qué plan de Maya CRM conviene a una clínica?',
         paragraphs: [
-          `Un consultorio con una recepcionista puede empezar con ${plan(INICIA)}: ${INICIA.whatsappNumbers} número de WhatsApp y ${INICIA.aiAgents} agente de IA, sin campañas masivas de WhatsApp. ${plan(CRECE)} añade campañas de WhatsApp para recordatorios y temporadas, ${CRECE.aiAgents} agentes de IA y automatizaciones. ${plan(ESCALA)} es para clínicas con varias sedes, roles a medida y bitácora de actividad.`,
+          `Una clínica de una sede puede empezar con ${plan(RECEPCION)}: ${RECEPCION.whatsappNumbers} número de WhatsApp y un agente de IA que responde y agenda en tu calendario, sin campañas masivas de WhatsApp. ${plan(CLINICA)} es para clínicas con varias sedes o equipo comercial: añade campañas de WhatsApp, recuperación de pacientes, agentes de IA ${CLINICA.aiAgents}, roles a medida y bitácora de actividad.`,
         ],
       },
     ],
     faqs: [
       { q: '¿El agente de IA puede dar diagnósticos?', a: 'No debe hacerlo: se configura con instrucciones para informar servicios, horarios y requisitos, y derivar a una persona lo demás.' },
-      { q: '¿Puedo enviar recordatorios masivos?', a: 'Sí, con campañas de WhatsApp (desde el plan Crece) o de email a una lista o etiqueta.' },
+      { q: '¿Puedo enviar recordatorios masivos?', a: 'Sí, con campañas de WhatsApp (en el plan Clínica) o de email a una lista o etiqueta.' },
       { q: '¿Varias recepcionistas pueden atender el mismo WhatsApp?', a: 'Sí. La bandeja es compartida y cada conversación se asigna a quien la atiende.' },
     ],
     related: ['bandeja-unificada', 'agentes-ia-whatsapp', 'campanas-whatsapp', 'crm-whatsapp', 'guias/agente-ia-whatsapp-ventas'],
@@ -316,7 +316,7 @@ export const INDUSTRY_PAGES: ContentPage[] = [
     title: 'CRM para productoras de eventos con registro y WhatsApp',
     description: 'Landing por evento, registro con ticket, promotores con enlace de referido, check-in y campañas al público que ya asistió.',
     h1: 'Para productoras de eventos: registro, promotores y público que vuelve',
-    answer: 'Un CRM para productoras de eventos publica cada evento con registro y ticket, mide qué promotor trajo a cada asistente y vuelve a venderle al público anterior. Maya CRM da una página por evento, ticket con código único, check-in, enlaces de referido por promotor (plan Escala) y campañas por WhatsApp o email.',
+    answer: 'Un CRM para productoras de eventos publica cada evento con registro y ticket, mide qué promotor trajo a cada asistente y vuelve a venderle al público anterior. Maya CRM da una página por evento, ticket con código único, check-in, enlaces de referido por promotor (plan Clínica) y campañas por WhatsApp o email.',
     updated: UPDATED,
     sections: [
       {
@@ -340,7 +340,7 @@ export const INDUSTRY_PAGES: ContentPage[] = [
         h2: '¿Cómo saber qué promotor vende más entradas?',
         paragraphs: [
           'Dándole a cada promotor su propio enlace de referido: cada inscripción que entra por ese enlace queda atribuida a él.',
-          'Los promotores (plan Escala) tienen un panel propio con sus inscritos y sus métricas por día, semana y mes, pueden escribirles y hacer el check-in de sus asistentes, y solo ven sus propios datos. La productora deja de cruzar listas de Excel para pagar comisiones.',
+          'Los promotores (plan Clínica) tienen un panel propio con sus inscritos y sus métricas por día, semana y mes, pueden escribirles y hacer el check-in de sus asistentes, y solo ven sus propios datos. La productora deja de cruzar listas de Excel para pagar comisiones.',
         ],
       },
       {
@@ -349,7 +349,7 @@ export const INDUSTRY_PAGES: ContentPage[] = [
           head: ['Cuándo', 'Qué pasa'],
           rows: [
             ['Al registrarse', 'El inscrito recibe su ticket con código único'],
-            ['24 horas antes', 'Una automatización (Crece y Escala) envía el recordatorio por WhatsApp y correo; la plantilla viene lista para copiar'],
+            ['24 horas antes', 'Una automatización envía el recordatorio por WhatsApp y correo; la plantilla viene lista para copiar'],
             ['El día del evento', 'El equipo hace el check-in escaneando el código del ticket'],
             ['Después', 'Campaña al público que asistió con la fecha del próximo evento'],
           ],
@@ -367,8 +367,8 @@ export const INDUSTRY_PAGES: ContentPage[] = [
       {
         h2: 'Funciones clave',
         items: [
-          'Eventos ilimitados con página pública, registro y check-in (Crece y Escala).',
-          'Promotores con enlace de referido, panel propio y datos aislados (Escala).',
+          'Eventos ilimitados con página pública, registro y check-in.',
+          'Promotores con enlace de referido, panel propio y datos aislados (Clínica).',
           'Dominio propio para la página del evento.',
           'Campañas de WhatsApp y email a quienes ya asistieron.',
         ],
@@ -394,7 +394,7 @@ export const INDUSTRY_PAGES: ContentPage[] = [
       {
         h2: '¿Qué plan de Maya CRM conviene a una productora?',
         paragraphs: [
-          `${plan(INICIA)} incluye eventos (${INICIA.events}), sin campañas masivas de WhatsApp. ${plan(CRECE)} tiene eventos ${CRECE.events}, automatizaciones para los recordatorios y campañas de WhatsApp al público anterior. ${plan(ESCALA)} suma los promotores con enlace de referido y panel propio, que es lo que necesita una productora que vende a través de una red de promotores.`,
+          `${plan(RECEPCION)} incluye eventos ${RECEPCION.events} y automatizaciones para los recordatorios, sin campañas masivas de WhatsApp. ${plan(CLINICA)} suma las campañas de WhatsApp al público anterior y los promotores con enlace de referido y panel propio, que es lo que necesita una productora que vende a través de una red de promotores. El nombre del plan no limita el rubro.`,
         ],
       },
     ],

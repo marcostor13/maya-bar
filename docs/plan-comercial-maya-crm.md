@@ -1,5 +1,8 @@
 # Plan comercial Maya CRM — precios, implementación y roadmap de rentabilidad
 
+> **Precios desactualizados (2027-01-01).** Las cifras y los planes Inicia, Crece y Escala de este documento ya no se venden.
+> Los vigentes están en `backend/src/billing/plans.catalog.ts`; los de antes, en `docs/precios-anteriores.md`.
+
 _Fecha: 2026-09-28. Fuentes de mercado y competencia al final. Cifras con (?) no están confirmadas en fuente oficial._
 
 ---

@@ -7,64 +7,33 @@
   },
   "plans": [
     {
-      "id": "inicia",
-      "name": "Inicia",
+      "id": "recepcion",
+      "name": "Recepción IA",
       "custom": false,
       "prices": {
         "PEN": {
-          "monthly": 99,
-          "quarterly": 282,
-          "annual": 990
+          "monthly": 449,
+          "quarterly": 1280,
+          "annual": 4490
         },
         "USD": {
-          "monthly": 29,
-          "quarterly": 83,
-          "annual": 290
-        }
-      },
-      "limits": {
-        "users": 2,
-        "whatsappNumbers": 1,
-        "contacts": 2000,
-        "mailboxes": 1,
-        "aiAgents": 1,
-        "activeEvents": 1,
-        "campaignEmailsPerMonth": 1000,
-        "aiCreditsPerMonth": 500
-      },
-      "features": [
-        "prospecting"
-      ]
-    },
-    {
-      "id": "crece",
-      "name": "Crece",
-      "custom": false,
-      "prices": {
-        "PEN": {
-          "monthly": 249,
-          "quarterly": 710,
-          "annual": 2490
-        },
-        "USD": {
-          "monthly": 79,
-          "quarterly": 225,
-          "annual": 790
+          "monthly": 139,
+          "quarterly": 396,
+          "annual": 1390
         }
       },
       "limits": {
         "users": 5,
-        "whatsappNumbers": 2,
+        "whatsappNumbers": 1,
         "contacts": 15000,
         "mailboxes": 3,
-        "aiAgents": 3,
+        "aiAgents": 1,
         "activeEvents": null,
         "campaignEmailsPerMonth": 10000,
         "aiCreditsPerMonth": 3000
       },
       "features": [
         "prospecting",
-        "whatsapp-campaigns",
         "events",
         "analytics-full",
         "lead-routing",
@@ -72,19 +41,19 @@
       ]
     },
     {
-      "id": "escala",
-      "name": "Escala",
+      "id": "clinica",
+      "name": "Clínica",
       "custom": false,
       "prices": {
         "PEN": {
-          "monthly": 549,
-          "quarterly": 1565,
-          "annual": 5490
+          "monthly": 799,
+          "quarterly": 2277,
+          "annual": 7990
         },
         "USD": {
-          "monthly": 169,
-          "quarterly": 482,
-          "annual": 1690
+          "monthly": 249,
+          "quarterly": 710,
+          "annual": 2490
         }
       },
       "limits": {
@@ -209,16 +178,16 @@
         "id": "puesta",
         "name": "Puesta en marcha",
         "price": {
-          "PEN": 490,
-          "USD": 149
+          "PEN": 990,
+          "USD": 299
         }
       },
       {
         "id": "pro",
         "name": "Implementación Pro",
         "price": {
-          "PEN": 1490,
-          "USD": 449
+          "PEN": 1990,
+          "USD": 599
         }
       }
     ]

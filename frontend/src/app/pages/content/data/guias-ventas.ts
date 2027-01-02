@@ -9,8 +9,8 @@ import { COMPETITORS as C, COMPETITORS_REVIEWED, EXTRA_USER_USD, PLAN_FACTS, WA_
  */
 const PUBLISHED = '2026-11-28';
 const UPDATED = '2026-12-03';
-const [inicia, crece, escala] = PLAN_FACTS;
-const maya = (p: typeof inicia) => `US$ ${p.usd} (S/ ${p.pen}) al mes con ${p.users} usuarios`;
+const [recepcion, clinica] = PLAN_FACTS;
+const maya = (p: typeof recepcion) => `US$ ${p.usd} (S/ ${p.pen}) al mes con ${p.users} usuarios`;
 
 /** Planes con precio publicado, en el orden del catálogo. */
 const PRICED = CATALOG.plans.filter((p) => !p.custom && p.prices);
@@ -73,7 +73,7 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
     title: 'Alternativas a Kommo para vender por WhatsApp (2026)',
     description: 'Si Kommo te sale caro por usuario o no quieres pagar 6 meses por adelantado: Maya CRM, Leadsales, Wati y HubSpot comparados, con precios y fuentes.',
     h1: 'Alternativas a Kommo: qué CRM usar si vendes por WhatsApp',
-    answer: `Las alternativas a Kommo más usadas en Latinoamérica para vender por WhatsApp son Maya CRM, Leadsales, Wati y HubSpot. Kommo cobra por usuario y pide 6 meses mínimos; Maya CRM cobra por equipo (${crece.name}: ${maya(crece)}), sin permanencia y con la API oficial y agentes de IA incluidos.`,
+    answer: `Las alternativas a Kommo más usadas en Latinoamérica para vender por WhatsApp son Maya CRM, Leadsales, Wati y HubSpot. Kommo cobra por usuario y pide 6 meses mínimos; Maya CRM cobra por equipo (${recepcion.name}: ${maya(recepcion)}), sin permanencia y con la API oficial y agentes de IA incluidos.`,
     updated: UPDATED,
     published: PUBLISHED,
     sections: [
@@ -90,7 +90,7 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
         table: {
           head: ['CRM', 'Cómo cobra', 'WhatsApp', 'Conviene si…'],
           rows: [
-            ['Maya CRM', `Por equipo: ${maya(inicia)}; ${maya(crece)}; ${maya(escala)}`, 'API oficial, en todos los planes', 'Quieres un precio fijo para el equipo, sin permanencia, con IA, formularios, eventos y campañas'],
+            ['Maya CRM', `Por equipo: ${maya(recepcion)}; ${maya(clinica)}`, 'API oficial, en todos los planes', 'Quieres un precio fijo para el equipo, sin permanencia, con IA, formularios y eventos; campañas de WhatsApp en Clínica'],
             [C.leadsales.name, C.leadsales.price, C.leadsales.whatsapp, 'Buscas un CRM de WhatsApp por cuenta y no necesitas IA'],
             [C.wati.name, C.wati.price, C.wati.whatsapp, 'Lo principal son los envíos masivos por la API'],
             [C.hubspot.name, C.hubspot.price, C.hubspot.whatsapp, 'Tu venta es por email y web y usas sus integraciones'],
@@ -104,7 +104,7 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
           head: ['', 'Al mes', 'Compromiso'],
           rows: [
             [`${C.kommo.name} (Base)`, `US$ ${5 * KOMMO_USER_USD}`, '6 meses mínimo'],
-            [`Maya CRM ${crece.name}`, `US$ ${crece.usd}`, 'Mes a mes'],
+            [`Maya CRM ${recepcion.name}, con agente de IA`, `US$ ${recepcion.usd}`, 'Mes a mes'],
           ],
           note: `${REVIEW_NOTE} En los dos casos, Meta cobra aparte los mensajes de WhatsApp que envías.`,
         },
@@ -183,7 +183,7 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
       },
     ],
     faqs: [
-      { q: '¿Cuál es la alternativa más barata a Kommo?', a: `Para un equipo pequeño, Maya CRM: ${maya(inicia)}, por equipo y sin permanencia.` },
+      { q: '¿Cuál es la alternativa más barata a Kommo?', a: `Por precio de entrada, Wati (Growth, desde US$ 59 al mes más cargos por mensaje). Maya CRM parte en ${maya(recepcion)}: cuesta más para un equipo pequeño, pero incluye el agente de IA, se paga mes a mes y no sube por vendedor hasta ${recepcion.users} usuarios.` },
       { q: '¿Puedo usar el mismo número de WhatsApp?', a: 'Sí. Un número solo puede estar conectado a la API oficial desde una plataforma a la vez, así que primero lo desconectas de Kommo y luego lo conectas en Maya CRM.' },
       { q: '¿Pierdo mis contactos al cambiarme?', a: 'No, si los exportas de Kommo a CSV y los importas en el nuevo CRM. El historial de chats anterior se queda en Kommo.' },
     ],
@@ -196,7 +196,7 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
     title: 'Mejores CRM con WhatsApp para pymes en Perú (2026)',
     description: 'Comparamos Maya CRM, Kommo, HubSpot, Leadsales y Wati: precio, API oficial de WhatsApp, IA y para quién conviene cada uno. Con fuentes.',
     h1: 'Los mejores CRM con WhatsApp para pymes en Perú en 2026',
-    answer: `Los mejores CRM con WhatsApp para pymes en Perú son Maya CRM, Kommo, HubSpot, Leadsales y Wati. Maya CRM cobra por equipo desde ${maya(inicia)} e incluye IA; Kommo cobra por usuario; HubSpot trae WhatsApp desde Professional; Leadsales cobra por cuenta y Wati se centra en la API.`,
+    answer: `Los mejores CRM con WhatsApp para pymes en Perú son Maya CRM, Kommo, HubSpot, Leadsales y Wati. Maya CRM cobra por equipo desde ${maya(recepcion)} e incluye IA; Kommo cobra por usuario; HubSpot trae WhatsApp desde Professional; Leadsales cobra por cuenta y Wati se centra en la API.`,
     updated: UPDATED,
     published: PUBLISHED,
     sections: [
@@ -205,7 +205,7 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
         table: {
           head: ['CRM', 'Precio de entrada', 'WhatsApp', 'Conviene si…'],
           rows: [
-            ['Maya CRM', maya(inicia), 'API oficial, en todos los planes', 'Vendes por WhatsApp con un equipo pequeño y quieres IA, formularios, eventos y campañas en un solo lugar'],
+            ['Maya CRM', maya(recepcion), 'API oficial, en todos los planes', 'Vendes por WhatsApp con un equipo pequeño y quieres IA, formularios y eventos en un solo lugar; las campañas de WhatsApp son del plan Clínica'],
             [C.kommo.name, C.kommo.price, C.kommo.whatsapp, 'Quieres un embudo visual muy probado y no te pesa pagar por usuario ni el periodo mínimo'],
             [C.hubspot.name, C.hubspot.price, C.hubspot.whatsapp, 'Tu venta es sobre todo por email y web y necesitas su ecosistema de integraciones'],
             [C.leadsales.name, C.leadsales.price, C.leadsales.whatsapp, 'Buscas un CRM mexicano para WhatsApp con varios agentes en una cuenta'],
@@ -228,14 +228,13 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
       {
         h2: '¿Qué CRM con WhatsApp conviene según el tamaño de tu equipo?',
         paragraphs: [
-          'El tamaño del equipo decide buena parte del costo, porque unos CRM cobran por usuario y otros por equipo o por cuenta. Con uno o dos vendedores casi cualquier opción sale barata; a partir de cinco, la diferencia entre cobrar por usuario y cobrar por equipo se nota cada mes.',
+          'El tamaño del equipo decide buena parte del costo, porque unos CRM cobran por usuario y otros por equipo o por cuenta. Con uno o dos vendedores lo más barato es pagar por usuario; con equipos más grandes, el precio por equipo se acerca o queda por debajo.',
         ],
         table: {
           head: ['Equipo', 'Plan de Maya CRM que alcanza', `${C.kommo.name} con su precio de entrada`, 'Qué priorizar'],
           rows: [
-            [`Hasta ${inicia.users} vendedores`, `${inicia.name}: ${maya(inicia)}`, `US$ ${2 * KOMMO_USER_USD} al mes con 2 usuarios`, 'Una bandeja ordenada, respuestas rápidas y un agente de IA que atienda de noche'],
-            [`Hasta ${crece.users} vendedores`, `${crece.name}: ${maya(crece)}`, `US$ ${5 * KOMMO_USER_USD} al mes con 5 usuarios`, 'Reparto automático de leads, campañas por WhatsApp y automatizaciones de seguimiento'],
-            [`Hasta ${escala.users} vendedores`, `${escala.name}: ${maya(escala)}`, `US$ ${12 * KOMMO_USER_USD} al mes con 12 usuarios`, 'Varios números, roles a medida, reportes completos y control de quién hace qué'],
+            [`Hasta ${recepcion.users} vendedores`, `${recepcion.name}: ${maya(recepcion)}`, `US$ ${5 * KOMMO_USER_USD} al mes con 5 usuarios`, 'Un agente de IA que responda de noche, la agenda conectada y el reparto automático'],
+            [`Hasta ${clinica.users} vendedores`, `${clinica.name}: ${maya(clinica)}`, `US$ ${12 * KOMMO_USER_USD} al mes con 12 usuarios`, 'Campañas por WhatsApp, varios números y sedes, roles a medida y control de quién hace qué'],
           ],
           note: `${REVIEW_NOTE} Kommo pide además un periodo mínimo de 6 meses. Precios de Maya CRM sin IGV.`,
         },
@@ -268,7 +267,7 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
       {
         h2: 'Cuánto pagarías con 5 vendedores',
         paragraphs: [
-          `Con 5 vendedores, Maya CRM Crece cuesta ${maya(crece)}: el precio no cambia por vendedor hasta ese límite. En Kommo, con su precio de entrada por usuario, serían 5 × US$ 25 = US$ 125 al mes, con el periodo mínimo de 6 meses. En HubSpot Starter, 5 asientos a precio de lista son US$ 100 al mes, pero sin el canal de WhatsApp, que empieza en Professional.`,
+          `Con 5 vendedores, Maya CRM ${recepcion.name} cuesta ${maya(recepcion)}, con el agente de IA incluido: el precio no cambia por vendedor hasta ese límite. En Kommo, con su precio de entrada por usuario, serían 5 × US$ 25 = US$ 125 al mes, con el periodo mínimo de 6 meses. En HubSpot Starter, 5 asientos a precio de lista son US$ 100 al mes, pero sin el canal de WhatsApp, que empieza en Professional.`,
           'Además, con la API oficial pagas a Meta por los mensajes que tú envías según su categoría; lo que te escriben los clientes no se cobra y los primeros 1.000 mensajes de servicio al mes por número son gratis.',
         ],
       },
@@ -305,7 +304,7 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
       },
     ],
     faqs: [
-      { q: '¿Cuál es el CRM con WhatsApp más barato en Perú?', a: `Entre los revisados, Maya CRM tiene el precio de entrada más bajo por equipo (${maya(inicia)}). Kommo empieza en US$ 25, pero por cada usuario.` },
+      { q: '¿Cuál es el CRM con WhatsApp más barato en Perú?', a: `Entre los revisados, el precio de entrada más bajo es el de Kommo (US$ 25 por usuario, con 6 meses mínimos), seguido de Wati. Maya CRM parte en ${maya(recepcion)}: no es el más barato, pero incluye el agente de IA y se paga por equipo.` },
       { q: '¿Necesito la API oficial de WhatsApp?', a: 'Para campañas masivas, plantillas y varios agentes en un mismo número, sí. Maya CRM trabaja solo con la API oficial y te ayuda a crear la cuenta si aún no la tienes.' },
       { q: '¿Qué CRM tiene IA que responda por WhatsApp?', a: 'Maya CRM incluye agentes de IA en todos sus planes. Kommo incluye IA por créditos y Leadsales vende su agente aparte, según sus páginas de precios.' },
       { q: '¿Puedo probar Maya CRM antes de pagar?', a: 'Sí. Puedes abrir la demo con datos de ejemplo sin registrarte, o pedir una demo en vivo por WhatsApp.' },
@@ -676,7 +675,7 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
       {
         h2: 'Campañas por tandas en Maya CRM',
         paragraphs: [
-          `Las campañas masivas de WhatsApp de Maya CRM (desde el plan ${CAMPAIGNS_PLAN}, ${maya(crece)}) se envían en segundo plano por lotes, saltan a los contactos que pidieron no recibir mensajes y muestran qué se envió, qué falló y a quién se saltó, destinatario por destinatario.`,
+          `Las campañas masivas de WhatsApp de Maya CRM (desde el plan ${CAMPAIGNS_PLAN}, ${maya(clinica)}) se envían en segundo plano por lotes, saltan a los contactos que pidieron no recibir mensajes y muestran qué se envió, qué falló y a quién se saltó, destinatario por destinatario.`,
           'La lista de no contactar vive aparte de la ficha del contacto, así que sobrevive a las importaciones: si vuelves a subir un archivo con alguien que se dio de baja, sigue sin recibir mensajes. Para armar las tandas, segmenta la campaña con listas y etiquetas.',
         ],
       },
@@ -925,7 +924,7 @@ export const SALES_GUIDE_PAGES: ContentPage[] = [
       { q: '¿Necesito saber programar?', a: 'No. En Maya CRM el agente se configura con texto y documentos desde el panel.' },
       { q: '¿El agente puede equivocarse?', a: 'Sí, como todo modelo de lenguaje. Por eso se le dan documentos, un mensaje de respaldo cuando no sabe y reglas para pasar a una persona; conviene revisar sus respuestas al inicio.' },
       { q: '¿Puede agendar citas?', a: 'Sí. Conectado a Google Calendar u Outlook, consulta los horarios libres y agenda la cita en la conversación.' },
-      { q: `¿Cuántos agentes puedo tener?`, a: `Depende del plan: ${inicia.name}, ${inicia.aiAgents}; ${crece.name}, ${crece.aiAgents}; ${escala.name}, ${escala.aiAgents}.` },
+      { q: `¿Cuántos agentes puedo tener?`, a: `Depende del plan: ${recepcion.name}, ${recepcion.aiAgents}; ${clinica.name}, ${clinica.aiAgents}.` },
     ],
     related: ['agentes-ia-whatsapp', 'guias/responder-leads-rapido', 'industrias/clinicas', 'guias/ventana-24-horas-whatsapp'],
   },

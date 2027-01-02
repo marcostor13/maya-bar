@@ -16,9 +16,11 @@ export const PERIOD_LABEL: Record<string, string> = {
 };
 
 export const PLAN_OPTIONS = [
-  { id: 'inicia', name: 'Inicia' },
-  { id: 'crece', name: 'Crece' },
-  { id: 'escala', name: 'Escala' },
+  { id: 'recepcion', name: 'Recepción IA' },
+  { id: 'clinica', name: 'Clínica' },
+  { id: 'inicia', name: 'Inicia (anterior)' },
+  { id: 'crece', name: 'Crece (anterior)' },
+  { id: 'escala', name: 'Escala (anterior)' },
   { id: 'empresa', name: 'Empresa' },
 ] as const;
 

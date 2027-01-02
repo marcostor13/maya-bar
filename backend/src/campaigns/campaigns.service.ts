@@ -639,7 +639,7 @@ export class CampaignsService implements OnModuleInit {
     if (campaign.targeting === 'tags' && !campaign.recipientTags?.length)
       throw new BadRequestException('Elige al menos una etiqueta');
 
-    // Campañas masivas de WhatsApp desde el plan Crece (HU42), también al reenviar.
+    // Campañas masivas de WhatsApp según el plan (HU42), también al reenviar.
     if (campaign.type === 'whatsapp')
       await this.limits?.assertFeature(tenantId, 'whatsapp-campaigns');
 

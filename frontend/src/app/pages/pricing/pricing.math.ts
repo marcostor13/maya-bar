@@ -3,7 +3,7 @@ import { PLANS, fmt } from '../landing/landing.data';
 
 export type Billing = 'monthly' | 'quarterly' | 'annual';
 export type Money = 'usd' | 'pen';
-export type PaidPlanId = 'inicia' | 'crece' | 'escala';
+export type PaidPlanId = 'recepcion' | 'clinica';
 export type SetupId = 'puesta' | 'pro';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;

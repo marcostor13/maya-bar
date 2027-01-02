@@ -228,7 +228,7 @@ export class CouponsAdminComponent implements OnInit {
   readonly TicketPercent = TicketPercent;
   readonly planName = planName;
   readonly periodLabel = PERIOD_LABEL;
-  readonly planIds = ['inicia', 'crece', 'escala'];
+  readonly planIds = ['recepcion', 'clinica', 'inicia', 'crece', 'escala'];
   readonly periodIds = ['monthly', 'quarterly', 'annual'];
   readonly setupIds = [
     { id: 'puesta', name: 'Puesta en marcha' },

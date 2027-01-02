@@ -10,7 +10,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Cron } from '@nestjs/schedule';
 import { Model, Types } from 'mongoose';
 import { MailService } from '../mail/mail.service';
-import { PLANS, PLAN_IDS } from '../billing/plans.catalog';
+import { PLANS, SOLD_PLAN_IDS } from '../billing/plans.catalog';
 import { SETUP_PACKAGES } from '../billing/setup.catalog';
 import { GuideWriter, type GuideBrief } from './guide-writer';
 import { parseSitemap } from './seo-analysis';
@@ -81,7 +81,7 @@ export function publishProblems(slug: string, p: GuidePage): string[] {
 
 /** Datos del producto que la guía puede usar (del catálogo, nunca inventados). */
 export function productFacts(): string {
-  const plans = PLAN_IDS.map((id) => {
+  const plans = [...SOLD_PLAN_IDS, 'empresa' as const].map((id) => {
     const p = PLANS[id];
     const price = p.monthly
       ? `S/ ${p.monthly.PEN} + IGV al mes (US$${p.monthly.USD})`
@@ -96,6 +96,7 @@ export function productFacts(): string {
   return [
     'Planes (sin permanencia; anual: pagas 10 meses y recibes 12; trimestral: 5 % menos):',
     ...plans,
+    'Recepción IA NO incluye campañas masivas de WhatsApp, recuperación de clientes, varias sedes ni roles a medida: son del plan Clínica, que sirve para cualquier rubro.',
     'Implementación obligatoria en toda cuenta nueva (en mensual, hoy se paga solo la implementación y el plan desde el mes siguiente):',
     ...setups,
     'No hay prueba gratis: hay una demo para mirar en https://mayacrm.site/demo y una demo guiada de 30 minutos.',

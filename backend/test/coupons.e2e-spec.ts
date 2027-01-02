@@ -41,7 +41,7 @@ describe('Precio fundador y cupones (HU54)', () => {
     http()
       .post('/public/checkout')
       .send({
-        plan: 'crece',
+        plan: 'recepcion',
         period,
         currency: 'PEN',
         buyer: { company: `Empresa ${email}`, name: 'Ana Pérez', email },
@@ -97,12 +97,12 @@ describe('Precio fundador y cupones (HU54)', () => {
     expect(f).toMatchObject({ active: true, remaining: 30 });
   });
 
-  it('C1: Crece anual con FUNDADOR = 2.490 × 0,7 = S/ 1.743 + IGV en el checkout, la suscripción y el comprobante', async () => {
+  it('C1: Recepción IA anual con FUNDADOR = 4.490 × 0,7 = S/ 3.143 + IGV en el checkout, la suscripción y el comprobante', async () => {
     const q = (
       await http()
         .get('/public/checkout/quote')
         .query({
-          plan: 'crece',
+          plan: 'recepcion',
           period: 'anual',
           currency: 'PEN',
           coupon: 'fundador',
@@ -116,21 +116,21 @@ describe('Precio fundador y cupones (HU54)', () => {
       total: number;
     };
     expect(q).toMatchObject({
-      listSubtotal: 2490,
-      discount: 747,
-      subtotal: 1743,
-      igv: 313.74,
-      total: 2056.74,
+      listSubtotal: 4490,
+      discount: 1347,
+      subtotal: 3143,
+      igv: 565.74,
+      total: 3708.74,
     });
 
     const res = (
       await buy('fundador1@e2e.test', 'anual', 'FUNDADOR').expect(201)
     ).body as { session: string; total: number };
-    expect(res.total).toBe(2056.74);
+    expect(res.total).toBe(3708.74);
     const item = (
       createPref.mock.calls.at(-1) as [{ items: { unit_price: number }[] }]
     )[0].items[0];
-    expect(item.unit_price).toBe(2056.74);
+    expect(item.unit_price).toBe(3708.74);
     expect((await coupons.findOne({ code: 'FUNDADOR' }).lean())!.used).toBe(1);
 
     await approve(res.session, res.total);
@@ -138,7 +138,7 @@ describe('Precio fundador y cupones (HU54)', () => {
     expect(t.subscription).toMatchObject({
       status: 'active',
       period: 'annual',
-      amount: 1743,
+      amount: 3143,
       discount: { code: 'FUNDADOR', type: 'percent', value: 30 },
     });
     expect(t.subscription!.discount!.endsAt).toBeUndefined();
@@ -147,16 +147,16 @@ describe('Precio fundador y cupones (HU54)', () => {
     const req = (
       issue.mock.calls.at(-1) as [Parameters<typeof NubefactProvider.body>[0]]
     )[0];
-    expect(req.discount).toBe(747);
+    expect(req.discount).toBe(1347);
     const body = NubefactProvider.body(req) as Record<string, unknown> & {
       items: Record<string, unknown>[];
     };
-    expect(body.total_descuento).toBe(747);
+    expect(body.total_descuento).toBe(1347);
     expect(body.items[0]).toMatchObject({
-      valor_unitario: 2490,
-      descuento: 747,
-      subtotal: 1743,
-      precio_unitario: 2938.2,
+      valor_unitario: 4490,
+      descuento: 1347,
+      subtotal: 3143,
+      precio_unitario: 5298.2,
     });
     expect(String(body.items[0].descripcion)).toContain(
       'Cupón FUNDADOR (−30 %)',
@@ -167,7 +167,7 @@ describe('Precio fundador y cupones (HU54)', () => {
     const r = await http()
       .get('/public/checkout/quote')
       .query({
-        plan: 'crece',
+        plan: 'recepcion',
         period: 'mensual',
         currency: 'PEN',
         coupon: 'FUNDADOR',
@@ -244,10 +244,10 @@ describe('Precio fundador y cupones (HU54)', () => {
     expect(t.subscription!.discount!.code).toBe('FUNDADOR');
     const ts = app.get(TenantsService);
     await ts.activatePlan(t._id, {
-      plan: 'crece',
+      plan: 'recepcion',
       period: 'annual',
       currency: 'PEN',
-      amount: 1743,
+      amount: 3143,
       renewal: true,
     });
     expect(
@@ -255,10 +255,10 @@ describe('Precio fundador y cupones (HU54)', () => {
     ).toBe('FUNDADOR');
     // Cambia a mensual pagando a precio de lista: FUNDADOR no sigue.
     await ts.activatePlan(t._id, {
-      plan: 'crece',
+      plan: 'recepcion',
       period: 'monthly',
       currency: 'PEN',
-      amount: 249,
+      amount: 449,
     });
     expect(
       (await tenants.findById(t._id).lean())!.subscription!.discount,
@@ -275,15 +275,15 @@ describe('Precio fundador y cupones (HU54)', () => {
     const res = (
       await buy('promo50@e2e.test', 'trimestral', 'PROMO50').expect(201)
     ).body as { session: string; total: number; subtotal: number };
-    expect(res.subtotal).toBe(355);
+    expect(res.subtotal).toBe(640);
     await approve(res.session, res.total);
     const t = (await tenants.findOne({ email: 'promo50@e2e.test' }).lean())!;
-    expect(t.subscription!.amount).toBe(355);
+    expect(t.subscription!.amount).toBe(640);
     const end = new Date(t.subscription!.currentPeriodEnd!);
     expect(new Date(t.subscription!.discount!.endsAt!).getTime()).toBe(
       end.getTime(),
     );
-    // Aviso de renovación 7 días antes: ya a precio de lista (710).
+    // Aviso de renovación 7 días antes: ya a precio de lista (1280).
     createPref.mockClear();
     await app
       .get(SubscriptionLifecycleService)
@@ -291,7 +291,7 @@ describe('Precio fundador y cupones (HU54)', () => {
     const item = (
       createPref.mock.calls.at(-1) as [{ items: { unit_price: number }[] }]
     )[0].items[0];
-    expect(item.unit_price).toBe(837.8);
+    expect(item.unit_price).toBe(1510.4);
     // Y al terminar, el precio pactado vuelve al de lista.
     expect(
       await app
@@ -299,7 +299,7 @@ describe('Precio fundador y cupones (HU54)', () => {
         .expireDiscounts(new Date(end.getTime() + 1000)),
     ).toBe(1);
     const after = (await tenants.findById(t._id).lean())!;
-    expect(after.subscription!.amount).toBe(710);
+    expect(after.subscription!.amount).toBe(1280);
     expect(after.subscription!.discount).toBeUndefined();
   });
 
@@ -341,7 +341,7 @@ describe('Precio fundador y cupones (HU54)', () => {
     await http()
       .get('/public/checkout/quote')
       .query({
-        plan: 'crece',
+        plan: 'recepcion',
         period: 'anual',
         currency: 'PEN',
         coupon: 'VERANO',

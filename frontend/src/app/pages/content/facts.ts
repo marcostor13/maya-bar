@@ -56,12 +56,12 @@ export const PLAN_FACTS: PlanFact[] = CATALOG.plans.filter((p) => !p.custom && p
 const cheapest = PLAN_FACTS[0];
 /** Precio en USD del usuario adicional (complemento del catálogo). */
 export const EXTRA_USER_USD = CATALOG.addons.find((a) => a.id === 'extra_user')?.price?.USD ?? 0;
-/** "US$ 29 (S/ 99)": el precio de entrada. */
+/** "US$ 139 (S/ 449)": el precio de entrada. */
 export const FROM_PRICE = `US$ ${cheapest.usd} (S/ ${cheapest.pen})`;
 
 /** Texto común: cómo se paga. */
 export const PRICING_NOTE =
-  'Precios mensuales sin IGV, por equipo y no por vendedor. El pago trimestral tiene 5 % de descuento y el anual cuesta 10 meses. Sin permanencia y con demo en vivo antes de contratar. Hay plan Empresa a medida.';
+  'Precios mensuales sin IGV, por equipo y no por vendedor. El pago trimestral tiene 5 % de descuento y el anual cuesta 10 meses. Las cuentas nuevas pagan una implementación, una sola vez. Sin permanencia y con demo en vivo antes de contratar. Hay plan Empresa a medida.';
 
 /**
  * Tarifas de lista de Meta para WhatsApp Business Platform en Perú (USD por

@@ -10,8 +10,8 @@ import { COMPETITORS_REVIEWED, EXTRA_USER_USD, PLAN_FACTS, PRICING_NOTE, PlanFac
  * que ya estaban en estas páginas (constantes de abajo).
  */
 const REVIEWED = COMPETITORS_REVIEWED;
-const [inicia, crece, escala] = PLAN_FACTS;
-const maya = (p: typeof inicia) => `US$ ${p.usd} al mes con ${p.users} usuarios`;
+const [recepcion, clinica] = PLAN_FACTS;
+const maya = (p: PlanFact) => `US$ ${p.usd} al mes con ${p.users} usuarios`;
 const NV = 'No verificado';
 const NOTE = 'Datos de la competencia tomados de sus páginas oficiales el 25 de noviembre de 2026. Los precios pueden cambiar; confirma en su web antes de decidir.';
 
@@ -78,7 +78,7 @@ export const COMPARISON_PAGES: ContentPage[] = [
     title: 'Maya CRM vs HubSpot: comparación para vender por WhatsApp',
     description: 'Comparación de Maya CRM y HubSpot en precio, WhatsApp, IA, campañas y eventos. Para quién conviene cada uno, con fuentes oficiales.',
     h1: 'Maya CRM vs HubSpot: cuál conviene si vendes por WhatsApp',
-    answer: `Si vendes por WhatsApp en Latinoamérica, Maya CRM suele convenir más: incluye WhatsApp por la API oficial, IA y formularios desde ${maya(inicia)}, y cobra por equipo. HubSpot conviene a equipos que venden por email y web y necesitan su ecosistema: cobra por asiento y su WhatsApp empieza en planes Professional.`,
+    answer: `Si vendes por WhatsApp en Latinoamérica, Maya CRM suele convenir más: incluye WhatsApp por la API oficial, IA y formularios desde ${maya(recepcion)}, y cobra por equipo. HubSpot sale más barato si no necesitas WhatsApp y conviene a equipos que venden por email y web: cobra por asiento y su WhatsApp empieza en Professional.`,
     updated: REVIEWED,
     sections: [
       {
@@ -86,9 +86,9 @@ export const COMPARISON_PAGES: ContentPage[] = [
         table: {
           head: ['', 'Maya CRM', 'HubSpot (Starter)'],
           rows: [
-            ['Modelo de precio', `Por equipo: desde ${maya(inicia)}`, `Por asiento: lista US$ ${HUBSPOT_SEAT} por asiento al mes en Starter Customer Platform (con promociones temporales)`],
+            ['Modelo de precio', `Por equipo: desde ${maya(recepcion)}`, `Por asiento: lista US$ ${HUBSPOT_SEAT} por asiento al mes en Starter Customer Platform (con promociones temporales)`],
             ['WhatsApp', 'Incluido en todos los planes, por la API oficial de Meta', 'No incluido en Starter; disponible desde Marketing Hub o Service Hub Professional'],
-            ['Campañas de WhatsApp', `Desde Crece (${maya(crece)})`, 'Desde planes Professional'],
+            ['Campañas de WhatsApp', `En ${clinica.name} (${maya(clinica)})`, 'Desde planes Professional'],
             ['Agente de IA que responde', 'Incluido: 1 a ilimitados según plan, con tus documentos', 'Herramientas de IA (Breeze); agente de clientes en Starter: no verificado'],
             ['Email marketing', 'Incluido en todos los planes', 'Incluido en Starter'],
             ['Páginas de eventos con registro', 'Incluido', NV],
@@ -118,17 +118,17 @@ export const COMPARISON_PAGES: ContentPage[] = [
           `Con los precios de lista, HubSpot Starter cuesta US$ ${HUBSPOT_SEAT} por asiento al mes, sin WhatsApp. Maya CRM cobra por equipo: cada plan trae usuarios incluidos y, si te faltan, sumas usuarios adicionales a US$ ${EXTRA_USER_USD} al mes cada uno. La tabla muestra el costo mensual para tres tamaños de equipo.`,
         ],
         table: {
-          head: ['Vendedores', 'HubSpot Starter (sin WhatsApp)', `Maya ${inicia.name}`, `Maya ${crece.name}`, `Maya ${escala.name}`],
-          rows: TEAMS.map((n) => [String(n), usd(n * HUBSPOT_SEAT), mayaFor(inicia, n), mayaFor(crece, n), mayaFor(escala, n)]),
+          head: ['Vendedores', 'HubSpot Starter (sin WhatsApp)', `Maya ${recepcion.name}`, `Maya ${clinica.name}`],
+          rows: TEAMS.map((n) => [String(n), usd(n * HUBSPOT_SEAT), mayaFor(recepcion, n), mayaFor(clinica, n)]),
           note: `${NOTE} ${PRICING_NOTE}`,
         },
       },
       {
         h2: 'Cómo leer esa tabla',
         paragraphs: [
-          `Para 3 vendedores, HubSpot Starter suma ${usd(3 * HUBSPOT_SEAT)} al mes y Maya ${inicia.name} con un usuario adicional ${usd(mayaUsd(inicia, 3))}, ya con WhatsApp incluido. Pero el plan de entrada de Maya no trae campañas masivas de WhatsApp: si las necesitas, el plan que corresponde es ${crece.name}, que cuesta ${usd(crece.usd)} con ${crece.users} usuarios.`,
-          `Para 10 vendedores, la diferencia crece porque HubSpot cobra cada asiento: ${usd(10 * HUBSPOT_SEAT)} al mes en Starter, todavía sin WhatsApp. En Maya, ${crece.name} con usuarios adicionales sale ${usd(mayaUsd(crece, 10))} y ${escala.name}, que ya incluye ${escala.users} usuarios, ${usd(escala.usd)}.`,
-          `${escala.name} suma funciones que no están en los planes menores, como roles a medida, API, registro de actividad, promotores con enlace de referido y el asistente de recuperación de clientes. Si no las necesitas, ${crece.name} con usuarios adicionales cuesta menos. Y si tampoco envías campañas masivas de WhatsApp, ${inicia.name} con usuarios adicionales sale ${usd(mayaUsd(inicia, 10))}, con ${inicia.whatsappNumbers} número${inicia.whatsappNumbers === '1' ? '' : 's'} de WhatsApp y hasta ${inicia.contacts} contactos.`,
+          `Para 3 vendedores, HubSpot Starter suma ${usd(3 * HUBSPOT_SEAT)} al mes, sin WhatsApp. Maya ${recepcion.name} cuesta ${usd(mayaUsd(recepcion, 3))} con ${recepcion.users} usuarios, WhatsApp por la API oficial y un agente de IA que responde y agenda. HubSpot es más barato; la diferencia paga el canal y la atención automática.`,
+          `Para 10 vendedores, HubSpot Starter suma ${usd(10 * HUBSPOT_SEAT)} al mes, todavía sin WhatsApp. En Maya, ${recepcion.name} con usuarios adicionales sale ${usd(mayaUsd(recepcion, 10))} y ${clinica.name}, que ya incluye ${clinica.users} usuarios, ${usd(clinica.usd)}.`,
+          `${clinica.name} suma funciones que no están en ${recepcion.name}: campañas masivas de WhatsApp, varias sedes, roles a medida, API, registro de actividad, promotores con enlace de referido y el asistente de recuperación de clientes. Si no las necesitas, ${recepcion.name} te alcanza, con ${recepcion.whatsappNumbers} número de WhatsApp y hasta ${recepcion.contacts} contactos.`,
         ],
       },
       {
@@ -154,7 +154,7 @@ export const COMPARISON_PAGES: ContentPage[] = [
         h2: 'Para quién no conviene Maya CRM',
         items: [
           'Equipos que venden casi solo por email y web, con ciclos largos, y no usan WhatsApp como canal principal.',
-          'Empresas que dependen de integraciones del ecosistema de HubSpot que Maya no tiene. Maya ofrece API en el plan Escala, pero no reemplaza un marketplace de integraciones.',
+          'Empresas que dependen de integraciones del ecosistema de HubSpot que Maya no tiene. Maya ofrece API en el plan Clínica, pero no reemplaza un marketplace de integraciones.',
           'Quien quiere un plan gratuito permanente: Maya no lo tiene; ofrece una demo en vivo antes de contratar.',
         ],
       },
@@ -181,7 +181,7 @@ export const COMPARISON_PAGES: ContentPage[] = [
     ],
     faqs: [
       { q: '¿HubSpot Starter incluye WhatsApp?', a: 'Según la documentación de HubSpot revisada el 25-11-2026, el canal de WhatsApp requiere Marketing Hub o Service Hub Professional o Enterprise.' },
-      { q: '¿Maya CRM cobra por usuario?', a: `No. Cobra por equipo: Inicia incluye ${inicia.users} usuarios, Crece ${crece.users} y Escala ${escala.users}.` },
+      { q: '¿Maya CRM cobra por usuario?', a: `No. Cobra por equipo: ${recepcion.name} incluye ${recepcion.users} usuarios y ${clinica.name}, ${clinica.users}.` },
       { q: '¿Puedo pasar mis contactos de HubSpot a Maya CRM?', a: 'Sí. Exportas tus contactos a Excel o CSV y los importas en Maya CRM, que detecta las columnas y controla los duplicados.' },
     ],
     related: ['crm-whatsapp', 'comparar/kommo', 'agentes-ia-whatsapp', 'campanas-whatsapp', 'guias/mejores-crm-whatsapp-peru'],
@@ -197,7 +197,7 @@ export const COMPARISON_PAGES: ContentPage[] = [
     title: 'Maya CRM vs Kommo: precios, WhatsApp e IA comparados',
     description: 'Comparación de Maya CRM y Kommo: precio por usuario o por equipo, pago mensual, WhatsApp oficial, IA, campañas, formularios y eventos.',
     h1: 'Maya CRM vs Kommo: comparación honesta',
-    answer: `Para un equipo que quiere pagar mes a mes y por equipo, conviene Maya CRM (${maya(inicia)}); Kommo cobra por usuario, desde US$ ${KOMMO.base} al mes, con un mínimo de 6 meses. Los dos usan la API oficial de WhatsApp, Instagram, Messenger e IA; Maya suma eventos con registro, ticket y check-in.`,
+    answer: `Para un equipo que quiere pagar mes a mes y por equipo, conviene Maya CRM (${maya(recepcion)}, con agente de IA incluido); Kommo cobra por usuario, desde US$ ${KOMMO.base}, con 6 meses mínimos. Los dos usan la API oficial de WhatsApp, Instagram, Messenger e IA; Maya suma eventos con registro, ticket y check-in.`,
     updated: REVIEWED,
     sections: [
       {
@@ -205,12 +205,12 @@ export const COMPARISON_PAGES: ContentPage[] = [
         table: {
           head: ['', 'Maya CRM', 'Kommo'],
           rows: [
-            ['Modelo de precio', `Por equipo: ${maya(inicia)}, ${maya(crece)}, ${maya(escala)}`, `Por usuario: Base US$ ${KOMMO.base}, Advanced US$ ${KOMMO.advanced}, Pro US$ ${KOMMO.pro} al mes`],
+            ['Modelo de precio', `Por equipo: ${maya(recepcion)}, ${maya(clinica)}`, `Por usuario: Base US$ ${KOMMO.base}, Advanced US$ ${KOMMO.advanced}, Pro US$ ${KOMMO.pro} al mes`],
             ['Periodo mínimo', 'Mensual, sin permanencia', 'Desde 6 meses (no hay pago mes a mes)'],
             ['WhatsApp', 'API oficial', 'API oficial'],
             ['Instagram y Messenger', 'Sí', 'Sí (también TikTok)'],
             ['IA', 'Agentes con tus documentos; créditos según plan', 'Créditos de IA por usuario; agentes desde Advanced'],
-            ['Campañas de WhatsApp', 'Desde Crece', 'Desde Advanced'],
+            ['Campañas de WhatsApp', `En el plan ${clinica.name}`, 'Desde Advanced'],
             ['Email marketing', 'Sí, en todos los planes', 'Correo sincronizado y automático; newsletters: no verificado'],
             ['Formularios web', 'Sí', 'Sí'],
             ['Páginas de eventos con registro y ticket', 'Sí', NV],
@@ -222,18 +222,18 @@ export const COMPARISON_PAGES: ContentPage[] = [
       {
         h2: 'Ejemplo de costo para un equipo de 5 personas',
         paragraphs: [
-          `Con Kommo Base, 5 usuarios son 5 × US$ ${KOMMO.base} = US$ ${5 * KOMMO.base} al mes, pagados por adelantado al menos por 6 meses. Con Maya CRM, el plan Crece incluye ${crece.users} usuarios por US$ ${crece.usd} al mes y se puede pagar mes a mes. Los mensajes de WhatsApp por la API oficial se pagan aparte a Meta en ambos casos.`,
+          `Con Kommo Base, 5 usuarios son 5 × US$ ${KOMMO.base} = US$ ${5 * KOMMO.base} al mes, pagados por adelantado al menos por 6 meses. Con Maya CRM, el plan ${recepcion.name} incluye ${recepcion.users} usuarios y el agente de IA por US$ ${recepcion.usd} al mes, y se puede pagar mes a mes. Los mensajes de WhatsApp por la API oficial se pagan aparte a Meta en ambos casos.`,
         ],
       },
       {
         h2: '¿Cuánto cuesta Kommo para 3, 5 y 10 vendedores?',
         paragraphs: [
           `Kommo cuesta lo que pagas por usuario multiplicado por tu equipo: con 10 vendedores, ${usd(10 * KOMMO.base)} al mes en Base y ${usd(10 * KOMMO.advanced)} en Advanced. En Maya CRM cada plan trae usuarios incluidos y los que faltan se suman a US$ ${EXTRA_USER_USD} al mes cada uno.`,
-          `La comparación justa es por funciones: las campañas de WhatsApp están en Kommo desde Advanced y en Maya desde ${crece.name}. Por eso la tabla muestra Kommo Advanced junto a Maya ${crece.name}.`,
+          `La comparación justa es por funciones: los agentes de IA y las campañas de WhatsApp están en Kommo desde Advanced. En Maya, el agente de IA viene en todos los planes y las campañas masivas, en ${clinica.name}. Sin agente de IA, Kommo Base cuesta menos para un equipo pequeño; con agente de IA y 5 vendedores, Kommo Advanced suma ${usd(5 * KOMMO.advanced)} y Maya ${recepcion.name}, ${usd(recepcion.usd)}.`,
         ],
         table: {
-          head: ['Vendedores', 'Kommo Base', 'Kommo Advanced', `Maya ${inicia.name}`, `Maya ${crece.name}`],
-          rows: TEAMS.map((n) => [String(n), usd(n * KOMMO.base), usd(n * KOMMO.advanced), mayaFor(inicia, n), mayaFor(crece, n)]),
+          head: ['Vendedores', 'Kommo Base', 'Kommo Advanced', `Maya ${recepcion.name}`, `Maya ${clinica.name}`],
+          rows: TEAMS.map((n) => [String(n), usd(n * KOMMO.base), usd(n * KOMMO.advanced), mayaFor(recepcion, n), mayaFor(clinica, n)]),
           note: `${NOTE} En los dos casos, Meta cobra aparte los mensajes de WhatsApp.`,
         },
       },
@@ -261,7 +261,7 @@ export const COMPARISON_PAGES: ContentPage[] = [
         paragraphs: [
           'Los dos tienen IA por créditos; la diferencia está en cómo se reparte: Kommo da créditos por usuario y pone los agentes desde Advanced, y Maya incluye agentes en todos los planes con créditos por equipo.',
           `En Maya, los créditos de IA al mes por plan son: ${PLAN_FACTS.map((p) => `${p.name}, ${p.aiCredits}`).join('; ')}. Los agentes responden con tus documentos y eliges el modelo: Claude, OpenAI, Gemini o DeepSeek.`,
-          `Para automatizar el seguimiento, Maya tiene desde ${crece.name} secuencias que envían WhatsApp y email con esperas entre cada paso, se detienen si el contacto responde y respetan un horario de envío. También desde ${crece.name}, el reparto automático de leads asigna cada contacto nuevo por turnos, al vendedor con menos conversaciones abiertas o según un peso por vendedor, respetando su horario.`,
+          `Para automatizar el seguimiento, Maya tiene en todos los planes secuencias que envían WhatsApp y email con esperas entre cada paso, se detienen si el contacto responde y respetan un horario de envío. También en todos los planes, el reparto automático de leads asigna cada contacto nuevo por turnos, al vendedor con menos conversaciones abiertas o según un peso por vendedor, respetando su horario.`,
         ],
       },
       {
@@ -281,7 +281,7 @@ export const COMPARISON_PAGES: ContentPage[] = [
         items: [
           '¿Cuántos vendedores tienes hoy y cuántos en un año? Con Kommo, cada uno suma a la factura.',
           '¿Puedes comprometer 6 meses por adelantado o prefieres pagar mes a mes?',
-          '¿Necesitas campañas masivas de WhatsApp? Compara Kommo Advanced con Maya Crece.',
+          '¿Necesitas campañas masivas de WhatsApp? Compara Kommo Advanced con Maya Clínica.',
           '¿Organizas eventos, webinars o ferias con registro? Maya los incluye.',
           '¿Usas TikTok como canal de ventas?',
           '¿Quieres ver el producto antes? Kommo ofrece 14 días de prueba; Maya, una demo en vivo por WhatsApp.',
@@ -302,7 +302,7 @@ export const COMPARISON_PAGES: ContentPage[] = [
     title: 'Maya CRM vs Leadsales: comparación de precios y WhatsApp',
     description: 'Maya CRM y Leadsales comparados: precio por cuenta, API oficial de WhatsApp, IA, campañas masivas y cómo empezar.',
     h1: 'Maya CRM vs Leadsales: qué incluye cada uno',
-    answer: `Maya CRM conviene si quieres la API oficial de WhatsApp y un agente de IA sin pagar extra: empieza en ${maya(inicia)}. Leadsales cobra por cuenta desde US$ ${LEADSALES.basico.usd} al mes (Básico, ${LEADSALES.basico.users} usuarios), conecta WhatsApp por la vía web en ese plan y cobra el agente de IA aparte.`,
+    answer: `Maya CRM conviene si quieres la API oficial de WhatsApp y un agente de IA en el mismo precio: empieza en ${maya(recepcion)}. Leadsales cobra por cuenta desde US$ ${LEADSALES.basico.usd} al mes (Básico, ${LEADSALES.basico.users} usuarios), conecta WhatsApp por la vía web en ese plan y cobra el agente de IA aparte.`,
     updated: REVIEWED,
     sections: [
       {
@@ -310,12 +310,12 @@ export const COMPARISON_PAGES: ContentPage[] = [
         table: {
           head: ['', 'Maya CRM', 'Leadsales'],
           rows: [
-            ['Precio de entrada', maya(inicia), `Básico: US$ ${LEADSALES.basico.usd} al mes (${LEADSALES.basico.users} usuarios)`],
-            ['Plan intermedio', maya(crece), `Profesional: US$ ${LEADSALES.profesional.usd} al mes (${LEADSALES.profesional.users} usuarios)`],
+            ['Precio de entrada', maya(recepcion), `Básico: US$ ${LEADSALES.basico.usd} al mes (${LEADSALES.basico.users} usuarios)`],
+            ['Plan siguiente', maya(clinica), `Profesional: US$ ${LEADSALES.profesional.usd} al mes (${LEADSALES.profesional.users} usuarios)`],
             ['WhatsApp', 'API oficial en todos los planes', 'Básico: vía web; Profesional y Avanzado: API oficial'],
             ['Mensajes de WhatsApp', 'Los cobra Meta directo, sin recargo de Maya', 'Saldo prepagado; incluye US$ 10–20 al mes según plan'],
             ['Agente de IA', 'Incluido en todos los planes', `Extra: desde US$ ${LEADSALES.ai} al mes`],
-            ['Campañas masivas de WhatsApp', 'Desde Crece', 'Desde Profesional'],
+            ['Campañas masivas de WhatsApp', `En el plan ${clinica.name}`, 'Desde Profesional'],
             ['Formularios y eventos', 'Incluidos', NV],
             ['Antes de contratar', 'Demo en vivo por WhatsApp', 'Prueba de 14 días'],
           ],
@@ -325,18 +325,18 @@ export const COMPARISON_PAGES: ContentPage[] = [
       {
         h2: '¿Cuánto cuesta Leadsales frente a Maya CRM para un equipo pequeño?',
         paragraphs: [
-          `Para 3 vendedores, Leadsales Básico cuesta ${usd(LEADSALES.basico.usd)} al mes sin API oficial ni agente de IA; en Maya CRM, ${inicia.name} con un usuario adicional cuesta ${usd(mayaUsd(inicia, 3))} con API oficial y agente de IA incluidos.`,
-          `Si necesitas campañas masivas de WhatsApp, compara los planes que las incluyen: Leadsales Profesional (${usd(LEADSALES.profesional.usd)}, ${LEADSALES.profesional.users} usuarios) y Maya ${crece.name} (${usd(crece.usd)}, ${crece.users} usuarios). Si a Leadsales le sumas su agente de IA, desde ${usd(LEADSALES.ai)} al mes, el total llega a ${usd(LEADSALES.profesional.usd + LEADSALES.ai)}.`,
+          `Para 3 vendedores, Leadsales Básico cuesta ${usd(LEADSALES.basico.usd)} al mes sin API oficial ni agente de IA, y ${usd(LEADSALES.basico.usd + LEADSALES.ai)} con su agente de IA. En Maya CRM, ${recepcion.name} cuesta ${usd(recepcion.usd)} con ${recepcion.users} usuarios, API oficial y agente de IA incluidos.`,
+          `Si necesitas campañas masivas de WhatsApp, compara los planes que las incluyen: Leadsales Profesional (${usd(LEADSALES.profesional.usd)}, ${LEADSALES.profesional.users} usuarios) y Maya ${clinica.name} (${usd(clinica.usd)}, ${clinica.users} usuarios). Si a Leadsales le sumas su agente de IA, desde ${usd(LEADSALES.ai)} al mes, el total llega a ${usd(LEADSALES.profesional.usd + LEADSALES.ai)}, menos que Maya: la diferencia son los usuarios, las sedes y la recuperación de clientes.`,
           'No pudimos verificar en la página de Leadsales el precio de usuarios adicionales, así que no calculamos equipos de más de 4 personas para ese lado.',
         ],
         table: {
           head: ['Escenario', 'Leadsales', 'Maya CRM'],
           rows: [
-            ['3 usuarios, sin campañas', `${usd(LEADSALES.basico.usd)} (Básico, WhatsApp vía web, sin IA)`, mayaFor(inicia, 3)],
-            ['3 usuarios, con IA', `${usd(LEADSALES.basico.usd + LEADSALES.ai)} (Básico + agente de IA)`, mayaFor(inicia, 3)],
-            ['4 usuarios, con campañas', `${usd(LEADSALES.profesional.usd)} (Profesional)`, mayaFor(crece, 4)],
-            ['4 usuarios, con campañas e IA', `${usd(LEADSALES.profesional.usd + LEADSALES.ai)} (Profesional + agente de IA)`, mayaFor(crece, 4)],
-            ['10 usuarios', NV, `${mayaFor(crece, 10)} o ${mayaFor(escala, 10)}`],
+            ['3 usuarios, sin campañas', `${usd(LEADSALES.basico.usd)} (Básico, WhatsApp vía web, sin IA)`, mayaFor(recepcion, 3)],
+            ['3 usuarios, con IA', `${usd(LEADSALES.basico.usd + LEADSALES.ai)} (Básico + agente de IA)`, mayaFor(recepcion, 3)],
+            ['4 usuarios, con campañas', `${usd(LEADSALES.profesional.usd)} (Profesional)`, mayaFor(clinica, 4)],
+            ['4 usuarios, con campañas e IA', `${usd(LEADSALES.profesional.usd + LEADSALES.ai)} (Profesional + agente de IA)`, mayaFor(clinica, 4)],
+            ['10 usuarios', NV, `${mayaFor(recepcion, 10)} o ${mayaFor(clinica, 10)}`],
           ],
           note: `${NOTE} ${PRICING_NOTE}`,
         },
@@ -359,7 +359,7 @@ export const COMPARISON_PAGES: ContentPage[] = [
       {
         h2: 'IA incluida frente a IA como extra',
         paragraphs: [
-          `En Maya CRM todos los planes traen agentes de IA y créditos mensuales (${PLAN_FACTS.map((p) => `${p.name}: ${p.aiAgents} agentes y ${p.aiCredits} créditos`).join('; ')}). En Leadsales el agente de IA es un complemento desde US$ ${LEADSALES.ai} al mes.`,
+          `En Maya CRM todos los planes traen agentes de IA y créditos mensuales (${PLAN_FACTS.map((p) => `${p.name}: agentes, ${p.aiAgents}; créditos, ${p.aiCredits}`).join('; ')}). En Leadsales el agente de IA es un complemento desde US$ ${LEADSALES.ai} al mes.`,
           'El agente de Maya responde por WhatsApp e Instagram con tus documentos PDF y las instrucciones que le das. Defines un mensaje de respaldo para cuando no sabe la respuesta y un vendedor puede tomar la conversación en cualquier momento.',
         ],
       },
@@ -393,7 +393,7 @@ export const COMPARISON_PAGES: ContentPage[] = [
     faqs: [
       { q: '¿Leadsales usa la API oficial de WhatsApp?', a: 'Según su página de precios revisada el 25-11-2026, los planes Profesional y Avanzado usan la API oficial; el Básico conecta por la vía web.' },
       { q: '¿El agente de IA tiene costo extra en Maya CRM?', a: 'No. Todos los planes incluyen agentes de IA y créditos mensuales; si se acaban, se compran recargas.' },
-      { q: '¿Cuál es más barato para 3 usuarios?', a: `Con los precios de lista revisados, Leadsales Básico cuesta US$ ${LEADSALES.basico.usd} al mes. En Maya CRM, Inicia (${inicia.users} usuarios) más un usuario adicional cuesta US$ ${inicia.usd + EXTRA_USER_USD}, y Crece (${crece.users} usuarios) US$ ${crece.usd}.` },
+      { q: '¿Cuál es más barato para 3 usuarios?', a: `Sin agente de IA, Leadsales: su plan Básico cuesta US$ ${LEADSALES.basico.usd} al mes. Con agente de IA, Maya CRM: ${recepcion.name} cuesta US$ ${recepcion.usd} con ${recepcion.users} usuarios, y Leadsales Básico más su agente, US$ ${LEADSALES.basico.usd + LEADSALES.ai}.` },
     ],
     related: ['crm-whatsapp', 'agentes-ia-whatsapp', 'comparar/kommo', 'comparar/wati', 'guias/mejores-crm-whatsapp-peru'],
     sources: [{ label: 'Leadsales: precios', url: 'https://leadsales.io/precios/' }, META_PRICING],
@@ -404,7 +404,7 @@ export const COMPARISON_PAGES: ContentPage[] = [
     title: 'Maya CRM vs Wati: comparación para WhatsApp Business API',
     description: 'Maya CRM y Wati comparados: precio, contactos activos, mensajes, IA, campañas, email, formularios y eventos.',
     h1: 'Maya CRM vs Wati: más allá de la bandeja de WhatsApp',
-    answer: `Si solo necesitas WhatsApp por la API oficial, Wati cumple; si además quieres email marketing, formularios web, eventos, Instagram y Messenger en el mismo CRM, conviene Maya CRM, desde ${maya(inicia)} y sin recargo a los mensajes de Meta. Wati Growth parte en US$ ${WATI.growth.usd} al mes más cargos por mensaje.`,
+    answer: `Si solo necesitas WhatsApp por la API oficial, Wati cumple; si además quieres email marketing, formularios web, eventos, Instagram y Messenger en el mismo CRM, conviene Maya CRM, desde ${maya(recepcion)} y sin recargo a los mensajes de Meta. Wati Growth parte en US$ ${WATI.growth.usd} al mes más cargos por mensaje.`,
     updated: REVIEWED,
     sections: [
       {
@@ -412,8 +412,8 @@ export const COMPARISON_PAGES: ContentPage[] = [
         table: {
           head: ['', 'Maya CRM', 'Wati'],
           rows: [
-            ['Precio (pago mensual)', `${maya(inicia)} · ${maya(crece)}`, `Growth US$ ${WATI.growth.usd} (${WATI.growth.users} usuarios), Pro US$ ${WATI.pro.usd} (${WATI.pro.users} usuarios)`],
-            ['Límite de contactos', `${inicia.contacts} a ${escala.contacts} contactos según plan`, `Contactos activos al mes: ${fmtNum(WATI.growth.active)} (Growth), ${fmtNum(WATI.pro.active)} (Pro)`],
+            ['Precio (pago mensual)', `${maya(recepcion)} · ${maya(clinica)}`, `Growth US$ ${WATI.growth.usd} (${WATI.growth.users} usuarios), Pro US$ ${WATI.pro.usd} (${WATI.pro.users} usuarios)`],
+            ['Límite de contactos', `${recepcion.contacts} a ${clinica.contacts} contactos según plan`, `Contactos activos al mes: ${fmtNum(WATI.growth.active)} (Growth), ${fmtNum(WATI.pro.active)} (Pro)`],
             ['Mensajes de WhatsApp', 'Los cobra Meta, sin recargo de Maya', 'Cargos adicionales por mensaje según tarifa de Wati'],
             ['IA', 'Agentes con tus documentos en todos los planes', 'Créditos de IA y agentes según plan'],
             ['Email marketing', 'Sí', NV],
@@ -427,16 +427,16 @@ export const COMPARISON_PAGES: ContentPage[] = [
       {
         h2: '¿Cuánto cuesta Wati frente a Maya CRM según el tamaño del equipo?',
         paragraphs: [
-          `Para 5 usuarios, Wati Pro cuesta ${usd(WATI.pro.usd)} al mes más cargos por mensaje, y Maya ${crece.name} ${usd(crece.usd)} con ${crece.users} usuarios y sin recargo sobre los mensajes de Meta.`,
-          `Para 3 usuarios, Wati Growth cuesta ${usd(WATI.growth.usd)}. En Maya, ${inicia.name} con un usuario adicional sale ${usd(mayaUsd(inicia, 3))}, aunque ese plan no trae campañas masivas de WhatsApp; con campañas, el plan es ${crece.name}. No pudimos verificar en la página de Wati el precio de usuarios adicionales, así que no calculamos su costo para 10 personas.`,
+          `Para 5 usuarios, Wati Pro cuesta ${usd(WATI.pro.usd)} al mes más cargos por mensaje, y Maya ${recepcion.name} ${usd(recepcion.usd)} con ${recepcion.users} usuarios, agente de IA y sin recargo sobre los mensajes de Meta. Wati parte más barato; con mucho volumen, sus cargos por mensaje acortan la diferencia.`,
+          `Para 3 usuarios, Wati Growth cuesta ${usd(WATI.growth.usd)} y es la opción de menor precio si solo haces envíos por WhatsApp. En Maya las campañas masivas están en ${clinica.name} (${usd(clinica.usd)}). No pudimos verificar en la página de Wati el precio de usuarios adicionales, así que no calculamos su costo para 10 personas.`,
         ],
         table: {
-          head: ['Usuarios', 'Wati', `Maya ${inicia.name}`, `Maya ${crece.name}`],
+          head: ['Usuarios', 'Wati', `Maya ${recepcion.name}`, `Maya ${clinica.name}`],
           rows: TEAMS.map((n) => [
             String(n),
             n <= WATI.growth.users ? `${usd(WATI.growth.usd)} (Growth) + mensajes` : n <= WATI.pro.users ? `${usd(WATI.pro.usd)} (Pro) + mensajes` : NV,
-            mayaFor(inicia, n),
-            mayaFor(crece, n),
+            mayaFor(recepcion, n),
+            mayaFor(clinica, n),
           ]),
           note: `${NOTE} ${PRICING_NOTE}`,
         },
@@ -463,8 +463,8 @@ export const COMPARISON_PAGES: ContentPage[] = [
         ],
         items: [
           ...MAYA_EXTRAS,
-          'Campañas de email en todos los planes, además de campañas masivas de WhatsApp desde Crece.',
-          `Secuencias automáticas de WhatsApp y email, y reparto automático de leads entre vendedores, desde ${crece.name}.`,
+          'Campañas de email en todos los planes, además de campañas masivas de WhatsApp en Clínica.',
+          `Secuencias automáticas de WhatsApp y email, y reparto automático de leads entre vendedores, en todos los planes.`,
         ],
       },
       {
@@ -517,7 +517,7 @@ export const COMPARISON_PAGES: ContentPage[] = [
     title: 'Maya CRM vs Respond.io: precio, IA y campañas por WhatsApp',
     description: 'Maya CRM y Respond.io comparados: precio por equipo, contactos activos, IA, campañas, email marketing, formularios y eventos.',
     h1: 'Maya CRM vs Respond.io: qué conviene para vender por WhatsApp',
-    answer: `Respond.io es una bandeja omnicanal fuerte, pero sus campañas, automatizaciones y agentes de IA empiezan en Growth, a US$ ${RESPONDIO.growth.usd} al mes. Maya CRM trae agentes de IA en todos los planes, email marketing, formularios y eventos desde ${maya(inicia)}.`,
+    answer: `Respond.io es una bandeja omnicanal fuerte, pero sus campañas, automatizaciones y agentes de IA empiezan en Growth, a US$ ${RESPONDIO.growth.usd} al mes. Maya CRM trae agentes de IA en todos los planes, email marketing, formularios y eventos desde ${maya(recepcion)}.`,
     updated: RESPONDIO_REVIEWED,
     sections: [
       {
@@ -525,11 +525,11 @@ export const COMPARISON_PAGES: ContentPage[] = [
         table: {
           head: ['', 'Maya CRM', 'Respond.io'],
           rows: [
-            ['Precio (pago mensual)', `${maya(inicia)} · ${maya(crece)}`, `Starter US$ ${RESPONDIO.starter.usd} (${RESPONDIO.starter.users} usuarios), Growth US$ ${RESPONDIO.growth.usd} (${RESPONDIO.growth.users} usuarios), Advanced US$ ${RESPONDIO.advanced.usd} (${RESPONDIO.advanced.users} usuarios)`],
-            ['Límite de contactos', `${inicia.contacts} a ${escala.contacts} contactos guardados según plan`, `Starter sin límite de contactos activos; Growth y Advanced incluyen ${fmtNum(RESPONDIO.growth.mac)} contactos activos al mes y cobran el excedente`],
+            ['Precio (pago mensual)', `${maya(recepcion)} · ${maya(clinica)}`, `Starter US$ ${RESPONDIO.starter.usd} (${RESPONDIO.starter.users} usuarios), Growth US$ ${RESPONDIO.growth.usd} (${RESPONDIO.growth.users} usuarios), Advanced US$ ${RESPONDIO.advanced.usd} (${RESPONDIO.advanced.users} usuarios)`],
+            ['Límite de contactos', `${recepcion.contacts} a ${clinica.contacts} contactos guardados según plan`, `Starter sin límite de contactos activos; Growth y Advanced incluyen ${fmtNum(RESPONDIO.growth.mac)} contactos activos al mes y cobran el excedente`],
             ['Mensajes de WhatsApp', 'Los cobra Meta, sin recargo de Maya', 'Los cobra Meta, sin recargo de Respond.io'],
             ['Agentes de IA', 'En todos los planes', 'Desde Growth (Starter trae asistencia con IA, sin agentes)'],
-            ['Campañas masivas y automatizaciones', `Campañas de WhatsApp desde ${crece.name}; secuencias desde ${crece.name}`, 'Broadcasts y Workflows desde Growth'],
+            ['Campañas masivas y automatizaciones', `Campañas de WhatsApp en ${clinica.name}; secuencias en todos los planes`, 'Broadcasts y Workflows desde Growth'],
             ['Email marketing', 'Sí, en todos los planes', NV],
             ['Formularios web y eventos', 'Sí', NV],
             ['Canales', 'WhatsApp, Instagram, Messenger y correo', 'WhatsApp, Instagram, Facebook, TikTok, correo y llamadas, según su web'],
@@ -542,16 +542,16 @@ export const COMPARISON_PAGES: ContentPage[] = [
         h2: '¿Cuánto cuesta Respond.io frente a Maya CRM según el tamaño del equipo?',
         paragraphs: [
           `Respond.io cobra por plan con usuarios incluidos y suma usuarios adicionales: US$ ${RESPONDIO.starter.extraUser} al mes en Starter, US$ ${RESPONDIO.growth.extraUser} en Growth y US$ ${RESPONDIO.advanced.extraUser} en Advanced, con pago mensual. Con pago anual los planes bajan a US$ ${RESPONDIO.starter.annual}, US$ ${RESPONDIO.growth.annual} y US$ ${RESPONDIO.advanced.annual} al mes.`,
-          `La comparación justa depende de lo que necesites. Si quieres campañas masivas o automatizaciones, en Respond.io el plan mínimo es Growth (${usd(RESPONDIO.growth.usd)}) y en Maya es ${crece.name} (${usd(crece.usd)}). Si solo quieres la bandeja compartida, Respond.io Starter cuesta ${usd(RESPONDIO.starter.usd)} y Maya ${inicia.name} ${usd(inicia.usd)}, que además trae agentes de IA.`,
+          `La comparación justa depende de lo que necesites. Para tener un agente de IA, en Respond.io el plan mínimo es Growth (${usd(RESPONDIO.growth.usd)}) y en Maya, ${recepcion.name} (${usd(recepcion.usd)}). Para campañas masivas, Respond.io también las trae en Growth y Maya en ${clinica.name} (${usd(clinica.usd)}). Si solo quieres la bandeja compartida, Respond.io Starter cuesta menos: ${usd(RESPONDIO.starter.usd)}.`,
         ],
         table: {
-          head: ['Usuarios', 'Respond.io Starter', 'Respond.io Growth', `Maya ${inicia.name}`, `Maya ${crece.name}`],
+          head: ['Usuarios', 'Respond.io Starter', 'Respond.io Growth', `Maya ${recepcion.name}`, `Maya ${clinica.name}`],
           rows: TEAMS.map((n) => [
             String(n),
             usd(respondioFor(RESPONDIO.starter, n)),
             `${usd(respondioFor(RESPONDIO.growth, n))} + contactos activos sobre ${fmtNum(RESPONDIO.growth.mac)}`,
-            mayaFor(inicia, n),
-            mayaFor(crece, n),
+            mayaFor(recepcion, n),
+            mayaFor(clinica, n),
           ]),
           note: `${RESPONDIO_NOTE} ${PRICING_NOTE}`,
         },
@@ -585,8 +585,8 @@ export const COMPARISON_PAGES: ContentPage[] = [
         ],
         items: [
           ...MAYA_EXTRAS,
-          'Campañas de email en todos los planes, además de campañas masivas de WhatsApp desde Crece.',
-          `Secuencias automáticas de WhatsApp y email, y reparto automático de leads entre vendedores, desde ${crece.name}.`,
+          'Campañas de email en todos los planes, además de campañas masivas de WhatsApp en Clínica.',
+          `Secuencias automáticas de WhatsApp y email, y reparto automático de leads entre vendedores, en todos los planes.`,
           'Precios en dólares o en soles y atención en español.',
         ],
       },

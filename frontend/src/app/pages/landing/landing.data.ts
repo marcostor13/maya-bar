@@ -99,7 +99,7 @@ export const DEFINITION =
   'Maya CRM es una plataforma que atiende el WhatsApp, el Instagram y el Messenger de clínicas y negocios de ' +
   'servicios con agentes de inteligencia artificial. Responde dudas con los documentos de la empresa, agenda citas ' +
   'en Google Calendar u Outlook y guarda cada conversación en una bandeja que comparte todo el equipo. Incluye ' +
-  'contactos, formularios, seguimiento de oportunidades y campañas por WhatsApp y email. Funciona desde el ' +
+  'contactos, formularios, seguimiento de oportunidades y campañas de email; las de WhatsApp son del plan Clínica. Funciona desde el ' +
   'navegador, sin instalar nada.';
 
 export const ACTS: Act[] = [
@@ -228,87 +228,60 @@ function setupPrice(id: string): Prices {
 
 export const PLANS: Plan[] = [
   {
-    id: 'inicia',
-    name: 'Inicia',
-    tagline: 'Para ordenar tus ventas.',
-    prices: pricesOf('inicia'),
+    id: 'recepcion',
+    name: 'Recepción IA',
+    tagline: 'Para una sede.',
+    prices: pricesOf('recepcion'),
+    featured: true,
     limits: [
-      { label: 'Usuarios', value: limitOf('inicia', 'users') },
-      { label: 'Números de WhatsApp', value: limitOf('inicia', 'whatsappNumbers') },
-      { label: 'Contactos', value: limitOf('inicia', 'contacts') },
-      { label: 'Créditos de IA al mes', value: limitOf('inicia', 'aiCreditsPerMonth') },
+      { label: 'Usuarios', value: limitOf('recepcion', 'users') },
+      { label: 'Números de WhatsApp', value: limitOf('recepcion', 'whatsappNumbers') },
+      { label: 'Contactos', value: limitOf('recepcion', 'contacts') },
+      { label: 'Créditos de IA al mes', value: limitOf('recepcion', 'aiCreditsPerMonth') },
     ],
     highlights: [
+      `${count('recepcion', 'aiAgents', 'agente de IA', 'agentes de IA')} que responde y agenda`,
       'WhatsApp, Instagram y Messenger en una bandeja',
-      `${count('inicia', 'aiAgents', 'agente de IA', 'agentes de IA')} entrenado con tus documentos`,
-      'Contactos, formularios y oportunidades',
+      'Google Calendar u Outlook conectado',
+      'Reporte mensual de citas',
     ],
     features: [
+      `${count('recepcion', 'aiAgents', 'agente de IA', 'agentes de IA')} que responde con tus documentos y agenda en tu calendario`,
       'Bandeja unificada: WhatsApp, Instagram y Messenger',
-      `${count('inicia', 'aiAgents', 'agente de IA', 'agentes de IA')} entrenado con tus documentos`,
-      `${count('inicia', 'mailboxes', 'buzón de correo', 'buzones de correo')} (Gmail, Outlook o IMAP)`,
-      'Contactos, etiquetas, listas y formularios',
-      'Seguimiento de oportunidades con bolsa y recordatorios',
-      `${count('inicia', 'activeEvents', 'evento activo', 'eventos activos')} con página pública y registro`,
-      'Prospección de empresas con IA (usa créditos)',
-      `${limitOf('inicia', 'campaignEmailsPerMonth')} emails de campaña al mes`,
+      'Reporte mensual de citas',
+      'Contactos, formularios y oportunidades',
+      'Automatizaciones y reparto de oportunidades',
+      `${count('recepcion', 'mailboxes', 'buzón de correo', 'buzones de correo')} (Gmail, Outlook o IMAP)`,
+      `${limitOf('recepcion', 'campaignEmailsPerMonth')} emails de campaña al mes`,
       'App móvil con notificaciones',
     ],
   },
   {
-    id: 'crece',
-    name: 'Crece',
-    tagline: 'Para equipos que quieren vender más.',
-    prices: pricesOf('crece'),
-    featured: true,
+    id: 'clinica',
+    name: 'Clínica',
+    tagline: 'Para varias sedes o equipo comercial.',
+    prices: pricesOf('clinica'),
     limits: [
-      { label: 'Usuarios', value: limitOf('crece', 'users') },
-      { label: 'Números de WhatsApp', value: limitOf('crece', 'whatsappNumbers') },
-      { label: 'Contactos', value: limitOf('crece', 'contacts') },
-      { label: 'Créditos de IA al mes', value: limitOf('crece', 'aiCreditsPerMonth') },
+      { label: 'Usuarios', value: limitOf('clinica', 'users') },
+      { label: 'Números de WhatsApp', value: limitOf('clinica', 'whatsappNumbers') },
+      { label: 'Contactos', value: limitOf('clinica', 'contacts') },
+      { label: 'Créditos de IA al mes', value: limitOf('clinica', 'aiCreditsPerMonth') },
     ],
-    inherits: 'Todo lo de Inicia, más:',
+    inherits: 'Todo lo de Recepción IA, más:',
     highlights: [
+      'Recuperación de pacientes',
       'Campañas masivas por WhatsApp',
-      `${count('crece', 'aiAgents', 'agente de IA', 'agentes de IA')}`,
-      'Analítica por canal y por vendedor',
-      'Reparto de oportunidades',
+      `${count('clinica', 'aiAgents', 'agente de IA', 'agentes de IA')}, cada uno con su agenda`,
+      'Revisión mensual del agente',
     ],
     features: [
+      'Asistente de recuperación de pacientes',
       'Campañas masivas por WhatsApp con plantillas de Meta',
-      `${count('crece', 'aiAgents', 'agente de IA', 'agentes de IA')} y ${count('crece', 'mailboxes', 'buzón de correo', 'buzones de correo')}`,
-      `${limitOf('crece', 'campaignEmailsPerMonth')} emails de campaña al mes`,
-      'Eventos ilimitados con página pública, registro y check-in',
-      'Panel de analítica completo por canal y por vendedor',
-      'Reparto, derivación y reasignación de oportunidades',
-      'Soporte prioritario por WhatsApp',
-    ],
-  },
-  {
-    id: 'escala',
-    name: 'Escala',
-    tagline: 'Para varios equipos, sedes o marcas.',
-    prices: pricesOf('escala'),
-    limits: [
-      { label: 'Usuarios', value: limitOf('escala', 'users') },
-      { label: 'Números de WhatsApp', value: limitOf('escala', 'whatsappNumbers') },
-      { label: 'Contactos', value: limitOf('escala', 'contacts') },
-      { label: 'Créditos de IA al mes', value: limitOf('escala', 'aiCreditsPerMonth') },
-    ],
-    inherits: 'Todo lo de Crece, más:',
-    highlights: [
-      `${count('escala', 'aiAgents', 'agente de IA', 'agentes de IA')}`,
+      `${count('clinica', 'aiAgents', 'agente de IA', 'agentes de IA')}, cada uno con su agenda`,
+      'Revisión mensual del agente con nuestro equipo',
       'Varias sedes y roles a medida',
-      'Promotores con enlace de referido',
-      'Gerente de éxito asignado',
-    ],
-    features: [
-      'Campaña de recuperación de clientes llave en mano: S/ 690 por campaña',
-      `${count('escala', 'aiAgents', 'agente de IA', 'agentes de IA')} y ${count('escala', 'mailboxes', 'buzón de correo', 'buzones de correo')}`,
-      `${limitOf('escala', 'campaignEmailsPerMonth')} emails de campaña al mes`,
-      'Multi-sede y roles a medida',
       'Promotores con enlace de referido y visitas',
-      'Gerente de éxito asignado',
+      `${limitOf('clinica', 'campaignEmailsPerMonth')} emails de campaña al mes`,
     ],
   },
   {
@@ -322,7 +295,7 @@ export const PLANS: Plan[] = [
       { label: 'Contactos', value: 'Ilimitados' },
       { label: 'Créditos de IA', value: 'A medida' },
     ],
-    inherits: 'Todo lo de Escala, más:',
+    inherits: 'Todo lo de Clínica, más:',
     highlights: [
       'Integración con tus sistemas',
       'Acuerdo de nivel de servicio',
@@ -372,8 +345,8 @@ export const SETUP_PACKAGES: SetupPackage[] = [
       'Todo lo de Puesta en marcha',
       'Verificación de tu negocio en Meta y alta en la API oficial',
       'Hasta 10 plantillas de WhatsApp aprobadas',
-      'Hasta 3 agentes de IA entrenados',
-      'Embudo, reparto de oportunidades, roles y permisos',
+      'Hasta 3 agentes de IA entrenados, según tu plan',
+      'Embudo, reparto de oportunidades y permisos',
       'Migración desde otro CRM o Excel (hasta 50.000 contactos)',
       '3 capacitaciones: dirección, ventas y marketing',
       '30 días de acompañamiento por WhatsApp',
@@ -384,16 +357,16 @@ export const SETUP_PACKAGES: SetupPackage[] = [
 const COST_FAQ: Faq = {
   q: '¿Cuánto cuesta Maya CRM?',
   a:
-    `Maya CRM cuesta desde US$${pricesOf('inicia').usd.monthly} al mes con ${limitOf('inicia', 'users')} usuarios (plan Inicia). ` +
-    `Crece cuesta US$${pricesOf('crece').usd.monthly} con ${limitOf('crece', 'users')} usuarios y Escala, US$${pricesOf('escala').usd.monthly} con ${limitOf('escala', 'users')}. ` +
-    `En Perú son S/ ${pricesOf('inicia').pen.monthly}, S/ ${pricesOf('crece').pen.monthly} y S/ ${pricesOf('escala').pen.monthly} al mes más IGV. ` +
-    'Pagando cada tres meses ahorras un 5 % y pagando al año tienes dos meses gratis.',
+    `El plan Recepción IA cuesta S/ ${pricesOf('recepcion').pen.monthly} al mes más IGV (US$${pricesOf('recepcion').usd.monthly} fuera de Perú) con ${limitOf('recepcion', 'users')} usuarios. ` +
+    `Clínica, para varias sedes, S/ ${pricesOf('clinica').pen.monthly} (US$${pricesOf('clinica').usd.monthly}) con ${limitOf('clinica', 'users')}. ` +
+    `La implementación se paga una vez, desde ${setupPrice('puesta').pen}. ` +
+    'Al año tienes dos meses gratis.',
 };
 
 export const FAQS: Faq[] = [
   {
     q: '¿Qué es Maya CRM?',
-    a: 'Una plataforma web que atiende el WhatsApp, el Instagram y el Messenger de tu clínica o negocio con inteligencia artificial: responde dudas, agenda citas y guarda cada contacto. Incluye campañas y seguimiento de oportunidades.',
+    a: 'Una plataforma web que atiende el WhatsApp, el Instagram y el Messenger de tu clínica o negocio con inteligencia artificial: responde dudas, agenda citas y guarda cada contacto. Incluye seguimiento de oportunidades.',
   },
   {
     q: '¿La conexión con WhatsApp, Instagram y Messenger es oficial?',

@@ -17,7 +17,7 @@ import { money, planTotal, type Billing, type PaidPlanId } from './pricing.math'
       <p class="founder" role="status">
         <lucide-icon [img]="Sparkles" [size]="14" aria-hidden="true" />
         <span>Precio fundador: −30 % de por vida en trimestral o anual. Quedan <strong>{{ left }}</strong> cupos.</span>
-        <a routerLink="/checkout" [queryParams]="{ plan: 'crece', periodo: 'anual', moneda: state.currencyParam(), cupon: 'FUNDADOR' }">Usar cupón</a>
+        <a routerLink="/checkout" [queryParams]="{ plan: 'recepcion', periodo: 'anual', moneda: state.currencyParam(), cupon: 'FUNDADOR' }">Usar cupón</a>
       </p>
     }
 
@@ -101,7 +101,7 @@ import { money, planTotal, type Billing, type PaidPlanId } from './pricing.math'
       .billing-toggle button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; }
       .save { padding: 3px 9px; border-radius: var(--radius-pill); background: var(--color-maya); color: var(--color-ink); font-size: 12px; white-space: nowrap; }
 
-      .plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; align-items: stretch; }
+      .plans { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; align-items: stretch; max-width: 960px; margin: 0 auto; }
       .plan-card { position: relative; display: flex; flex-direction: column; padding: 32px 28px; background: var(--color-white); border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
       .plan-card.featured { border: 0; background: var(--color-ink); color: var(--color-white); }
       .plan-card.featured :is(h3, .tagline, .period, .was, .billed, .today, dt, dd) { color: var(--color-white); }
@@ -127,7 +127,7 @@ import { money, planTotal, type Billing, type PaidPlanId } from './pricing.math'
       .checks lucide-icon { flex: none; margin-top: 2px; color: var(--color-success); }
       .checks.inline { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; font-weight: 600; }
 
-      .enterprise { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-top: 24px; padding: 24px 28px; border-radius: var(--radius-lg); background: var(--color-text-main); }
+      .enterprise { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; max-width: 960px; margin: 24px auto 0; padding: 24px 28px; box-sizing: border-box; border-radius: var(--radius-lg); background: var(--color-text-main); }
       .enterprise h3 { color: var(--color-white); font-size: 19px; }
       .enterprise p { margin: 0; font-size: 14.5px; color: rgba(255, 255, 255, 0.75); }
       .pay-trust { display: grid; justify-items: center; gap: 16px; margin-top: 32px; }
