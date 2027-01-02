@@ -117,7 +117,7 @@ describe('Precio fundador y cupones (HU54)', () => {
     };
     expect(q).toMatchObject({
       listSubtotal: 4490,
-      discount: 747,
+      discount: 1347,
       subtotal: 3143,
       igv: 565.74,
       total: 3708.74,
@@ -147,14 +147,14 @@ describe('Precio fundador y cupones (HU54)', () => {
     const req = (
       issue.mock.calls.at(-1) as [Parameters<typeof NubefactProvider.body>[0]]
     )[0];
-    expect(req.discount).toBe(747);
+    expect(req.discount).toBe(1347);
     const body = NubefactProvider.body(req) as Record<string, unknown> & {
       items: Record<string, unknown>[];
     };
-    expect(body.total_descuento).toBe(747);
+    expect(body.total_descuento).toBe(1347);
     expect(body.items[0]).toMatchObject({
       valor_unitario: 4490,
-      descuento: 747,
+      descuento: 1347,
       subtotal: 3143,
       precio_unitario: 5298.2,
     });
@@ -275,15 +275,15 @@ describe('Precio fundador y cupones (HU54)', () => {
     const res = (
       await buy('promo50@e2e.test', 'trimestral', 'PROMO50').expect(201)
     ).body as { session: string; total: number; subtotal: number };
-    expect(res.subtotal).toBe(355);
+    expect(res.subtotal).toBe(640);
     await approve(res.session, res.total);
     const t = (await tenants.findOne({ email: 'promo50@e2e.test' }).lean())!;
-    expect(t.subscription!.amount).toBe(355);
+    expect(t.subscription!.amount).toBe(640);
     const end = new Date(t.subscription!.currentPeriodEnd!);
     expect(new Date(t.subscription!.discount!.endsAt!).getTime()).toBe(
       end.getTime(),
     );
-    // Aviso de renovación 7 días antes: ya a precio de lista (710).
+    // Aviso de renovación 7 días antes: ya a precio de lista (1280).
     createPref.mockClear();
     await app
       .get(SubscriptionLifecycleService)
@@ -299,7 +299,7 @@ describe('Precio fundador y cupones (HU54)', () => {
         .expireDiscounts(new Date(end.getTime() + 1000)),
     ).toBe(1);
     const after = (await tenants.findById(t._id).lean())!;
-    expect(after.subscription!.amount).toBe(710);
+    expect(after.subscription!.amount).toBe(1280);
     expect(after.subscription!.discount).toBeUndefined();
   });
 

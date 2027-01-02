@@ -76,7 +76,7 @@ describe('Ciclo de vida de la suscripción (HU48)', () => {
           .post('/billing/checkout')
           .set({ Authorization: `Bearer ${owner.token}` })
           .send({
-            plan: 'inicia',
+            plan: 'recepcion',
             period: 'mensual',
             currency: 'PEN',
             buyer: { company: 'Mensual SAC', name: 'Ana', email: owner.email },
