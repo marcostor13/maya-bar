@@ -22,6 +22,10 @@ import {
   type Brand,
 } from './white-label';
 import type { AuthReq } from '../auth/permissions';
+import type { PlanId } from '../billing/plans.catalog';
+
+/** Plan de las sub-cuentas nuevas (HU153); las anteriores siguen en Crece. */
+const CLIENT_PLAN: PlanId = 'recepcion';
 
 export interface WhiteLabelInput {
   appName?: string;
@@ -140,7 +144,7 @@ export class AgencyService implements OnModuleInit {
       child = await this.tenantsService.create({
         name: name.trim(),
         email: email.trim().toLowerCase(),
-        plan: 'crece',
+        plan: CLIENT_PLAN,
       });
     } catch (err) {
       if (err instanceof ConflictException)
@@ -152,7 +156,7 @@ export class AgencyService implements OnModuleInit {
     await this.tenants.updateOne(
       { _id: child._id },
       {
-        $set: { parentTenantId: agency._id, plan: 'crece' },
+        $set: { parentTenantId: agency._id, plan: CLIENT_PLAN },
         $unset: { trialEndsAt: 1, subscription: 1 },
       },
     );

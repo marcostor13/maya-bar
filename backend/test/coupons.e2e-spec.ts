@@ -91,6 +91,35 @@ describe('Precio fundador y cupones (HU54)', () => {
     await app.close();
   });
 
+  it('HU153: FUNDADOR nace retirado; reactivado en el panel, un reinicio no lo vuelve a apagar', async () => {
+    const svc = app.get(CouponsService);
+    const founder = () => http().get('/public/checkout/founder').expect(200);
+    const quote = () =>
+      http().get('/public/checkout/quote').query({
+        plan: 'recepcion',
+        period: 'anual',
+        currency: 'PEN',
+        coupon: 'FUNDADOR',
+      });
+    expect((await founder()).body).toMatchObject({ active: false });
+    await quote().expect(400);
+
+    // Como en producción: el cupón ya existía activo y sin marca de retiro.
+    await coupons.updateOne(
+      { code: 'FUNDADOR' },
+      { $set: { active: true }, $unset: { retiredAt: 1 } },
+    );
+    await quote().expect(200);
+    await svc.onModuleInit();
+    expect((await founder()).body).toMatchObject({ active: false });
+    await quote().expect(400);
+
+    // El resto de la suite prueba el programa encendido a mano.
+    await coupons.updateOne({ code: 'FUNDADOR' }, { $set: { active: true } });
+    await svc.onModuleInit();
+    await quote().expect(200);
+  });
+
   it('el cupón FUNDADOR existe con 30 cupos y la landing ve los que quedan', async () => {
     const f = (await http().get('/public/checkout/founder').expect(200))
       .body as { remaining: number; active: boolean };

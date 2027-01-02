@@ -17,7 +17,11 @@ import { User } from '../../users/user.schema';
 import { agreedPrice } from '../agreed-price';
 import { isPlanId, withIgv } from '../plans.catalog';
 
-/** Programa fundador (HU54): −30 % de por vida en trimestral o anual, 30 cupos. */
+/**
+ * Programa fundador (HU54): −30 % de por vida en trimestral o anual, 30 cupos.
+ * Retirado con los precios de HU153: nace inactivo. Quien ya lo tiene conserva
+ * su descuento, que vive en su suscripción.
+ */
 export const FOUNDER_CODE = 'FUNDADOR';
 const FOUNDER: Partial<Coupon> = {
   code: FOUNDER_CODE,
@@ -27,7 +31,7 @@ const FOUNDER: Partial<Coupon> = {
   periods: ['quarterly', 'annual'],
   duration: 'forever',
   maxUses: 30,
-  active: true,
+  active: false,
   label: 'Precio fundador: −30 % de por vida',
 };
 
@@ -109,15 +113,25 @@ export class CouponsService implements OnModuleInit {
     return n;
   }
 
+  /** Crea el cupón fundador si falta y lo retira una sola vez (HU153). */
   async onModuleInit() {
-    await this.coupons
-      .updateOne(
-        { code: FOUNDER_CODE },
-        { $setOnInsert: FOUNDER },
-        { upsert: true },
-      )
-      .exec()
-      .catch((err) => this.logger.warn(`Cupón fundador: ${String(err)}`));
+    try {
+      await this.coupons
+        .updateOne(
+          { code: FOUNDER_CODE },
+          { $setOnInsert: FOUNDER },
+          { upsert: true },
+        )
+        .exec();
+      await this.coupons
+        .updateOne(
+          { code: FOUNDER_CODE, retiredAt: { $exists: false } },
+          { $set: { active: false, retiredAt: new Date() } },
+        )
+        .exec();
+    } catch (err) {
+      this.logger.warn(`Cupón fundador: ${String(err)}`);
+    }
   }
 
   /** Motivo por el que el cupón no aplica, o null si aplica. */
