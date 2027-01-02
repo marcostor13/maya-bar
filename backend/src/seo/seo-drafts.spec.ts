@@ -1,4 +1,10 @@
-import { normalizePage, publishProblems, slugify } from './seo-drafts.service';
+import { GUIDE_FIXES } from './guide-fixes';
+import {
+  fixPage,
+  normalizePage,
+  publishProblems,
+  slugify,
+} from './seo-drafts.service';
 
 const ok = normalizePage({
   title: 'Cómo elegir un CRM con WhatsApp',
@@ -12,6 +18,43 @@ const ok = normalizePage({
   ],
   faqs: [],
   related: ['/crm-whatsapp'],
+});
+
+describe('guías con precios retirados (HU153)', () => {
+  it('no se publica con una nota interna larga ni con un plan retirado', () => {
+    for (const [answer, why] of [
+      ['Tarifa [VERIFICAR tarifa vigente para Perú].', 'VERIFICAR'],
+      ['El plan Inicia alcanza.', 'plan Inicia'],
+      ['Crece cuesta S/ 249.', 'Crece'],
+      ['Desde S/ 99 + IGV al mes.', 'S/ 99'],
+    ])
+      expect(publishProblems('guias/ok', { ...ok, answer })[0]).toContain(why);
+    expect(
+      publishProblems('guias/ok', {
+        ...ok,
+        answer: 'Tu negocio crece. Recepción IA: S/ 449 + IGV.',
+      }),
+    ).toEqual([]);
+  });
+
+  it('cada corrección deja el texto publicable y quita lo vacío; lo editado a mano no cambia', () => {
+    for (const [slug, pairs] of Object.entries(GUIDE_FIXES)) {
+      const page = {
+        ...ok,
+        sections: [
+          { h2: 'A', paragraphs: ['a mano'], items: [], steps: [] },
+          { h2: 'B', paragraphs: [], items: pairs.map((p) => p[0]), steps: [] },
+        ],
+      };
+      const next = fixPage(page, pairs);
+      expect(publishProblems(slug, next)).toEqual([]);
+      expect(next.sections[0].paragraphs).toEqual(['a mano']);
+      expect(next.sections[1].items).toHaveLength(
+        pairs.filter((p) => p[1]).length,
+      );
+      expect(fixPage(next, pairs)).toEqual(next);
+    }
+  });
 });
 
 describe('guías en borrador (HU104)', () => {

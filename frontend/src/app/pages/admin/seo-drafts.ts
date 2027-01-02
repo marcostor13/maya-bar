@@ -247,7 +247,7 @@ export class SeoDraftsComponent implements OnInit {
 
   /** Sin signal por campo: el formulario muta en sitio y se compara al pedirlo. */
   isDirty = () => !!this.form() && snapshotOf(this.form()) !== this.initial;
-  pendingChecks = () => (JSON.stringify(this.form() ?? '').match(/\[VERIFICAR\]/g) ?? []).length;
+  pendingChecks = () => (JSON.stringify(this.form() ?? '').match(/\[VERIFICAR/gi) ?? []).length;
 
   ngOnInit(): void {
     this.load();

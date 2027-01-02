@@ -77,7 +77,7 @@ const BANNED: { re: RegExp; label: string }[] = [
   { re: /certificad[oa]s?\s+por\s+meta/i, label: 'certificado por Meta' },
   { re: /recomendad[oa]s?\s+por\s+meta/i, label: 'recomendado por Meta' },
   { re: /avalad[oa]s?\s+por\s+meta/i, label: 'avalado por Meta' },
-  { re: /\[VERIFICAR\]/i, label: '[VERIFICAR]' },
+  { re: /\[VERIFICAR/i, label: '[VERIFICAR]' },
 ];
 
 export function brandProblems(texts: string[]): string[] {
