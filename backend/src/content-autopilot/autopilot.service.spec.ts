@@ -243,6 +243,26 @@ describe('pieza del día', () => {
     expect(drafts.publish).not.toHaveBeenCalled();
   });
 
+  it('HU153: una pieza aprobada con un precio que ya no existe no se publica', async () => {
+    await svc.generateFor(TUESDAY);
+    await pieces().updateOne(
+      { day: TUESDAY },
+      {
+        $set: {
+          status: 'approved',
+          problems: [],
+          'derivatives.linkedin': 'Desde S/ 99 + IGV al mes',
+          'posts.$[].scheduledFor': new Date(0),
+        },
+      },
+    );
+    await svc.publishDue();
+    expect(drafts.publish).not.toHaveBeenCalled();
+    const p = (await pieces().findOne({ day: TUESDAY }).lean())!;
+    expect(p.status).toBe('needs_review');
+    expect(p.problems.join(' ')).toContain('S/ 99');
+  });
+
   it('un puntaje bajo también bloquea', async () => {
     writer.score.mockResolvedValue({ score: 4, notes: 'flojo' });
     const p = await svc.generateFor(TUESDAY);

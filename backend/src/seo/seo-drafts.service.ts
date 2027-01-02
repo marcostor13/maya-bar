@@ -5,13 +5,19 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  OnModuleInit,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Cron } from '@nestjs/schedule';
 import { Model, Types } from 'mongoose';
 import { MailService } from '../mail/mail.service';
-import { PLANS, SOLD_PLAN_IDS } from '../billing/plans.catalog';
+import {
+  PLANS,
+  RETIRED_PLAN_IDS,
+  SOLD_PLAN_IDS,
+} from '../billing/plans.catalog';
 import { SETUP_PACKAGES } from '../billing/setup.catalog';
+import { GUIDE_FIXES } from './guide-fixes';
 import { GuideWriter, type GuideBrief } from './guide-writer';
 import { parseSitemap } from './seo-analysis';
 import { SeoConfig, SeoDraft, SeoRun, type GuidePage } from './seo.schemas';
@@ -63,6 +69,31 @@ export function normalizePage(p: Partial<GuidePage>): GuidePage {
   };
 }
 
+/** «plan Inicia», «Crece cuesta S/…» o «S/ 99 + IGV»: planes que ya no se venden. */
+const RETIRED_RE = (() => {
+  const names = RETIRED_PLAN_IDS.map((id) => PLANS[id].name).join('|');
+  const prices = RETIRED_PLAN_IDS.map((id) => PLANS[id].monthly!.PEN).join('|');
+  return new RegExp(
+    `\\b[Pp]lan (?:${names})\\b|\\b(?:${names})\\b[^.;"]{0,15}S/|S/ ?(?:${prices}) \\+ IGV`,
+  );
+})();
+
+/** Aplica los pares [publicado, nuevo] de `GUIDE_FIXES`; lo vacío se quita. */
+export function fixPage(page: GuidePage, pairs: [string, string][]): GuidePage {
+  const m = new Map(pairs);
+  const t = (s: string) => m.get(s) ?? s;
+  return normalizePage({
+    ...page,
+    answer: t(page.answer),
+    sections: page.sections.map((s) => ({
+      ...s,
+      paragraphs: s.paragraphs.map(t),
+      items: s.items.map(t),
+    })),
+    faqs: page.faqs.map((f) => ({ ...f, a: t(f.a) })),
+  });
+}
+
 /** Lo que impide publicar (R4 de HU104). Vacío = se puede publicar. */
 export function publishProblems(slug: string, p: GuidePage): string[] {
   const out: string[] = [];
@@ -74,8 +105,12 @@ export function publishProblems(slug: string, p: GuidePage): string[] {
     out.push('La descripción debe tener entre 50 y 170 caracteres');
   if (!p.h1 || !p.answer) out.push('Faltan el H1 o la respuesta corta');
   if (p.sections.length < 2) out.push('La guía necesita al menos 2 secciones');
-  if (JSON.stringify(p).includes('[VERIFICAR]'))
+  const text = JSON.stringify(p);
+  // La IA también escribe «[VERIFICAR tarifa vigente…]»: cuenta cualquier variante.
+  if (/\[VERIFICAR/i.test(text))
     out.push('Quedan datos marcados con [VERIFICAR]');
+  const old = text.match(RETIRED_RE);
+  if (old) out.push(`Cita un plan o precio retirado: «${old[0]}»`);
   return out;
 }
 
@@ -107,7 +142,7 @@ export function productFacts(): string {
 
 /** Guías semanales en borrador y su publicación sin deploy (HU104). */
 @Injectable()
-export class SeoDraftsService {
+export class SeoDraftsService implements OnModuleInit {
   private readonly logger = new Logger(SeoDraftsService.name);
 
   constructor(
@@ -118,6 +153,32 @@ export class SeoDraftsService {
     private readonly writer: GuideWriter,
     private readonly mail: MailService,
   ) {}
+
+  async onModuleInit() {
+    try {
+      await this.fixPublished();
+    } catch (e) {
+      this.logger.error(`[seo] Corregir guías: ${(e as Error).message}`);
+    }
+  }
+
+  /** HU153: precios retirados y notas internas en guías ya publicadas. */
+  async fixPublished() {
+    let fixed = 0;
+    for (const [slug, pairs] of Object.entries(GUIDE_FIXES)) {
+      const d = await this.drafts.findOne({ slug }).exec();
+      if (!d) continue;
+      const next = fixPage(d.page, pairs);
+      if (JSON.stringify(next) === JSON.stringify(normalizePage(d.page)))
+        continue;
+      d.page = next;
+      d.markModified('page');
+      await d.save();
+      fixed++;
+    }
+    if (fixed) this.logger.log(`[seo] ${fixed} guías con precios al día`);
+    return fixed;
+  }
 
   /** Lunes 8:00 (Lima): un borrador por semana. */
   @Cron('0 8 * * 1', { timeZone: 'America/Lima' })

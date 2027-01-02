@@ -906,6 +906,15 @@ export class AutopilotService {
       .exec();
     for (const piece of due) {
       if (piece.problems.length) continue;
+      // Los precios pudieron cambiar después de aprobarla.
+      const texts = piece.derivatives ? allTexts(piece.derivatives) : [];
+      const stale = [...factProblems(texts), ...brandProblems(texts)];
+      if (stale.length) {
+        piece.problems = stale;
+        piece.status = 'needs_review';
+        await piece.save();
+        continue;
+      }
       const order = [...piece.posts]
         .filter(
           (x) => x.status === 'pending' && new Date(x.scheduledFor) <= now,

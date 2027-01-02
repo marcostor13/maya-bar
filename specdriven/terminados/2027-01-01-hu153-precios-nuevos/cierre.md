@@ -27,3 +27,12 @@ Fecha: 2027-01-01 · Estado: terminada con pendientes
   los bloquea en Recepción IA. Es anterior a esta historia.
 - Pegar en producción las instrucciones v8 del agente de ventas y cambiar el precio de los anuncios activos [usuario].
 - El reporte mensual de citas y la revisión mensual del agente se hacen a mano.
+
+## Después del despliegue: guías publicadas
+
+Al revisar producción, 8 guías escritas por la IA (guardadas en la base de datos) seguían citando los planes retirados, y 6 mostraban notas internas «[VERIFICAR …]».
+
+- `backend/src/seo/guide-fixes.ts` guarda cada texto anterior y el nuevo; se aplica al arrancar y solo donde coincide letra por letra.
+- El filtro de publicación detecta cualquier variante de `[VERIFICAR` y los planes o precios retirados.
+- El piloto de contenidos vuelve a revisar los precios de una pieza aprobada justo antes de publicarla.
+- CI también destapó cifras anteriores en las pruebas de cupones, comprobantes, renovación y guías; los cálculos del producto eran correctos.
